@@ -1,0 +1,59 @@
+# Roadmap de Implementación (`ROADMAP.md`)
+
+Seguimiento oficial de fases e hitos. Un hito solo se marca como completado (`[x]`) tras superar pruebas unitarias, pruebas de integración aplicables, compilación, análisis estático, actualización documental y commits correspondientes.
+
+## Fase I — Infraestructura y primera versión multijugador
+
+- [ ] **Hito 0 — Inicialización del proyecto**
+  - Monorepo `pnpm`, TypeScript estricto, React + Vite, paquetes `@catan/geometry`, `@catan/protocol`, `@catan/engine`, Worker + Durable Objects SQLite local, Vitest, Playwright, CI en GitHub Actions, documentación obligatoria.
+- [ ] **Hito 1 — Pantalla principal y creación de salas**
+  - Identidad visual inicial, pantalla principal, validación de nombre, creación de salas con código único, acceso por código y enlace directo, sesiones persistentes por sala, manejo de errores y pruebas E2E multijugador.
+- [ ] **Hito 2 — Lobby multijugador completo**
+  - WebSocket con estado en tiempo real para hasta 6 jugadores, selección única de colores, anfitrión y transferencia, estado listo/conexión, configuración de reglas disponibles, expulsión/salida y reconexión.
+- [ ] **Hito 3 — Primer despliegue público gratuito**
+  - Despliegue real en Cloudflare Workers Free (Static Assets + Durable Objects SQLite + WebSocket Hibernation), política de caducidad por Alarms y guía paso a paso verificada.
+
+## Fase II — Tablero y fundamentos del juego
+
+- [ ] **Hito 4 — Motor geométrico y tablero interactivo** (coordenadas axiales, IDs canónicos, topología, mapas 3–4p y 5–6p, SVG original, zoom/pan, selección).
+- [ ] **Hito 5 — Estado de partida y colocación inicial** (máquina de estados, colocación inicial en ida y vuelta, regla de distancia, recursos iniciales).
+- [ ] **Hito 6 — Turnos, dados y economía** (tiradas autoritativas, producción, escasez del banco, privacidad de manos, fin de turno).
+- [ ] **Hito 7 — Construcción y progresión** (caminos, poblados, ciudades, límites de piezas, PV básicos, previsualización).
+
+## Fase III — Juego base completo
+
+- [ ] **Hito 8 — Sistema de comercio** (banco 4:1/3:1/2:1, puertos, ofertas entre jugadores atómicas).
+- [ ] **Hito 9 — Ladrón y descarte de recursos** (tirada 7, descartes simultáneos, movimiento de ladrón y robo).
+- [ ] **Hito 10 — Cartas de desarrollo** (mazo barajado en servidor, caballero, monopolio, abundancia, carreteras, PV).
+- [ ] **Hito 11 — Bonificaciones y finalización reglamentaria** (gran ruta comercial con ciclos/cortes, gran ejército, victoria reglamentaria, pantalla de resultados).
+
+## Fase IV — Ampliación de 5–6 jugadores
+
+- [ ] **Hito 12 — Ampliación completa** (tablero y suministros 5–6p, jugadores emparejados 6.ª ed. y fase especial clásica 5.ª ed., adaptación UI para 6 jugadores).
+
+## Fase V — Primera versión estable
+
+- [ ] **Hito 13 — Robustez multijugador** (reconexiones en cualquier fase, idempotencia, revisiones, rate limiting, caducidad, migraciones de estado).
+- [ ] **Hito 14 — Pulido gráfico y experiencia de usuario** (ilustraciones y piezas 2.5D finales, animaciones, sonidos opcionales, chat sencillo, accesibilidad, rendimiento <300 KB gzip / ~60 FPS / 1366×768).
+- [ ] **Hito 15 — Publicación de la versión 1.0** (batería completa 3–6p, auditoría básica, despliegue y etiqueta `v1.0.0`).
+
+## Fase VI — Expansión Navegantes
+
+- [ ] **Hito 16 — Geometría marítima y escenarios**
+- [ ] **Hito 17 — Barcos y conectividad marítima**
+- [ ] **Hito 18 — Pirata, oro y descubrimiento**
+- [ ] **Hito 19 — Escenarios y reglas completas (v2.0)**
+
+## Fase VII — Expansión Ciudades y Caballeros
+
+- [ ] **Hito 20 — Mercancías y nueva economía**
+- [ ] **Hito 21 — Caballeros**
+- [ ] **Hito 22 — Bárbaros y defensa**
+- [ ] **Hito 23 — Mejoras de ciudad y metrópolis**
+- [ ] **Hito 24 — Cartas de progreso**
+- [ ] **Hito 25 — Integración completa de Ciudades y Caballeros (v3.0)**
+
+## Fase VIII — Combinación de expansiones
+
+- [ ] **Hito 26 — Navegantes + Ciudades y Caballeros**
+- [ ] **Hito 27 — Validación final y publicación (v4.0)**

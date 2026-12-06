@@ -1,0 +1,52 @@
+# Arquitectura Técnica (`ARCHITECTURE.md`)
+
+## 1. Visión general
+
+El sistema sigue una arquitectura **cliente ligero + servidor autoritativo en el borde + motor de reglas puro**, empaquetado en un monorepo `pnpm` con TypeScript en modo estricto.
+
+```text
+catan/
+├── packages/
+│   ├── geometry/   # @catan/geometry — Coordenadas axiales, IDs canónicos, topología y rutas
+│   ├── protocol/   # @catan/protocol — Contratos Zod HTTP/WebSocket y códigos de error
+│   └── engine/     # @catan/engine   — Motor determinista, PRNG, estado y composición de reglas
+├── apps/
+│   ├── web/        # @catan/web      — Cliente React + Vite + Zustand + renderizado SVG/CSS
+│   └── worker/     # @catan/worker   — Cloudflare Worker (Static Assets) + GameRoom Durable Object
+└── tests/
+    └── e2e/        # Pruebas Playwright multijugador con múltiples contextos independientes
+```
+
+## 2. Separación de responsabilidades
+
+| Paquete / App | Responsabilidad | Dependencias permitidas |
+|---|---|---|
+| `@catan/geometry` | Coordenadas axiales `(q, r)`, identificadores canónicos de losetas/vértices/aristas y grafos de conectividad. | Ninguna dependencia externa en runtime. |
+| `@catan/protocol` | Esquemas Zod para API REST, mensajes WebSocket, errores tipados y versiones de protocolo. | `zod`. |
+| `@catan/engine` | Estado de partida, máquina de estados, validación y aplicación de acciones, PRNG con semilla, proyección `PlayerView` y registro modular de reglas. | `@catan/geometry`. Prohibido importar React, DOM, Cloudflare o WebSocket. |
+| `@catan/worker` | Enrutamiento HTTP/WS, autenticación de sesiones con tokens hasheados, Durable Object `GameRoom` con SQLite, WebSocket Hibernation API y Alarms. | `@catan/engine`, `@catan/protocol`, `@catan/geometry`. |
+| `@catan/web` | Interfaz gráfica, gestión de sesión local, estado de UI en Zustand, renderizado SVG por capas y plugins visuales de módulos. | `react`, `zustand`, `zod`, `@catan/protocol`, `@catan/geometry` (y tipos de `@catan/engine`). |
+
+## 3. Modelo geométrico lógico
+
+- Tablero basado en coordenadas hexagonales axiales `(q, r)` (*pointy-top*, `s = -q - r`).
+- Tres entidades diferenciadas con identificadores canónicos únicos independientes de la pantalla:
+  - **Loseta**: `H:<q>,<r>`
+  - **Vértice**: `V:<q>,<r>:N` o `V:<q>,<r>:S`
+  - **Arista**: `E:<q>,<r>:NE`, `E:<q>,<r>:E` o `E:<q>,<r>:SE`
+- Este esquema asigna exactamente 2 vértices y 3 aristas canónicas a cada celda axial, garantizando unicidad global incluso en costas, islas separadas o tableros irregulares.
+
+## 4. Estrategia de modularidad para expansiones
+
+El motor compila un `CompiledRuleSet` a partir de módulos declarativos (`GameModule`), evitando condicionales dispersos (`if (hasExpansion)`):
+- Cada módulo declara `id`, `version`, `requires`, `conflictsWith`, `minPlayers`, `maxPlayers` y `priority`.
+- Puntos de extensión: registros de terrenos/recursos/piezas/costes/escenarios, hooks de preparación (`setup`), flujo de turno (`turnFlow`), producción (`production`), conectividad (`connectivity`), manejadores de acciones, evaluadores de victoria y proyección privada.
+- Los módulos no implementados no se exponen en el registro público ni en la interfaz de configuración.
+
+## 5. Persistencia, sincronización y alojamiento gratuito
+
+- **Un Durable Object por sala**: identificado de forma determinista por el código de sala normalizado (`env.GAME_ROOM.idFromName(roomCode)`).
+- **SQLite integrado (`ctx.storage.sql`)**: almacena metadatos de sala, jugadores (con hash SHA-256 del token de sesión), estado de partida y registro de acciones (`actionId` para idempotencia y `revision` incremental).
+- **WebSocket Hibernation API** (Hito 2–3): `ctx.acceptWebSocket` y `setWebSocketAutoResponse` para reducir a cero el coste de duración cuando la sala está en espera.
+- **Alarms**: multiplexan la caducidad de salas abandonadas (y temporizadores de turno opcionales en hitos posteriores).
+- **Static Assets**: servidos directamente por Cloudflare Workers sin invocar al Worker en cada recurso estático, manteniendo el proyecto dentro de las cuotas gratuitas.
