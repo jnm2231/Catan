@@ -114,14 +114,30 @@ function isPlayerColor(value: string): value is PlayerColor {
  * Authoritative per-room Durable Object backed by SQLite + WebSocket Hibernation.
  */
 export class GameRoom extends DurableObject<Env> {
+  private schemaReady = false;
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.ctx.setWebSocketAutoResponse(
       new WebSocketRequestResponsePair("ping", "pong"),
     );
     this.ctx.blockConcurrencyWhile(async () => {
-      this.initSchema();
+      this.ensureSchema();
     });
+  }
+
+  private ensureSchema(): void {
+    if (this.schemaReady) {
+      return;
+    }
+    this.initSchema();
+    this.schemaReady = true;
+  }
+
+  private async clearAllStorage(): Promise<void> {
+    this.schemaReady = false;
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
   }
 
   private initSchema(): void {
@@ -298,9 +314,10 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
+    this.ensureSchema();
     const meta = this.getRoomMeta();
     if (!meta) {
-      await this.ctx.storage.deleteAll();
+      await this.clearAllStorage();
       return;
     }
     if (isExpiredIso(meta.expires_at, Date.now())) {
@@ -312,7 +329,7 @@ export class GameRoom extends DurableObject<Env> {
         }
       }
       logInfo("room_expired_deleted", { roomCode: meta.room_code });
-      await this.ctx.storage.deleteAll();
+      await this.clearAllStorage();
       return;
     }
     await this.ctx.storage.setAlarm(Date.parse(meta.expires_at));
@@ -320,6 +337,7 @@ export class GameRoom extends DurableObject<Env> {
 
   override async fetch(request: Request): Promise<Response> {
     try {
+      this.ensureSchema();
       const url = new URL(request.url);
 
       if (request.method === "GET" && url.pathname === "/internal/ws") {
@@ -401,6 +419,7 @@ export class GameRoom extends DurableObject<Env> {
     ws: WebSocket,
     message: string | ArrayBuffer,
   ): Promise<void> {
+    this.ensureSchema();
     if (typeof message !== "string") {
       sendWsError(ws, "INVALID_MESSAGE", "Solo se admiten mensajes de texto JSON.");
       return;
@@ -484,6 +503,7 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   override async webSocketClose(ws: WebSocket): Promise<void> {
+    this.ensureSchema();
     const att = ws.deserializeAttachment() as SocketAttachment | null;
     if (att?.authenticated && att.playerId && this.getRoomMeta()) {
       this.broadcastRoomSnapshot(ws);
@@ -491,6 +511,7 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   override async webSocketError(ws: WebSocket): Promise<void> {
+    this.ensureSchema();
     const att = ws.deserializeAttachment() as SocketAttachment | null;
     if (att?.authenticated && att.playerId && this.getRoomMeta()) {
       this.broadcastRoomSnapshot(ws);
@@ -856,7 +877,7 @@ export class GameRoom extends DurableObject<Env> {
       } catch {
         // Ignore
       }
-      await this.ctx.storage.deleteAll();
+      await this.clearAllStorage();
       return;
     }
 
