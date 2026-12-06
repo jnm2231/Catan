@@ -1,0 +1,220 @@
+import { describe, expect, it } from "vitest";
+import { buildBoardTopology } from "@catan/geometry";
+import { generateBoard } from "../board/generator.js";
+import {
+  applyGameAction,
+  countResources,
+  createInitialBank,
+  createInitialGameState,
+  getLegalSetupPositions,
+  projectStateForPlayer,
+} from "./setup.js";
+import type { GameState } from "./types.js";
+
+function setup3PlayerGame(randomTurnOrder = false): GameState {
+  const board = generateBoard({
+    layoutId: "standard_3_4",
+    mode: "fixed",
+    seed: "test-setup",
+  });
+  return createInitialGameState({
+    board,
+    players: [
+      { playerId: "p1", name: "Alicia", color: "terracotta", seatIndex: 0 },
+      { playerId: "p2", name: "Bruno", color: "navy", seatIndex: 1 },
+      { playerId: "p3", name: "Clara", color: "gold", seatIndex: 2 },
+    ],
+    randomTurnOrder,
+    seed: "test-setup",
+    nowIso: "2026-12-06T23:00:00.000Z",
+  });
+}
+
+describe("@catan/engine initial setup state machine", () => {
+  it("runs complete 3-player snake setup, grants 2nd-settlement resources, and conserves bank", () => {
+    let state = setup3PlayerGame(false);
+    const landTopo = buildBoardTopology(
+      state.board.hexes.filter((h) => h.terrain !== "sea").map((h) => h.coord),
+    );
+    const now = "2026-12-06T23:01:00.000Z";
+    const expectedOrder = ["p1", "p2", "p3", "p3", "p2", "p1"];
+
+    for (let step = 0; step < expectedOrder.length; step += 1) {
+      const expectedPlayer = expectedOrder[step]!;
+      expect(state.activePlayerId).toBe(expectedPlayer);
+      expect(state.phase).toBe(step < 3 ? "SETUP_FORWARD" : "SETUP_REVERSE");
+
+      const { legalVertices } = getLegalSetupPositions(
+        state,
+        expectedPlayer,
+        landTopo,
+      );
+      expect(legalVertices.length).toBeGreaterThan(0);
+
+      // Prefer a vertex adjacent to producing hexes for step >= 3
+      const chosenVertex =
+        legalVertices.find(
+          (v) => (landTopo.vertexToHexes[v]?.length ?? 0) >= 2,
+        ) ?? legalVertices[0]!;
+
+      const resSettlement = applyGameAction(
+        state,
+        expectedPlayer,
+        { type: "PLACE_INITIAL_SETTLEMENT", vertexId: chosenVertex },
+        now,
+      );
+      expect(resSettlement.ok).toBe(true);
+      if (!resSettlement.ok) return;
+      state = resSettlement.state;
+
+      const { legalEdges } = getLegalSetupPositions(
+        state,
+        expectedPlayer,
+        landTopo,
+      );
+      expect(legalEdges.length).toBeGreaterThanOrEqual(2);
+
+      const resRoad = applyGameAction(
+        state,
+        expectedPlayer,
+        { type: "PLACE_INITIAL_ROAD", edgeId: legalEdges[0]! },
+        now,
+      );
+      expect(resRoad.ok).toBe(true);
+      if (!resRoad.ok) return;
+      state = resRoad.state;
+    }
+
+    expect(state.phase).toBe("PRE_ROLL");
+    expect(state.setupSubStep).toBeNull();
+    expect(state.turnNumber).toBe(1);
+    expect(state.activePlayerId).toBe("p1");
+    expect(Object.keys(state.vertexPieces)).toHaveLength(6);
+    expect(Object.keys(state.edgePieces)).toHaveLength(6);
+
+    // Every player has 2 VP, 3 settlements left, 13 roads left, and resource conservation holds
+    const initialBank = createInitialBank("standard_3_4");
+    for (const key of ["lumber", "brick", "wool", "grain", "ore"] as const) {
+      const totalInHands = Object.values(state.players).reduce(
+        (acc, p) => acc + p.resources[key],
+        0,
+      );
+      expect(totalInHands + state.bank[key]).toBe(initialBank[key]);
+    }
+
+    for (const p of Object.values(state.players)) {
+      expect(p.victoryPoints).toBe(2);
+      expect(p.pieceSupply.settlements).toBe(3);
+      expect(p.pieceSupply.roads).toBe(13);
+      expect(countResources(p.resources)).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it("enforces distance rule, connectivity rule, and turn ownership", () => {
+    let state = setup3PlayerGame(false);
+    const landTopo = buildBoardTopology(
+      state.board.hexes.filter((h) => h.terrain !== "sea").map((h) => h.coord),
+    );
+    const now = "2026-12-06T23:01:00.000Z";
+
+    // Out-of-turn action rejected
+    const outOfTurn = applyGameAction(
+      state,
+      "p2",
+      { type: "PLACE_INITIAL_SETTLEMENT", vertexId: "V:0,0:N" },
+      now,
+    );
+    expect(outOfTurn.ok).toBe(false);
+    if (!outOfTurn.ok) {
+      expect(outOfTurn.code).toBe("NOT_YOUR_TURN");
+    }
+
+    // Place settlement for p1 at V:0,0:N
+    const placeS1 = applyGameAction(
+      state,
+      "p1",
+      { type: "PLACE_INITIAL_SETTLEMENT", vertexId: "V:0,0:N" },
+      now,
+    );
+    expect(placeS1.ok).toBe(true);
+    if (!placeS1.ok) return;
+    state = placeS1.state;
+
+    // Disconnected road rejected
+    const badRoad = applyGameAction(
+      state,
+      "p1",
+      { type: "PLACE_INITIAL_ROAD", edgeId: "E:0,1:E" },
+      now,
+    );
+    expect(badRoad.ok).toBe(false);
+    if (!badRoad.ok) {
+      expect(badRoad.code).toBe("ILLEGAL_PLACEMENT");
+    }
+
+    // Valid incident road succeeds
+    const incidentEdge = landTopo.vertexToEdges["V:0,0:N"]![0]!;
+    const goodRoad = applyGameAction(
+      state,
+      "p1",
+      { type: "PLACE_INITIAL_ROAD", edgeId: incidentEdge },
+      now,
+    );
+    expect(goodRoad.ok).toBe(true);
+    if (!goodRoad.ok) return;
+    state = goodRoad.state;
+
+    // p2 cannot place adjacent to V:0,0:N (distance rule)
+    const adjacentVertex = landTopo.vertexToVertices["V:0,0:N"]![0]!;
+    const tooClose = applyGameAction(
+      state,
+      "p2",
+      { type: "PLACE_INITIAL_SETTLEMENT", vertexId: adjacentVertex },
+      now,
+    );
+    expect(tooClose.ok).toBe(false);
+    if (!tooClose.ok) {
+      expect(tooClose.code).toBe("ILLEGAL_PLACEMENT");
+    }
+  });
+
+  it("projects PlayerView without leaking opponents' individual resource cards", () => {
+    const state = setup3PlayerGame(false);
+    const modified: GameState = {
+      ...state,
+      players: {
+        ...state.players,
+        p1: {
+          ...state.players.p1!,
+          resources: { lumber: 2, brick: 1, wool: 0, grain: 0, ore: 0 },
+        },
+        p2: {
+          ...state.players.p2!,
+          resources: { lumber: 0, brick: 0, wool: 1, grain: 2, ore: 1 },
+        },
+      },
+    };
+
+    const viewP1 = projectStateForPlayer(modified, "p1");
+    expect(viewP1.myResources).toEqual({
+      lumber: 2,
+      brick: 1,
+      wool: 0,
+      grain: 0,
+      ore: 0,
+    });
+    expect(viewP1.legalVertices.length).toBe(54);
+    expect(viewP1.players.find((p) => p.playerId === "p2")?.resourceCount).toBe(
+      4,
+    );
+
+    const viewP2 = projectStateForPlayer(modified, "p2");
+    expect(viewP2.legalVertices).toHaveLength(0);
+    expect(viewP2.myResources.grain).toBe(2);
+    // Ensure serialized viewP1 does not contain p2's private resource map
+    expect(
+      (viewP1.players.find((p) => p.playerId === "p2") as unknown as Record<string, unknown>)
+        .resources,
+    ).toBeUndefined();
+  });
+});

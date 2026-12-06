@@ -18,3 +18,32 @@ export {
   type BoardLayoutSpec,
 } from "./board/layouts.js";
 export { generateBoard, type GenerateBoardOptions } from "./board/generator.js";
+export {
+  type ResourceHand,
+  type PieceSupply,
+  type VertexPiece,
+  type EdgePiece,
+  type GamePhase,
+  type SetupSubStep,
+  type GameEventType,
+  type GameEvent,
+  type GamePlayerState,
+  type GameState,
+  type GameAction,
+  type PlayerPublicSummary,
+  type PlayerView,
+} from "./game/types.js";
+export {
+  TERRAIN_TO_RESOURCE,
+  createEmptyResourceHand,
+  createInitialBank,
+  countResources,
+  createInitialGameState,
+  getLegalSetupPositions,
+  applyGameAction,
+  projectStateForPlayer,
+  type InitialPlayerInput,
+  type CreateInitialGameStateOptions,
+  type ActionRejectionCode,
+  type ApplyActionResult,
+} from "./game/setup.js";
