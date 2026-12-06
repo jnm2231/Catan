@@ -420,7 +420,28 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
     },
 
     updateConfig: (config) => {
-      set({ error: null });
+      const { room, session } = get();
+      if (
+        room &&
+        session &&
+        room.hostPlayerId === session.playerId &&
+        (config.maxPlayers === undefined ||
+          config.maxPlayers >= room.players.length)
+      ) {
+        set({
+          error: null,
+          room: {
+            ...room,
+            maxPlayers: config.maxPlayers ?? room.maxPlayers,
+            config: {
+              ...room.config,
+              ...config,
+            },
+          },
+        });
+      } else {
+        set({ error: null });
+      }
       sendWsAction({ type: "LOBBY_UPDATE_CONFIG", config });
     },
 

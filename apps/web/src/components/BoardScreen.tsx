@@ -308,9 +308,12 @@ export function BoardScreen({
                 <dd data-testid="board-layout-label">
                   {board.layoutId === "extended_5_6"
                     ? "Ampliado 5–6 jugadores"
-                    : "Estándar 3–4 jugadores"}{" "}
-                  ({MODE_LABELS[board.generationMode]})
+                    : "Estándar 3–4 jugadores"}
                 </dd>
+              </div>
+              <div>
+                <dt>Modo</dt>
+                <dd>{MODE_LABELS[board.generationMode]}</dd>
               </div>
               <div>
                 <dt>Semilla</dt>
