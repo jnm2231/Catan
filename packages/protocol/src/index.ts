@@ -33,3 +33,27 @@ export {
   SessionResponseSchema,
   type SessionResponse,
 } from "./rooms.js";
+
+export {
+  PLAYER_COLORS,
+  PlayerColorSchema,
+  type PlayerColor,
+  BoardGenerationModeSchema,
+  type BoardGenerationMode,
+  FiveSixRuleSetSchema,
+  type FiveSixRuleSet,
+  TurnTimerOptionSchema,
+  type TurnTimerOption,
+  LobbyConfigSchema,
+  type LobbyConfig,
+  DEFAULT_LOBBY_CONFIG,
+  LobbyConfigPatchSchema,
+  type LobbyConfigPatch,
+  WS_CLOSE_CODES,
+  WsErrorCodeSchema,
+  type WsErrorCode,
+  ClientWsMessageSchema,
+  type ClientWsMessage,
+  ServerWsMessageSchema,
+  type ServerWsMessage,
+} from "./lobby.js";

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LobbyConfigSchema, PlayerColorSchema } from "./lobby-config.js";
 
 export const ROOM_CODE_LENGTH = 6 as const;
 
@@ -74,7 +75,10 @@ export const RoomPlayerSummarySchema = z.object({
   playerId: z.string().min(1),
   seatIndex: z.number().int().nonnegative(),
   name: z.string().min(2).max(24),
+  color: PlayerColorSchema,
   isHost: z.boolean(),
+  isReady: z.boolean(),
+  connected: z.boolean(),
   joinedAt: z.string().datetime(),
 });
 
@@ -85,6 +89,8 @@ export const RoomInfoSchema = z.object({
   status: RoomStatusSchema,
   maxPlayers: z.number().int().min(3).max(6),
   hostPlayerId: z.string().min(1),
+  revision: z.number().int().nonnegative(),
+  config: LobbyConfigSchema,
   players: z.array(RoomPlayerSummarySchema),
   createdAt: z.string().datetime(),
 });
