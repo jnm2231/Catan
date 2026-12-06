@@ -24,6 +24,7 @@ export function App() {
   const loading = useRoomStore((s) => s.loading);
   const error = useRoomStore((s) => s.error);
   const room = useRoomStore((s) => s.room);
+  const gameView = useRoomStore((s) => s.gameView);
   const pendingRoomPreview = useRoomStore((s) => s.pendingRoomPreview);
   const session = useRoomStore((s) => s.session);
   const kickedRedirect = useRoomStore((s) => s.kickedRedirect);
@@ -149,6 +150,7 @@ export function App() {
           <BoardScreen
             room={room}
             board={room.board}
+            gameView={gameView}
             session={session}
             onLeaveRoom={navigateHome}
           />

@@ -1,9 +1,11 @@
 import { create } from "zustand";
 import {
   type ClientWsMessage,
+  type GameActionDto,
   type LobbyConfigPatch,
   type PlayerColor,
   PlayerNameSchema,
+  type PlayerViewDto,
   RoomCodeSchema,
   type RoomInfo,
   WS_CLOSE_CODES,
@@ -34,6 +36,7 @@ interface RoomStoreState {
   loading: boolean;
   error: string | null;
   room: RoomInfo | null;
+  gameView: PlayerViewDto | null;
   pendingRoomPreview: RoomInfo | null;
   session: StoredRoomSession | null;
   wsState: WsConnectionState;
@@ -50,6 +53,7 @@ interface RoomStoreState {
   transferHost: (targetPlayerId: string) => void;
   startGame: () => void;
   returnToLobby: () => void;
+  sendGameAction: (action: GameActionDto) => void;
   leaveRoomPermanently: () => void;
   leaveLocalView: () => void;
   acknowledgeKickRedirect: () => void;
@@ -113,9 +117,14 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
             }
             set({
               room: msg.room,
+              gameView: msg.gameView ?? null,
               session: updatedSession,
               pendingRoomPreview: null,
             });
+            break;
+          }
+          case "ACTION_REJECTED": {
+            set({ error: msg.message });
             break;
           }
           case "KICKED": {
@@ -126,6 +135,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
             disposeSocket();
             set({
               room: null,
+              gameView: null,
               pendingRoomPreview: null,
               session: null,
               wsState: "disconnected",
@@ -144,6 +154,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
               disposeSocket();
               set({
                 room: null,
+                gameView: null,
                 pendingRoomPreview: null,
                 session: null,
               });
@@ -205,6 +216,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
     loading: false,
     error: null,
     room: null,
+    gameView: null,
     pendingRoomPreview: null,
     session: null,
     wsState: "disconnected",
@@ -432,6 +444,19 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
       sendWsAction({ type: "LOBBY_RETURN_TO_LOBBY" });
     },
 
+    sendGameAction: (action) => {
+      const state = get();
+      const expectedRevision =
+        state.gameView?.revision ?? state.room?.revision ?? 0;
+      set({ error: null });
+      sendWsAction({
+        type: "GAME_ACTION",
+        actionId: crypto.randomUUID(),
+        expectedRevision,
+        action,
+      });
+    },
+
     leaveRoomPermanently: () => {
       const { session } = get();
       if (activeSocket) {
@@ -443,6 +468,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
       disposeSocket();
       set({
         room: null,
+        gameView: null,
         pendingRoomPreview: null,
         session: null,
         wsState: "disconnected",
@@ -454,6 +480,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
       disposeSocket();
       set({
         room: null,
+        gameView: null,
         pendingRoomPreview: null,
         session: null,
         wsState: "disconnected",

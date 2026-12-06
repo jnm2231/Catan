@@ -267,13 +267,12 @@ export function RoomScreen({ room, session, onLeaveRoom }: RoomScreenProps) {
               data-testid="start-game-btn"
             >
               {isHost
-                ? "Generar tablero y abrir vista previa"
+                ? "Iniciar partida"
                 : "Esperando a que el anfitrión inicie"}
             </button>
             <p className="field-hint" style={{ margin: 0 }}>
-              Hito 4: genera el tablero interactivo en el servidor (3–4 o 5–6
-              jugadores según la capacidad configurada). Las reglas completas de
-              turnos y colocación comienzan en el Hito 5.
+              Hito 5: genera el tablero oficial e inicia la fase reglamentaria
+              de colocación inicial por turnos (ida y vuelta).
             </p>
           </section>
         </div>

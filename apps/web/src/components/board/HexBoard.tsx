@@ -13,7 +13,11 @@ import {
   type VertexId,
   buildBoardTopology,
 } from "@catan/geometry";
-import type { BoardStateDto } from "@catan/protocol";
+import type {
+  BoardStateDto,
+  PlayerColor,
+  PlayerViewDto,
+} from "@catan/protocol";
 import {
   HEX_SIZE,
   axialToPixel,
@@ -22,11 +26,10 @@ import {
   pointsToSvgString,
   vertexIdToPixel,
 } from "../../lib/hex-projection.js";
-import {
-  PORT_SHORT_LABELS,
-  TERRAIN_FILLS,
-  TerrainMotif,
-} from "./TerrainArt.js";
+import { PLAYER_COLOR_META } from "../../lib/player-colors.js";
+import { RoadPiece25D, SettlementPiece25D } from "./PieceArt.js";
+import { PortAsset } from "./PortAsset.js";
+import { TERRAIN_FILLS, TerrainMotif } from "./TerrainArt.js";
 
 export type BoardSelection =
   | { kind: "vertex"; id: VertexId }
@@ -35,8 +38,11 @@ export type BoardSelection =
 
 interface HexBoardProps {
   board: BoardStateDto;
+  gameView: PlayerViewDto | null;
   selection: BoardSelection;
   onSelect: (selection: BoardSelection) => void;
+  onPlaceSettlement?: (vertexId: VertexId) => void;
+  onPlaceRoad?: (edgeId: EdgeId) => void;
 }
 
 const MIN_ZOOM = 0.55;
@@ -44,7 +50,21 @@ const MAX_ZOOM = 2.4;
 const VIEWPORT_W = 860;
 const VIEWPORT_H = 660;
 
-export function HexBoard({ board, selection, onSelect }: HexBoardProps) {
+function getPlayerColorHex(color: string | undefined): string {
+  if (color && color in PLAYER_COLOR_META) {
+    return PLAYER_COLOR_META[color as PlayerColor].hex;
+  }
+  return "#c2442c";
+}
+
+export function HexBoard({
+  board,
+  gameView,
+  selection,
+  onSelect,
+  onPlaceSettlement,
+  onPlaceRoad,
+}: HexBoardProps) {
   const landHexes = useMemo(
     () => board.hexes.filter((h) => h.terrain !== "sea"),
     [board.hexes],
@@ -192,6 +212,27 @@ export function HexBoard({ board, selection, onSelect }: HexBoardProps) {
     return map;
   }, [landTopology.vertexIds]);
 
+  const playerColorById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of gameView?.players ?? []) {
+      map.set(p.playerId, getPlayerColorHex(p.color));
+    }
+    return map;
+  }, [gameView?.players]);
+
+  const viewerColorHex = gameView
+    ? (playerColorById.get(gameView.viewerPlayerId) ?? "#c2442c")
+    : "#c2442c";
+
+  const legalVertexSet = useMemo(
+    () => new Set<VertexId>(gameView?.legalVertices ?? []),
+    [gameView?.legalVertices],
+  );
+  const legalEdgeSet = useMemo(
+    () => new Set<EdgeId>(gameView?.legalEdges ?? []),
+    [gameView?.legalEdges],
+  );
+
   return (
     <div className="board-stage" data-testid="hex-board-stage">
       <div className="board-controls">
@@ -298,7 +339,7 @@ export function HexBoard({ board, selection, onSelect }: HexBoardProps) {
             })}
           </g>
 
-          {/* Capa 3: Puertos */}
+          {/* Capa 3: Puertos ilustrados */}
           <g data-layer="ports">
             {board.ports.map((port) => {
               const seaCenter = hexCenterById.get(port.seaHexId);
@@ -307,50 +348,15 @@ export function HexBoard({ board, selection, onSelect }: HexBoardProps) {
               if (!seaCenter || !pA || !pB) {
                 return null;
               }
-              const edgeMidX = (pA.x + pB.x) / 2;
-              const edgeMidY = (pA.y + pB.y) / 2;
-              const badgeX = edgeMidX + (seaCenter.x - edgeMidX) * 0.56;
-              const badgeY = edgeMidY + (seaCenter.y - edgeMidY) * 0.56;
-
               return (
-                <g key={port.id} data-port-id={port.id}>
-                  <line
-                    x1={pA.x}
-                    y1={pA.y}
-                    x2={badgeX}
-                    y2={badgeY}
-                    stroke="#d9b473"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                  />
-                  <line
-                    x1={pB.x}
-                    y1={pB.y}
-                    x2={badgeX}
-                    y2={badgeY}
-                    stroke="#d9b473"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                  />
-                  <circle
-                    cx={badgeX}
-                    cy={badgeY}
-                    r="17"
-                    fill="#f8f2e4"
-                    stroke="#c25432"
-                    strokeWidth="2.2"
-                  />
-                  <text
-                    x={badgeX}
-                    y={badgeY + 3.5}
-                    textAnchor="middle"
-                    fontSize="9.5"
-                    fontWeight="800"
-                    fill="#1f2428"
-                  >
-                    {PORT_SHORT_LABELS[port.kind]}
-                  </text>
-                </g>
+                <PortAsset
+                  key={port.id}
+                  id={port.id}
+                  kind={port.kind}
+                  pA={pA}
+                  pB={pB}
+                  seaCenter={seaCenter}
+                />
               );
             })}
           </g>
@@ -429,7 +435,7 @@ export function HexBoard({ board, selection, onSelect }: HexBoardProps) {
             })}
           </g>
 
-          {/* Capa 5: Aristas interactivas */}
+          {/* Capa 5: Aristas interactivas y resaltado legal */}
           <g data-layer="edges">
             {landTopology.edgeIds.map((eId) => {
               const [vA, vB] = landTopology.edgeToVertices[eId]!;
@@ -438,25 +444,38 @@ export function HexBoard({ board, selection, onSelect }: HexBoardProps) {
               const isSelected =
                 selection?.kind === "edge" && selection.id === eId;
               const isHovered = hoveredEdge === eId;
+              const isLegal = legalEdgeSet.has(eId);
 
               return (
                 <g key={eId}>
-                  <line
-                    x1={pA.x}
-                    y1={pA.y}
-                    x2={pB.x}
-                    y2={pB.y}
-                    stroke={
-                      isSelected
-                        ? "#ffd166"
-                        : isHovered
-                          ? "#ffffff"
-                          : "transparent"
-                    }
-                    strokeWidth={isSelected ? 7 : 5}
-                    strokeLinecap="round"
-                    pointerEvents="none"
-                  />
+                  {(isLegal || isSelected || isHovered) && (
+                    <line
+                      x1={pA.x}
+                      y1={pA.y}
+                      x2={pB.x}
+                      y2={pB.y}
+                      stroke={
+                        isSelected
+                          ? "#ffd166"
+                          : isLegal
+                            ? "#ffe082"
+                            : "#ffffff"
+                      }
+                      strokeWidth={isLegal ? 8 : isSelected ? 7 : 5}
+                      strokeLinecap="round"
+                      strokeDasharray={isLegal && !isHovered ? "6 4" : undefined}
+                      opacity={isLegal ? 0.85 : 0.9}
+                      pointerEvents="none"
+                    />
+                  )}
+                  {isLegal && isHovered && (
+                    <RoadPiece25D
+                      pA={pA}
+                      pB={pB}
+                      colorHex={viewerColorHex}
+                      ghost
+                    />
+                  )}
                   <line
                     x1={pA.x}
                     y1={pA.y}
@@ -467,6 +486,7 @@ export function HexBoard({ board, selection, onSelect }: HexBoardProps) {
                     strokeLinecap="round"
                     style={{ cursor: "pointer" }}
                     data-edge-id={eId}
+                    data-legal-edge={isLegal ? "true" : undefined}
                     onMouseEnter={() => setHoveredEdge(eId)}
                     onMouseLeave={() =>
                       setHoveredEdge((curr) => (curr === eId ? null : curr))
@@ -474,6 +494,9 @@ export function HexBoard({ board, selection, onSelect }: HexBoardProps) {
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelect({ kind: "edge", id: eId });
+                      if (isLegal && onPlaceRoad) {
+                        onPlaceRoad(eId);
+                      }
                     }}
                   />
                 </g>
@@ -481,35 +504,50 @@ export function HexBoard({ board, selection, onSelect }: HexBoardProps) {
             })}
           </g>
 
-          {/* Capa 6: Vértices interactivos */}
+          {/* Capa 6: Vértices interactivos y resaltado legal */}
           <g data-layer="vertices">
             {landTopology.vertexIds.map((vId) => {
               const p = vertexPositions.get(vId)!;
               const isSelected =
                 selection?.kind === "vertex" && selection.id === vId;
               const isHovered = hoveredVertex === vId;
+              const isLegal = legalVertexSet.has(vId);
+              const hasPiece = Boolean(gameView?.vertexPieces[vId]);
 
               return (
                 <g key={vId}>
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r={isSelected ? 9 : isHovered ? 7.5 : 4.5}
-                    fill={
-                      isSelected
-                        ? "#ffd166"
-                        : isHovered
-                          ? "#ffffff"
-                          : "rgba(248, 242, 228, 0.55)"
-                    }
-                    stroke={
-                      isSelected || isHovered
-                        ? "#c25432"
-                        : "rgba(31, 36, 40, 0.45)"
-                    }
-                    strokeWidth={isSelected ? 2.5 : 1.2}
-                    pointerEvents="none"
-                  />
+                  {!hasPiece && (
+                    <circle
+                      cx={p.x}
+                      cy={p.y}
+                      r={isLegal ? (isHovered ? 10 : 7.5) : isSelected ? 8 : isHovered ? 7 : 4}
+                      fill={
+                        isLegal
+                          ? "#ffd166"
+                          : isSelected
+                            ? "#ffd166"
+                            : isHovered
+                              ? "#ffffff"
+                              : "rgba(248, 242, 228, 0.48)"
+                      }
+                      stroke={
+                        isLegal
+                          ? "#9b2f13"
+                          : isSelected || isHovered
+                            ? "#c25432"
+                            : "rgba(31, 36, 40, 0.4)"
+                      }
+                      strokeWidth={isLegal ? 2.2 : isSelected ? 2.2 : 1.1}
+                      pointerEvents="none"
+                    />
+                  )}
+                  {isLegal && isHovered && !hasPiece && (
+                    <SettlementPiece25D
+                      center={p}
+                      colorHex={viewerColorHex}
+                      ghost
+                    />
+                  )}
                   <circle
                     cx={p.x}
                     cy={p.y}
@@ -517,6 +555,7 @@ export function HexBoard({ board, selection, onSelect }: HexBoardProps) {
                     fill="transparent"
                     style={{ cursor: "pointer" }}
                     data-vertex-id={vId}
+                    data-legal-vertex={isLegal ? "true" : undefined}
                     onMouseEnter={() => setHoveredVertex(vId)}
                     onMouseLeave={() =>
                       setHoveredVertex((curr) => (curr === vId ? null : curr))
@@ -524,11 +563,57 @@ export function HexBoard({ board, selection, onSelect }: HexBoardProps) {
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelect({ kind: "vertex", id: vId });
+                      if (isLegal && onPlaceSettlement) {
+                        onPlaceSettlement(vId);
+                      }
                     }}
                   />
                 </g>
               );
             })}
+          </g>
+
+          {/* Capa 7: Piezas colocadas 2.5D */}
+          <g data-layer="pieces">
+            {gameView &&
+              Object.entries(gameView.edgePieces).map(([eIdRaw, piece]) => {
+                const eId = eIdRaw as EdgeId;
+                const verts = landTopology.edgeToVertices[eId];
+                if (!verts) {
+                  return null;
+                }
+                const pA = vertexPositions.get(verts[0]);
+                const pB = vertexPositions.get(verts[1]);
+                if (!pA || !pB) {
+                  return null;
+                }
+                return (
+                  <g key={eId} data-piece-road={eId}>
+                    <RoadPiece25D
+                      pA={pA}
+                      pB={pB}
+                      colorHex={playerColorById.get(piece.playerId) ?? "#c2442c"}
+                    />
+                  </g>
+                );
+              })}
+
+            {gameView &&
+              Object.entries(gameView.vertexPieces).map(([vIdRaw, piece]) => {
+                const vId = vIdRaw as VertexId;
+                const pos = vertexPositions.get(vId);
+                if (!pos) {
+                  return null;
+                }
+                return (
+                  <g key={vId} data-piece-settlement={vId}>
+                    <SettlementPiece25D
+                      center={pos}
+                      colorHex={playerColorById.get(piece.playerId) ?? "#c2442c"}
+                    />
+                  </g>
+                );
+              })}
           </g>
         </g>
       </svg>
