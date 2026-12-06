@@ -1,14 +1,22 @@
 import { DurableObject } from "cloudflare:workers";
 import {
   type ApiErrorCode,
+  ClientWsMessageSchema,
   CreateRoomRequestSchema,
   type CreateRoomResponse,
+  DEFAULT_LOBBY_CONFIG,
   JoinRoomRequestSchema,
   type JoinRoomResponse,
+  PROTOCOL_VERSION,
+  PLAYER_COLORS,
+  type PlayerColor,
   type RoomInfo,
   type RoomPlayerSummary,
   type RoomStatus,
+  type ServerWsMessage,
   type SessionResponse,
+  WS_CLOSE_CODES,
+  type WsErrorCode,
 } from "@catan/protocol";
 import { z } from "zod";
 import {
@@ -16,6 +24,12 @@ import {
   hashSessionToken,
   normalizePlayerNameKey,
 } from "../utils/crypto.js";
+import {
+  mergeAndValidateLobbyConfig,
+  parseStoredLobbyConfig,
+  pickFirstFreeColor,
+  selectNextHostId,
+} from "../utils/lobby-rules.js";
 import { generateRoomCode } from "../utils/room-code.js";
 
 export interface Env {
@@ -25,6 +39,11 @@ export interface Env {
 
 const LOBBY_TTL_MS = 2 * 60 * 60 * 1000;
 
+interface SocketAttachment {
+  playerId: string | null;
+  authenticated: boolean;
+}
+
 type RoomMetaRow = {
   [key: string]: SqlStorageValue;
   id: number;
@@ -32,6 +51,7 @@ type RoomMetaRow = {
   status: string;
   host_player_id: string;
   max_players: number;
+  config_json: string;
   revision: number;
   created_at: string;
   updated_at: string;
@@ -44,8 +64,10 @@ type PlayerRow = {
   seat_index: number;
   name: string;
   name_normalized: string;
+  color: string;
   session_token_hash: string;
   is_host: number;
+  is_ready: number;
   joined_at: string;
 };
 
@@ -61,12 +83,36 @@ function jsonError(
   return Response.json({ error: { code, message } }, { status });
 }
 
+function sendWs(ws: WebSocket, message: ServerWsMessage): void {
+  try {
+    ws.send(JSON.stringify(message));
+  } catch {
+    // Ignore sends to already-closing sockets
+  }
+}
+
+function sendWsError(
+  ws: WebSocket,
+  code: WsErrorCode,
+  message: string,
+  fatal = false,
+): void {
+  sendWs(ws, { type: "ERROR", code, message, fatal });
+}
+
+function isPlayerColor(value: string): value is PlayerColor {
+  return (PLAYER_COLORS as readonly string[]).includes(value);
+}
+
 /**
- * Authoritative per-room Durable Object backed by embedded SQLite storage.
+ * Authoritative per-room Durable Object backed by SQLite + WebSocket Hibernation.
  */
 export class GameRoom extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    this.ctx.setWebSocketAutoResponse(
+      new WebSocketRequestResponsePair("ping", "pong"),
+    );
     this.ctx.blockConcurrencyWhile(async () => {
       this.initSchema();
     });
@@ -80,6 +126,7 @@ export class GameRoom extends DurableObject<Env> {
         status TEXT NOT NULL,
         host_player_id TEXT NOT NULL,
         max_players INTEGER NOT NULL,
+        config_json TEXT NOT NULL DEFAULT '{}',
         revision INTEGER NOT NULL,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
@@ -91,17 +138,34 @@ export class GameRoom extends DurableObject<Env> {
         seat_index INTEGER NOT NULL,
         name TEXT NOT NULL,
         name_normalized TEXT NOT NULL UNIQUE,
+        color TEXT NOT NULL DEFAULT 'terracotta',
         session_token_hash TEXT NOT NULL,
         is_host INTEGER NOT NULL,
+        is_ready INTEGER NOT NULL DEFAULT 0,
         joined_at TEXT NOT NULL
       );
     `);
+
+    this.ensureColumn("room_meta", "config_json", "TEXT NOT NULL DEFAULT '{}'");
+    this.ensureColumn("players", "color", "TEXT NOT NULL DEFAULT 'terracotta'");
+    this.ensureColumn("players", "is_ready", "INTEGER NOT NULL DEFAULT 0");
+  }
+
+  private ensureColumn(table: string, column: string, definition: string): void {
+    const cols = this.ctx.storage.sql
+      .exec<{ name: string }>(`PRAGMA table_info(${table})`)
+      .toArray();
+    if (!cols.some((c) => c.name === column)) {
+      this.ctx.storage.sql.exec(
+        `ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`,
+      );
+    }
   }
 
   private getRoomMeta(): RoomMetaRow | null {
     const rows = this.ctx.storage.sql
       .exec<RoomMetaRow>(
-        "SELECT id, room_code, status, host_player_id, max_players, revision, created_at, updated_at, expires_at FROM room_meta WHERE id = 1",
+        "SELECT id, room_code, status, host_player_id, max_players, config_json, revision, created_at, updated_at, expires_at FROM room_meta WHERE id = 1",
       )
       .toArray();
     const meta = rows[0] ?? null;
@@ -115,30 +179,103 @@ export class GameRoom extends DurableObject<Env> {
     return meta;
   }
 
-  private getPlayers(): RoomPlayerSummary[] {
-    const rows = this.ctx.storage.sql
+  private getPlayerRows(): PlayerRow[] {
+    return this.ctx.storage.sql
       .exec<PlayerRow>(
-        "SELECT player_id, seat_index, name, name_normalized, session_token_hash, is_host, joined_at FROM players ORDER BY seat_index ASC",
+        "SELECT player_id, seat_index, name, name_normalized, color, session_token_hash, is_host, is_ready, joined_at FROM players ORDER BY seat_index ASC",
       )
       .toArray();
-    return rows.map((row) => ({
+  }
+
+  private getConnectedPlayerIds(excludeSocket?: WebSocket): Set<string> {
+    const connected = new Set<string>();
+    for (const ws of this.ctx.getWebSockets()) {
+      if (excludeSocket && ws === excludeSocket) {
+        continue;
+      }
+      const att = ws.deserializeAttachment() as SocketAttachment | null;
+      if (att?.authenticated && att.playerId) {
+        connected.add(att.playerId);
+      }
+    }
+    return connected;
+  }
+
+  private buildRoomInfo(
+    meta: RoomMetaRow,
+    excludeSocket?: WebSocket,
+  ): RoomInfo {
+    const connectedIds = this.getConnectedPlayerIds(excludeSocket);
+    const config = parseStoredLobbyConfig(meta.config_json, meta.max_players);
+    const players: RoomPlayerSummary[] = this.getPlayerRows().map((row) => ({
       playerId: row.player_id,
       seatIndex: row.seat_index,
       name: row.name,
+      color: isPlayerColor(row.color) ? row.color : PLAYER_COLORS[0],
       isHost: row.is_host === 1,
+      isReady: row.is_ready === 1,
+      connected: connectedIds.has(row.player_id),
       joinedAt: row.joined_at,
     }));
-  }
 
-  private buildRoomInfo(meta: RoomMetaRow): RoomInfo {
     return {
       roomCode: meta.room_code,
       status: meta.status as RoomStatus,
-      maxPlayers: meta.max_players,
+      maxPlayers: config.maxPlayers,
       hostPlayerId: meta.host_player_id,
-      players: this.getPlayers(),
+      revision: meta.revision,
+      config,
+      players,
       createdAt: meta.created_at,
     };
+  }
+
+  private broadcastRoomSnapshot(excludeSocket?: WebSocket): void {
+    const meta = this.getRoomMeta();
+    if (!meta) {
+      return;
+    }
+    const room = this.buildRoomInfo(meta, excludeSocket);
+    const message: ServerWsMessage = {
+      type: "ROOM_SNAPSHOT",
+      revision: room.revision,
+      room,
+    };
+    const serialized = JSON.stringify(message);
+    for (const ws of this.ctx.getWebSockets()) {
+      if (excludeSocket && ws === excludeSocket) {
+        continue;
+      }
+      const att = ws.deserializeAttachment() as SocketAttachment | null;
+      if (att?.authenticated && att.playerId) {
+        try {
+          ws.send(serialized);
+        } catch {
+          // Ignore closing sockets
+        }
+      }
+    }
+  }
+
+  private closePlayerSockets(
+    playerId: string,
+    code: number,
+    reason: string,
+    notifyKicked = false,
+  ): void {
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = ws.deserializeAttachment() as SocketAttachment | null;
+      if (att?.playerId === playerId) {
+        if (notifyKicked) {
+          sendWs(ws, { type: "KICKED", reason });
+        }
+        try {
+          ws.close(code, reason);
+        } catch {
+          // Ignore already closed
+        }
+      }
+    }
   }
 
   private async scheduleLobbyExpiration(nowMs: number): Promise<string> {
@@ -155,6 +292,13 @@ export class GameRoom extends DurableObject<Env> {
     }
     const expiresMs = Date.parse(meta.expires_at);
     if (Number.isNaN(expiresMs) || expiresMs <= Date.now()) {
+      for (const ws of this.ctx.getWebSockets()) {
+        try {
+          ws.close(WS_CLOSE_CODES.NORMAL_LEAVE, "Sala caducada por inactividad");
+        } catch {
+          // Ignore
+        }
+      }
       await this.ctx.storage.deleteAll();
       return;
     }
@@ -163,6 +307,10 @@ export class GameRoom extends DurableObject<Env> {
 
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+
+    if (request.method === "GET" && url.pathname === "/internal/ws") {
+      return this.handleWebSocketUpgrade(request);
+    }
 
     if (request.method === "GET" && url.pathname === "/internal/exists") {
       return Response.json({ exists: this.getRoomMeta() !== null });
@@ -193,6 +341,538 @@ export class GameRoom extends DurableObject<Env> {
     }
 
     return new Response("Not found", { status: 404 });
+  }
+
+  private handleWebSocketUpgrade(request: Request): Response {
+    const upgradeHeader = request.headers.get("Upgrade");
+    if (!upgradeHeader || upgradeHeader.toLowerCase() !== "websocket") {
+      return new Response("Expected Upgrade: websocket", { status: 426 });
+    }
+
+    const meta = this.getRoomMeta();
+    if (!meta) {
+      return jsonError(
+        404,
+        "ROOM_NOT_FOUND",
+        "No existe ninguna sala con ese código.",
+      );
+    }
+
+    const pair = new WebSocketPair();
+    const client = pair[0];
+    const server = pair[1];
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({
+      playerId: null,
+      authenticated: false,
+    } satisfies SocketAttachment);
+
+    return new Response(null, {
+      status: 101,
+      webSocket: client,
+    });
+  }
+
+  override async webSocketMessage(
+    ws: WebSocket,
+    message: string | ArrayBuffer,
+  ): Promise<void> {
+    if (typeof message !== "string") {
+      sendWsError(ws, "INVALID_MESSAGE", "Solo se admiten mensajes de texto JSON.");
+      return;
+    }
+
+    let raw: unknown;
+    try {
+      raw = JSON.parse(message);
+    } catch {
+      sendWsError(ws, "INVALID_MESSAGE", "Mensaje JSON mal formado.");
+      return;
+    }
+
+    const parsed = ClientWsMessageSchema.safeParse(raw);
+    if (!parsed.success) {
+      sendWsError(
+        ws,
+        "INVALID_MESSAGE",
+        parsed.error.issues[0]?.message ?? "Mensaje no válido.",
+      );
+      return;
+    }
+
+    const msg = parsed.data;
+
+    if (msg.type === "HELLO") {
+      await this.handleWsHello(ws, msg.protocolVersion, msg.sessionToken);
+      return;
+    }
+
+    const att = ws.deserializeAttachment() as SocketAttachment | null;
+    if (!att?.authenticated || !att.playerId) {
+      sendWsError(
+        ws,
+        "UNAUTHORIZED",
+        "Debes autenticarte con HELLO antes de enviar acciones.",
+        true,
+      );
+      ws.close(WS_CLOSE_CODES.INVALID_SESSION, "No autenticado");
+      return;
+    }
+
+    const meta = this.getRoomMeta();
+    if (!meta) {
+      sendWsError(ws, "ROOM_NOT_FOUND", "La sala ya no existe.", true);
+      ws.close(WS_CLOSE_CODES.NORMAL_LEAVE, "Sala inexistente");
+      return;
+    }
+
+    const players = this.getPlayerRows();
+    const actor = players.find((p) => p.player_id === att.playerId);
+    if (!actor) {
+      sendWs(ws, {
+        type: "KICKED",
+        reason: "Ya no perteneces a esta sala.",
+      });
+      ws.close(WS_CLOSE_CODES.KICKED, "No perteneces a la sala");
+      return;
+    }
+
+    switch (msg.type) {
+      case "LOBBY_SELECT_COLOR":
+        await this.handleWsSelectColor(ws, meta, players, actor, msg.color);
+        break;
+      case "LOBBY_TOGGLE_READY":
+        await this.handleWsToggleReady(meta, actor, msg.ready);
+        break;
+      case "LOBBY_UPDATE_CONFIG":
+        await this.handleWsUpdateConfig(ws, meta, players, actor, msg.config);
+        break;
+      case "LOBBY_KICK_PLAYER":
+        await this.handleWsKickPlayer(ws, players, actor, msg.targetPlayerId);
+        break;
+      case "LOBBY_TRANSFER_HOST":
+        await this.handleWsTransferHost(ws, players, actor, msg.targetPlayerId);
+        break;
+      case "LOBBY_LEAVE":
+        await this.handleWsLeave(ws, players, actor);
+        break;
+    }
+  }
+
+  override async webSocketClose(ws: WebSocket): Promise<void> {
+    const att = ws.deserializeAttachment() as SocketAttachment | null;
+    if (att?.authenticated && att.playerId && this.getRoomMeta()) {
+      this.broadcastRoomSnapshot(ws);
+    }
+  }
+
+  override async webSocketError(ws: WebSocket): Promise<void> {
+    const att = ws.deserializeAttachment() as SocketAttachment | null;
+    if (att?.authenticated && att.playerId && this.getRoomMeta()) {
+      this.broadcastRoomSnapshot(ws);
+    }
+  }
+
+  private async handleWsHello(
+    ws: WebSocket,
+    protocolVersion: number,
+    sessionToken: string,
+  ): Promise<void> {
+    if (protocolVersion !== PROTOCOL_VERSION) {
+      sendWsError(
+        ws,
+        "PROTOCOL_MISMATCH",
+        `Versión de protocolo incompatible (esperada v${PROTOCOL_VERSION}).`,
+        true,
+      );
+      ws.close(WS_CLOSE_CODES.INVALID_SESSION, "Protocolo incompatible");
+      return;
+    }
+
+    const meta = this.getRoomMeta();
+    if (!meta) {
+      sendWsError(ws, "ROOM_NOT_FOUND", "La sala ya no existe.", true);
+      ws.close(WS_CLOSE_CODES.NORMAL_LEAVE, "Sala inexistente");
+      return;
+    }
+
+    const tokenHash = await hashSessionToken(sessionToken);
+    const rows = this.ctx.storage.sql
+      .exec<PlayerRow>(
+        "SELECT player_id, seat_index, name, name_normalized, color, session_token_hash, is_host, is_ready, joined_at FROM players WHERE session_token_hash = ?",
+        tokenHash,
+      )
+      .toArray();
+    const player = rows[0];
+    if (!player) {
+      sendWsError(
+        ws,
+        "INVALID_SESSION",
+        "Tu sesión en esta sala no es válida o ha expirado.",
+        true,
+      );
+      ws.close(WS_CLOSE_CODES.INVALID_SESSION, "Sesión inválida");
+      return;
+    }
+
+    for (const existing of this.ctx.getWebSockets()) {
+      if (existing === ws) {
+        continue;
+      }
+      const existingAtt = existing.deserializeAttachment() as SocketAttachment | null;
+      if (existingAtt?.playerId === player.player_id) {
+        existing.serializeAttachment({
+          playerId: null,
+          authenticated: false,
+        } satisfies SocketAttachment);
+        try {
+          existing.close(
+            WS_CLOSE_CODES.REPLACED_CONNECTION,
+            "Sesión reemplazada por otra conexión",
+          );
+        } catch {
+          // Ignore
+        }
+      }
+    }
+
+    ws.serializeAttachment({
+      playerId: player.player_id,
+      authenticated: true,
+    } satisfies SocketAttachment);
+
+    const room = this.buildRoomInfo(meta);
+    sendWs(ws, {
+      type: "WELCOME",
+      playerId: player.player_id,
+      roomCode: meta.room_code,
+      revision: room.revision,
+      room,
+    });
+    this.broadcastRoomSnapshot(ws);
+  }
+
+  private async handleWsSelectColor(
+    ws: WebSocket,
+    meta: RoomMetaRow,
+    players: PlayerRow[],
+    actor: PlayerRow,
+    color: PlayerColor,
+  ): Promise<void> {
+    if (meta.status !== "LOBBY") {
+      sendWsError(
+        ws,
+        "UNAUTHORIZED",
+        "No puedes cambiar de color una vez iniciada la partida.",
+      );
+      return;
+    }
+
+    const holder = players.find(
+      (p) => p.color === color && p.player_id !== actor.player_id,
+    );
+    if (holder) {
+      sendWsError(
+        ws,
+        "COLOR_TAKEN",
+        `El color elegido ya lo está usando ${holder.name}.`,
+      );
+      return;
+    }
+
+    if (actor.color === color) {
+      return;
+    }
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresIso = new Date(nowMs + LOBBY_TTL_MS).toISOString();
+
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec(
+        "UPDATE players SET color = ? WHERE player_id = ?",
+        color,
+        actor.player_id,
+      );
+      this.ctx.storage.sql.exec(
+        "UPDATE room_meta SET revision = revision + 1, updated_at = ?, expires_at = ? WHERE id = 1",
+        nowIso,
+        expiresIso,
+      );
+    });
+
+    await this.scheduleLobbyExpiration(nowMs);
+    this.broadcastRoomSnapshot();
+  }
+
+  private async handleWsToggleReady(
+    meta: RoomMetaRow,
+    actor: PlayerRow,
+    ready: boolean,
+  ): Promise<void> {
+    if (meta.status !== "LOBBY") {
+      return;
+    }
+    const nextReady = ready ? 1 : 0;
+    if (actor.is_ready === nextReady) {
+      return;
+    }
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresIso = new Date(nowMs + LOBBY_TTL_MS).toISOString();
+
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec(
+        "UPDATE players SET is_ready = ? WHERE player_id = ?",
+        nextReady,
+        actor.player_id,
+      );
+      this.ctx.storage.sql.exec(
+        "UPDATE room_meta SET revision = revision + 1, updated_at = ?, expires_at = ? WHERE id = 1",
+        nowIso,
+        expiresIso,
+      );
+    });
+
+    await this.scheduleLobbyExpiration(nowMs);
+    this.broadcastRoomSnapshot();
+  }
+
+  private async handleWsUpdateConfig(
+    ws: WebSocket,
+    meta: RoomMetaRow,
+    players: PlayerRow[],
+    actor: PlayerRow,
+    patch: Parameters<typeof mergeAndValidateLobbyConfig>[1],
+  ): Promise<void> {
+    if (actor.is_host !== 1) {
+      sendWsError(
+        ws,
+        "UNAUTHORIZED",
+        "Solo el anfitrión puede modificar la configuración de la sala.",
+      );
+      return;
+    }
+    if (meta.status !== "LOBBY") {
+      sendWsError(
+        ws,
+        "UNAUTHORIZED",
+        "La configuración queda fijada al iniciar la partida.",
+      );
+      return;
+    }
+
+    const currentConfig = parseStoredLobbyConfig(
+      meta.config_json,
+      meta.max_players,
+    );
+    const result = mergeAndValidateLobbyConfig(
+      currentConfig,
+      patch,
+      players.length,
+    );
+    if (!result.ok) {
+      sendWsError(ws, "INVALID_CONFIG", result.message);
+      return;
+    }
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresIso = new Date(nowMs + LOBBY_TTL_MS).toISOString();
+
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec(
+        "UPDATE room_meta SET max_players = ?, config_json = ?, revision = revision + 1, updated_at = ?, expires_at = ? WHERE id = 1",
+        result.config.maxPlayers,
+        JSON.stringify(result.config),
+        nowIso,
+        expiresIso,
+      );
+    });
+
+    await this.scheduleLobbyExpiration(nowMs);
+    this.broadcastRoomSnapshot();
+  }
+
+  private async handleWsKickPlayer(
+    ws: WebSocket,
+    players: PlayerRow[],
+    actor: PlayerRow,
+    targetPlayerId: string,
+  ): Promise<void> {
+    if (actor.is_host !== 1) {
+      sendWsError(
+        ws,
+        "UNAUTHORIZED",
+        "Solo el anfitrión puede expulsar jugadores.",
+      );
+      return;
+    }
+    if (targetPlayerId === actor.player_id) {
+      sendWsError(
+        ws,
+        "INVALID_MESSAGE",
+        "No puedes expulsarte a ti mismo. Usa «Abandonar sala».",
+      );
+      return;
+    }
+
+    const target = players.find((p) => p.player_id === targetPlayerId);
+    if (!target) {
+      sendWsError(
+        ws,
+        "PLAYER_NOT_FOUND",
+        "El jugador seleccionado ya no está en la sala.",
+      );
+      return;
+    }
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresIso = new Date(nowMs + LOBBY_TTL_MS).toISOString();
+
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec(
+        "DELETE FROM players WHERE player_id = ?",
+        targetPlayerId,
+      );
+      this.ctx.storage.sql.exec(
+        "UPDATE room_meta SET revision = revision + 1, updated_at = ?, expires_at = ? WHERE id = 1",
+        nowIso,
+        expiresIso,
+      );
+    });
+
+    this.closePlayerSockets(
+      targetPlayerId,
+      WS_CLOSE_CODES.KICKED,
+      "Has sido expulsado de la sala por el anfitrión.",
+      true,
+    );
+    await this.scheduleLobbyExpiration(nowMs);
+    this.broadcastRoomSnapshot();
+  }
+
+  private async handleWsTransferHost(
+    ws: WebSocket,
+    players: PlayerRow[],
+    actor: PlayerRow,
+    targetPlayerId: string,
+  ): Promise<void> {
+    if (actor.is_host !== 1) {
+      sendWsError(
+        ws,
+        "UNAUTHORIZED",
+        "Solo el anfitrión puede transferir su rol.",
+      );
+      return;
+    }
+    if (targetPlayerId === actor.player_id) {
+      return;
+    }
+    const target = players.find((p) => p.player_id === targetPlayerId);
+    if (!target) {
+      sendWsError(
+        ws,
+        "PLAYER_NOT_FOUND",
+        "El jugador seleccionado ya no está en la sala.",
+      );
+      return;
+    }
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresIso = new Date(nowMs + LOBBY_TTL_MS).toISOString();
+
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec(
+        "UPDATE players SET is_host = CASE WHEN player_id = ? THEN 1 ELSE 0 END",
+        targetPlayerId,
+      );
+      this.ctx.storage.sql.exec(
+        "UPDATE room_meta SET host_player_id = ?, revision = revision + 1, updated_at = ?, expires_at = ? WHERE id = 1",
+        targetPlayerId,
+        nowIso,
+        expiresIso,
+      );
+    });
+
+    await this.scheduleLobbyExpiration(nowMs);
+    this.broadcastRoomSnapshot();
+  }
+
+  private async handleWsLeave(
+    ws: WebSocket,
+    players: PlayerRow[],
+    actor: PlayerRow,
+  ): Promise<void> {
+    const connectedIds = this.getConnectedPlayerIds(ws);
+    const nextHostId =
+      actor.is_host === 1
+        ? selectNextHostId(
+            players.map((p) => ({
+              playerId: p.player_id,
+              seatIndex: p.seat_index,
+              connected: connectedIds.has(p.player_id),
+            })),
+            actor.player_id,
+          )
+        : null;
+
+    const remainingCount = players.length - 1;
+    ws.serializeAttachment({
+      playerId: null,
+      authenticated: false,
+    } satisfies SocketAttachment);
+
+    if (remainingCount <= 0) {
+      try {
+        ws.close(WS_CLOSE_CODES.NORMAL_LEAVE, "Has abandonado la sala");
+      } catch {
+        // Ignore
+      }
+      await this.ctx.storage.deleteAll();
+      return;
+    }
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresIso = new Date(nowMs + LOBBY_TTL_MS).toISOString();
+
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec(
+        "DELETE FROM players WHERE player_id = ?",
+        actor.player_id,
+      );
+      if (nextHostId) {
+        this.ctx.storage.sql.exec(
+          "UPDATE players SET is_host = CASE WHEN player_id = ? THEN 1 ELSE 0 END",
+          nextHostId,
+        );
+        this.ctx.storage.sql.exec(
+          "UPDATE room_meta SET host_player_id = ?, revision = revision + 1, updated_at = ?, expires_at = ? WHERE id = 1",
+          nextHostId,
+          nowIso,
+          expiresIso,
+        );
+      } else {
+        this.ctx.storage.sql.exec(
+          "UPDATE room_meta SET revision = revision + 1, updated_at = ?, expires_at = ? WHERE id = 1",
+          nowIso,
+          expiresIso,
+        );
+      }
+    });
+
+    try {
+      ws.close(WS_CLOSE_CODES.NORMAL_LEAVE, "Has abandonado la sala");
+    } catch {
+      // Ignore
+    }
+
+    await this.scheduleLobbyExpiration(nowMs);
+    this.broadcastRoomSnapshot(ws);
   }
 
   private async handleCreate(request: Request): Promise<Response> {
@@ -228,25 +908,32 @@ export class GameRoom extends DurableObject<Env> {
     const tokenHash = await hashSessionToken(sessionToken);
     const normalizedName = normalizePlayerNameKey(parsed.data.playerName);
     const roomCode = parsed.data.roomCode;
+    const initialConfig = {
+      ...DEFAULT_LOBBY_CONFIG,
+      maxPlayers: parsed.data.maxPlayers,
+    };
+    const initialColor = PLAYER_COLORS[0];
 
     this.ctx.storage.transactionSync(() => {
       this.ctx.storage.sql.exec(
-        `INSERT INTO room_meta (id, room_code, status, host_player_id, max_players, revision, created_at, updated_at, expires_at)
-         VALUES (1, ?, 'LOBBY', ?, ?, 1, ?, ?, ?)`,
+        `INSERT INTO room_meta (id, room_code, status, host_player_id, max_players, config_json, revision, created_at, updated_at, expires_at)
+         VALUES (1, ?, 'LOBBY', ?, ?, ?, 1, ?, ?, ?)`,
         roomCode,
         playerId,
         parsed.data.maxPlayers,
+        JSON.stringify(initialConfig),
         nowIso,
         nowIso,
         expiresIso,
       );
 
       this.ctx.storage.sql.exec(
-        `INSERT INTO players (player_id, seat_index, name, name_normalized, session_token_hash, is_host, joined_at)
-         VALUES (?, 0, ?, ?, ?, 1, ?)`,
+        `INSERT INTO players (player_id, seat_index, name, name_normalized, color, session_token_hash, is_host, is_ready, joined_at)
+         VALUES (?, 0, ?, ?, ?, ?, 1, 0, ?)`,
         playerId,
         parsed.data.playerName,
         normalizedName,
+        initialColor,
         tokenHash,
         nowIso,
       );
@@ -305,7 +992,7 @@ export class GameRoom extends DurableObject<Env> {
       );
     }
 
-    const existingPlayers = this.getPlayers();
+    const existingPlayers = this.getPlayerRows();
     if (existingPlayers.length >= meta.max_players) {
       return jsonError(
         409,
@@ -315,14 +1002,7 @@ export class GameRoom extends DurableObject<Env> {
     }
 
     const normalizedName = normalizePlayerNameKey(parsed.data.playerName);
-    const duplicate = this.ctx.storage.sql
-      .exec<{ player_id: string }>(
-        "SELECT player_id FROM players WHERE name_normalized = ?",
-        normalizedName,
-      )
-      .toArray();
-
-    if (duplicate.length > 0) {
+    if (existingPlayers.some((p) => p.name_normalized === normalizedName)) {
       return jsonError(
         409,
         "DUPLICATE_PLAYER_NAME",
@@ -338,18 +1018,24 @@ export class GameRoom extends DurableObject<Env> {
     const tokenHash = await hashSessionToken(sessionToken);
     const nextSeat =
       existingPlayers.reduce(
-        (maxSeat, p) => Math.max(maxSeat, p.seatIndex),
+        (maxSeat, p) => Math.max(maxSeat, p.seat_index),
         -1,
       ) + 1;
 
+    const usedColors = existingPlayers
+      .map((p) => p.color)
+      .filter(isPlayerColor);
+    const assignedColor = pickFirstFreeColor(usedColors);
+
     this.ctx.storage.transactionSync(() => {
       this.ctx.storage.sql.exec(
-        `INSERT INTO players (player_id, seat_index, name, name_normalized, session_token_hash, is_host, joined_at)
-         VALUES (?, ?, ?, ?, ?, 0, ?)`,
+        `INSERT INTO players (player_id, seat_index, name, name_normalized, color, session_token_hash, is_host, is_ready, joined_at)
+         VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?)`,
         playerId,
         nextSeat,
         parsed.data.playerName,
         normalizedName,
+        assignedColor,
         tokenHash,
         nowIso,
       );
@@ -362,6 +1048,7 @@ export class GameRoom extends DurableObject<Env> {
     });
 
     await this.scheduleLobbyExpiration(nowMs);
+    this.broadcastRoomSnapshot();
 
     const updatedMeta = this.getRoomMeta();
     if (!updatedMeta) {
@@ -402,7 +1089,7 @@ export class GameRoom extends DurableObject<Env> {
     const tokenHash = await hashSessionToken(token);
     const rows = this.ctx.storage.sql
       .exec<PlayerRow>(
-        "SELECT player_id, seat_index, name, name_normalized, session_token_hash, is_host, joined_at FROM players WHERE session_token_hash = ?",
+        "SELECT player_id, seat_index, name, name_normalized, color, session_token_hash, is_host, is_ready, joined_at FROM players WHERE session_token_hash = ?",
         tokenHash,
       )
       .toArray();

@@ -85,6 +85,30 @@ export default {
       return Response.json(payload);
     }
 
+    const wsMatch = /^\/ws\/rooms\/([^/]+)$/.exec(url.pathname);
+    if (request.method === "GET" && wsMatch?.[1]) {
+      const upgradeHeader = request.headers.get("Upgrade");
+      if (!upgradeHeader || upgradeHeader.toLowerCase() !== "websocket") {
+        return new Response("Expected Upgrade: websocket", { status: 426 });
+      }
+      const parsedCode = RoomCodeSchema.safeParse(
+        decodeURIComponent(wsMatch[1]),
+      );
+      if (!parsedCode.success) {
+        return jsonError(
+          400,
+          "INVALID_ROOM_CODE",
+          parsedCode.error.issues[0]?.message ?? "Código de sala no válido.",
+        );
+      }
+      const stub = getRoomStub(env, parsedCode.data);
+      const internalRequest = new Request("https://room.internal/internal/ws", {
+        method: "GET",
+        headers: request.headers,
+      });
+      return stub.fetch(internalRequest);
+    }
+
     if (request.method === "POST" && url.pathname === "/api/rooms") {
       return handleCreateRoom(request, env);
     }
@@ -145,7 +169,7 @@ export default {
       return stub.fetch("https://room.internal/internal/info");
     }
 
-    if (url.pathname.startsWith("/api/")) {
+    if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/ws/")) {
       return jsonError(404, "INVALID_REQUEST", "Endpoint no disponible.");
     }
 
