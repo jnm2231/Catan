@@ -1,6 +1,8 @@
+import { generateBoard } from "@catan/engine";
 import { DurableObject } from "cloudflare:workers";
 import {
   type ApiErrorCode,
+  type BoardStateDto,
   ClientWsMessageSchema,
   CreateRoomRequestSchema,
   type CreateRoomResponse,
@@ -58,6 +60,7 @@ type RoomMetaRow = {
   host_player_id: string;
   max_players: number;
   config_json: string;
+  board_json: string | null;
   revision: number;
   created_at: string;
   updated_at: string;
@@ -149,6 +152,7 @@ export class GameRoom extends DurableObject<Env> {
         host_player_id TEXT NOT NULL,
         max_players INTEGER NOT NULL,
         config_json TEXT NOT NULL DEFAULT '{}',
+        board_json TEXT NULL,
         revision INTEGER NOT NULL,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
@@ -169,6 +173,7 @@ export class GameRoom extends DurableObject<Env> {
     `);
 
     this.ensureColumn("room_meta", "config_json", "TEXT NOT NULL DEFAULT '{}'");
+    this.ensureColumn("room_meta", "board_json", "TEXT NULL");
     this.ensureColumn("players", "color", "TEXT NOT NULL DEFAULT 'terracotta'");
     this.ensureColumn("players", "is_ready", "INTEGER NOT NULL DEFAULT 0");
   }
@@ -191,7 +196,7 @@ export class GameRoom extends DurableObject<Env> {
   private getRoomMeta(): RoomMetaRow | null {
     const rows = this.ctx.storage.sql
       .exec<RoomMetaRow>(
-        "SELECT id, room_code, status, host_player_id, max_players, config_json, revision, created_at, updated_at, expires_at FROM room_meta WHERE id = 1",
+        "SELECT id, room_code, status, host_player_id, max_players, config_json, board_json, revision, created_at, updated_at, expires_at FROM room_meta WHERE id = 1",
       )
       .toArray();
     const meta = rows[0] ?? null;
@@ -244,6 +249,15 @@ export class GameRoom extends DurableObject<Env> {
       joinedAt: row.joined_at,
     }));
 
+    let parsedBoard: BoardStateDto | null = null;
+    if (meta.board_json) {
+      try {
+        parsedBoard = JSON.parse(meta.board_json) as BoardStateDto;
+      } catch {
+        parsedBoard = null;
+      }
+    }
+
     return {
       roomCode: meta.room_code,
       status: meta.status as RoomStatus,
@@ -252,6 +266,7 @@ export class GameRoom extends DurableObject<Env> {
       revision: meta.revision,
       config,
       players,
+      board: parsedBoard,
       createdAt: meta.created_at,
     };
   }
@@ -495,6 +510,12 @@ export class GameRoom extends DurableObject<Env> {
         break;
       case "LOBBY_TRANSFER_HOST":
         await this.handleWsTransferHost(ws, players, actor, msg.targetPlayerId);
+        break;
+      case "LOBBY_START_GAME":
+        await this.handleWsStartGame(ws, meta, actor);
+        break;
+      case "LOBBY_RETURN_TO_LOBBY":
+        await this.handleWsReturnToLobby(ws, meta, actor);
         break;
       case "LOBBY_LEAVE":
         await this.handleWsLeave(ws, players, actor);
@@ -838,6 +859,91 @@ export class GameRoom extends DurableObject<Env> {
       this.ctx.storage.sql.exec(
         "UPDATE room_meta SET host_player_id = ?, revision = revision + 1, updated_at = ?, expires_at = ? WHERE id = 1",
         targetPlayerId,
+        nowIso,
+        expiresIso,
+      );
+    });
+
+    await this.scheduleLobbyExpiration(nowMs);
+    this.broadcastRoomSnapshot();
+  }
+
+  private async handleWsStartGame(
+    ws: WebSocket,
+    meta: RoomMetaRow,
+    actor: PlayerRow,
+  ): Promise<void> {
+    if (actor.is_host !== 1) {
+      sendWsError(
+        ws,
+        "UNAUTHORIZED",
+        "Solo el anfitrión puede iniciar la partida.",
+      );
+      return;
+    }
+    if (meta.status !== "LOBBY") {
+      return;
+    }
+
+    const config = parseStoredLobbyConfig(meta.config_json, meta.max_players);
+    const seed =
+      config.seed.trim() || `${meta.room_code}-${generateRoomCode()}`;
+    const layoutId =
+      config.maxPlayers >= 5 ? "extended_5_6" : "standard_3_4";
+    const board = generateBoard({
+      layoutId,
+      mode: config.boardGenerationMode,
+      seed,
+    });
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
+
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec(
+        "UPDATE room_meta SET status = 'PLAYING', board_json = ?, revision = revision + 1, updated_at = ?, expires_at = ? WHERE id = 1",
+        JSON.stringify(board),
+        nowIso,
+        expiresIso,
+      );
+    });
+
+    logInfo("board_generated", {
+      roomCode: meta.room_code,
+      layoutId,
+      mode: config.boardGenerationMode,
+      seed,
+    });
+
+    await this.scheduleLobbyExpiration(nowMs);
+    this.broadcastRoomSnapshot();
+  }
+
+  private async handleWsReturnToLobby(
+    ws: WebSocket,
+    meta: RoomMetaRow,
+    actor: PlayerRow,
+  ): Promise<void> {
+    if (actor.is_host !== 1) {
+      sendWsError(
+        ws,
+        "UNAUTHORIZED",
+        "Solo el anfitrión puede volver al lobby.",
+      );
+      return;
+    }
+    if (meta.status === "LOBBY") {
+      return;
+    }
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
+
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec(
+        "UPDATE room_meta SET status = 'LOBBY', board_json = NULL, revision = revision + 1, updated_at = ?, expires_at = ? WHERE id = 1",
         nowIso,
         expiresIso,
       );
