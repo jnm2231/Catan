@@ -52,6 +52,39 @@ describe("@catan/protocol game schemas", () => {
     ).toBe(true);
     expect(
       GameActionSchema.safeParse({
+        type: "TRADE_BANK",
+        give: "lumber",
+        receive: "ore",
+      }).success,
+    ).toBe(true);
+    expect(
+      GameActionSchema.safeParse({
+        type: "PROPOSE_TRADE",
+        toPlayerId: null,
+        offering: { lumber: 2, brick: 0, wool: 0, grain: 0, ore: 0 },
+        requesting: { lumber: 0, brick: 1, wool: 0, grain: 0, ore: 0 },
+      }).success,
+    ).toBe(true);
+    expect(
+      GameActionSchema.safeParse({
+        type: "ACCEPT_TRADE",
+        tradeId: "trade-12",
+      }).success,
+    ).toBe(true);
+    expect(
+      GameActionSchema.safeParse({
+        type: "DECLINE_TRADE",
+        tradeId: "trade-12",
+      }).success,
+    ).toBe(true);
+    expect(
+      GameActionSchema.safeParse({
+        type: "CANCEL_TRADE",
+        tradeId: "trade-12",
+      }).success,
+    ).toBe(true);
+    expect(
+      GameActionSchema.safeParse({
         type: "BUILD_ROAD",
         edgeId: "bad-edge",
       }).success,
@@ -121,6 +154,8 @@ describe("@catan/protocol game schemas", () => {
       lastRoll: null,
       rollHistory: [],
       lastProduction: [],
+      activeTradeOffer: null,
+      tradeRates: { lumber: 4, brick: 4, wool: 4, grain: 4, ore: 4 },
       winnerPlayerId: null,
       legalVertices: ["V:0,0:N"],
       legalEdges: [],

@@ -54,6 +54,9 @@ export const GameEventTypeSchema = z.enum([
   "SETUP_COMPLETED",
   "DICE_ROLLED",
   "RESOURCES_PRODUCED",
+  "TRADE_PROPOSED",
+  "TRADE_COMPLETED",
+  "TRADE_CANCELLED",
   "TURN_ENDED",
   "GAME_WON",
 ]);
@@ -93,6 +96,27 @@ export const CanAffordSummarySchema = z.object({
 
 export type CanAffordSummaryDto = z.infer<typeof CanAffordSummarySchema>;
 
+export const TradeRatesSchema = z.object({
+  lumber: z.number().int().min(2).max(4),
+  brick: z.number().int().min(2).max(4),
+  wool: z.number().int().min(2).max(4),
+  grain: z.number().int().min(2).max(4),
+  ore: z.number().int().min(2).max(4),
+});
+
+export type TradeRatesDto = z.infer<typeof TradeRatesSchema>;
+
+export const TradeOfferSchema = z.object({
+  id: z.string().min(1),
+  fromPlayerId: z.string().min(1),
+  toPlayerId: z.string().min(1).nullable(),
+  offering: ResourceHandSchema,
+  requesting: ResourceHandSchema,
+  declinedBy: z.array(z.string().min(1)),
+});
+
+export type TradeOfferDto = z.infer<typeof TradeOfferSchema>;
+
 export const PlayerPublicSummarySchema = z.object({
   playerId: z.string().min(1),
   name: z.string().min(1),
@@ -121,6 +145,8 @@ export const PlayerViewSchema = z.object({
   lastRoll: DiceRollRecordSchema.nullable(),
   rollHistory: z.array(DiceRollRecordSchema),
   lastProduction: z.array(ProductionRecordSchema),
+  activeTradeOffer: TradeOfferSchema.nullable(),
+  tradeRates: TradeRatesSchema,
   winnerPlayerId: z.string().min(1).nullable(),
   legalVertices: z.array(VertexIdSchema),
   legalEdges: z.array(EdgeIdSchema),
@@ -159,6 +185,29 @@ export const GameActionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("BUILD_CITY"),
     vertexId: VertexIdSchema,
+  }),
+  z.object({
+    type: z.literal("TRADE_BANK"),
+    give: ResourceTypeSchema,
+    receive: ResourceTypeSchema,
+  }),
+  z.object({
+    type: z.literal("PROPOSE_TRADE"),
+    toPlayerId: z.string().min(1).nullable(),
+    offering: ResourceHandSchema,
+    requesting: ResourceHandSchema,
+  }),
+  z.object({
+    type: z.literal("ACCEPT_TRADE"),
+    tradeId: z.string().min(1),
+  }),
+  z.object({
+    type: z.literal("DECLINE_TRADE"),
+    tradeId: z.string().min(1),
+  }),
+  z.object({
+    type: z.literal("CANCEL_TRADE"),
+    tradeId: z.string().min(1),
   }),
 ]);
 
