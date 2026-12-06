@@ -14,5 +14,11 @@ Todos los cambios relevantes del proyecto se documentan en este archivo siguiend
 - **Hito 1 — Pantalla principal y creación de salas**:
   - Esquemas Zod para salas, nombres de jugador, códigos no ambiguos de 6 caracteres, sesiones y errores tipados en `@catan/protocol`.
   - Endpoints autoritativos `POST /api/rooms`, `GET /api/rooms/:code`, `POST /api/rooms/:code/join` y `GET /api/rooms/:code/session` respaldados por SQLite y expiración con Alarms en `GameRoom`.
-  - Identidad visual original (**Hexia**), pantalla principal, acceso por código y por enlace directo `/room/:code`, copia de código/enlace y recuperación de sesión en `sessionStorage` tras recargar.
+  - Identidad visual original (**Hexia**), pantalla principal, acceso por código y por enlace directo `/room/:code`, copia de código/enlace y recuperación de sesión tras recargar.
   - Pruebas unitarias (16/16) y pruebas E2E multijugador con Playwright en contextos independientes.
+- **Hito 2 — Lobby multijugador completo**:
+  - Contratos Zod en `@catan/protocol` para 6 colores accesibles, configuración de lobby (`LobbyConfig`) y mensajes WebSocket cliente/servidor.
+  - WebSocket Hibernation API (`GET /ws/rooms/:code`, auto-respuesta `ping`/`pong`, autenticación `HELLO`, difusión `ROOM_SNAPSHOT`) en `GameRoom` con soporte para hasta 6 jugadores.
+  - Selector de 6 colores únicos con formas geométricas accesibles, botón «Marcar como listo», presencia en línea/desconectado, panel de configuración del anfitrión (incluyendo variantes de 5–6 jugadores y expansiones futuras deshabilitadas), expulsión, transferencia de anfitrión, salida voluntaria y reconexión automática con respaldo en `localStorage`.
+  - Pruebas unitarias en `lobby.test.ts` y `lobby-rules.test.ts`, más pruebas E2E Playwright con 6 contextos independientes (y 7.º contexto para sala llena).
+

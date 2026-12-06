@@ -37,9 +37,40 @@ Valida una sesión almacenada para recuperar la sala tras recargar el navegador.
 - **Formato de error**: `{ error: { code: ApiErrorCode, message: string } }`.
 - **Seguridad**: los `sessionToken` no se incluyen en la URL; se almacenan en el servidor únicamente como hash SHA-256.
 
-## 3. Protocolo WebSocket planificado (Hito 2+)
+## 3. Protocolo WebSocket del Lobby (implementado en Hito 2)
 
-A partir del Hito 2 se habilitará `GET /ws/rooms/:code` con WebSocket Hibernation API:
-- Autenticación inicial mediante mensaje `HELLO` (`protocolVersion`, `sessionToken`, `lastSeenRevision`).
-- Mensajes de lobby (`LOBBY_UPDATE_CONFIG`, `LOBBY_SELECT_COLOR`, `LOBBY_TOGGLE_READY`, `LOBBY_KICK_PLAYER`, `LOBBY_LEAVE`, `LOBBY_START_GAME`).
-- Mensajes de partida (Hito 4+): `GAME_ACTION` con `actionId` idempotente y `expectedRevision`, respondido con `STATE_SNAPSHOT` personalizado (`PlayerView`) o `ACTION_REJECTED`.
+Endpoint: `GET /ws/rooms/:code` (requiere cabecera `Upgrade: websocket`). Gestionado por la **WebSocket Hibernation API** de `GameRoom`.
+
+### Latidos (*heartbeat*) sin despertar al Durable Object
+- El cliente envía texto plano `"ping"` cada 25 s; Cloudflare responde automáticamente `"pong"` mediante `setWebSocketAutoResponse`.
+
+### Autenticación inicial
+1. Al abrir el socket, el cliente debe enviar `HELLO`:
+   - `{ type: "HELLO", protocolVersion: 1, sessionToken: string }`
+2. El servidor valida el hash SHA-256 del token contra SQLite:
+   - Si es válido, cierra cualquier conexión previa abierta del mismo jugador (`4002`), responde `WELCOME` al cliente y difunde `ROOM_SNAPSHOT` al resto de conectados.
+   - Si falla, envía `ERROR` fatal y cierra con `4001`.
+
+### Mensajes Cliente → Servidor (validados con `ClientWsMessageSchema`)
+- `LOBBY_SELECT_COLOR`: `{ type: "LOBBY_SELECT_COLOR", color }` (rechaza con `COLOR_TAKEN` si ya está ocupado).
+- `LOBBY_TOGGLE_READY`: `{ type: "LOBBY_TOGGLE_READY", ready: boolean }`.
+- `LOBBY_UPDATE_CONFIG`: `{ type: "LOBBY_UPDATE_CONFIG", config: LobbyConfigPatch }` (solo anfitrión; rechaza `UNAUTHORIZED` o `INVALID_CONFIG` si `maxPlayers < jugadoresActuales` o si se solicita una expansión no implementada).
+- `LOBBY_KICK_PLAYER`: `{ type: "LOBBY_KICK_PLAYER", targetPlayerId }` (solo anfitrión; envía `KICKED` al expulsado y cierra con `4003`).
+- `LOBBY_TRANSFER_HOST`: `{ type: "LOBBY_TRANSFER_HOST", targetPlayerId }` (solo anfitrión).
+- `LOBBY_LEAVE`: `{ type: "LOBBY_LEAVE" }` (salida voluntaria; si era anfitrión transfiere el rol al siguiente jugador conectado/sentado, o elimina la sala si queda vacía).
+
+### Mensajes Servidor → Cliente (`ServerWsMessageSchema`)
+- `WELCOME`: `{ type: "WELCOME", playerId, roomCode, revision, room }`
+- `ROOM_SNAPSHOT`: `{ type: "ROOM_SNAPSHOT", revision, room }`
+- `KICKED`: `{ type: "KICKED", reason }`
+- `ERROR`: `{ type: "ERROR", code, message, fatal }`
+
+### Códigos de cierre WebSocket
+- `4000`: salida normal o sala caducada.
+- `4001`: sesión inválida o versión de protocolo incompatible.
+- `4002`: conexión reemplazada por otra pestaña del mismo jugador.
+- `4003`: jugador expulsado por el anfitrión.
+
+## 4. Mensajes de partida planificados (Hito 4+)
+
+A partir de la Fase II se añadirán sobre este mismo socket `GAME_ACTION` (con `actionId` idempotente y `expectedRevision`) y `STATE_SNAPSHOT` personalizado (`PlayerView`).

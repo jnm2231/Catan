@@ -47,6 +47,7 @@ Este documento define las reglas obligatorias para cualquier desarrollador o age
 ### Al finalizar cada hito
 - Verificar que todas las pruebas, compilación y tipado pasan sin errores ni simulaciones ocultas.
 - Actualizar `docs/ROADMAP.md` y `CHANGELOG.md`.
+- Actualizar en `README.md` la sección **"Cómo probar lo nuevo"** sustituyendo íntegramente la de la iteración anterior por la de la versión más reciente (sin acumular instrucciones de hitos pasados).
 - Detenerse y esperar autorización explícita antes de comenzar el siguiente hito.
 
 ## 4. Política de Git y commits

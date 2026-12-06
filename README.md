@@ -11,16 +11,16 @@ Aplicación web multijugador por turnos inspirada en el juego de mesa Catán, di
 
 ### Funcionalidades disponibles actualmente
 - **Hito 0 (Base técnica)**: monorepo en TypeScript estricto, paquetes base de geometría hexagonal, protocolo validado con Zod, motor determinista inicial, cliente React + Vite y servidor en Cloudflare Workers con Durable Objects (SQLite).
-- **Hito 1 (Pantalla principal y salas)**: creación de salas privadas con código único de 6 caracteres, entrada mediante código o enlace directo de invitación, validación de nombres y sesiones persistentes por pestaña.
+- **Hito 1 (Pantalla principal y salas)**: creación de salas privadas con código único de 6 caracteres, entrada mediante código o enlace directo de invitación, validación de nombres y sesiones persistentes por sala.
+- **Hito 2 (Lobby multijugador completo)**: sincronización en tiempo real por WebSocket (Hibernation API) para hasta 6 jugadores, selector de 6 colores únicos con formas geométricas accesibles, estado «Listo», presencia en línea/desconectado, configuración de partida en el anfitrión (jugadores, generación de tablero, semilla, puntos de victoria, temporizador, ladrón amigable y reglas modernas/clásicas de 5–6 jugadores), expulsión, transferencia de anfitrión, salida voluntaria y reconexión automática.
 
 ### Expansiones implementadas
-- Ninguna por el momento (el proyecto se construye de forma incremental).
+- Ninguna por el momento (el proyecto se construye de forma incremental; las futuras expansiones aparecen marcadas como «Próximamente» y deshabilitadas).
 
 ### Funcionalidades todavía no disponibles
-- Lobby completo en tiempo real por WebSocket con selección de color y configuración avanzada (Hito 2).
 - Despliegue público en Cloudflare (Hito 3).
 - Tablero interactivo, colocación inicial, dados, recursos, comercio, ladrón y cartas de desarrollo (Hitos 4–11).
-- Ampliación de 5–6 jugadores y expansiones Navegantes y Ciudades y Caballeros (Hitos 12–27).
+- Reglas jugables de 5–6 jugadores y expansiones Navegantes y Ciudades y Caballeros (Hitos 12–27).
 
 ---
 
@@ -95,8 +95,30 @@ Este comando arranca automáticamente:
 1. Abre tu navegador y entra en [http://localhost:5173](http://localhost:5173).
 2. Escribe tu nombre (por ejemplo, `Alicia`) y pulsa **Crear nueva partida**.
 3. Copia el **código de sala** (6 caracteres) o el **enlace directo de invitación**.
-4. Para simular un segundo jugador en el mismo ordenador, abre **otra pestaña**, una **ventana de incógnito** o **otro perfil/navegador**, entra en `http://localhost:5173` (o pega el enlace directo), escribe otro nombre (por ejemplo, `Bruno`) y entra en la sala.
-5. Si recargas cualquiera de las pestañas (`F5`), tu sesión dentro de esa sala se recuperará automáticamente.
+4. Para simular otros jugadores en el mismo ordenador, abre una **ventana de incógnito**, **otro navegador** o **otro perfil de navegador**, entra en `http://localhost:5173` (o pega el enlace directo), escribe otro nombre (por ejemplo, `Bruno`) y entra en la sala.
+5. Si recargas la página (`F5`) o cierras y vuelves a abrir el enlace en la misma ventana/perfil, tu sesión en esa sala se recuperará automáticamente.
+
+---
+
+## Cómo probar lo nuevo
+
+> *Esta sección se actualiza en cada hito para probar funcionalmente las novedades de la versión más reciente.*
+
+### Hito 2 — Lobby multijugador en tiempo real (hasta 6 jugadores)
+
+1. Arranca el proyecto con `pnpm dev` y abre una ventana normal (`Ventana A`) en [http://localhost:5173](http://localhost:5173).
+2. **Crear sala para 6 jugadores**: escribe `Alicia`, selecciona **6 jugadores** en «Capacidad de la sala» y pulsa **Crear nueva partida**. Comprueba que el indicador superior junto al título muestra **En vivo**.
+3. **Unión en tiempo real**: abre una o varias ventanas privadas/incógnito u otros perfiles (`Ventana B`, `Ventana C`, hasta 6 jugadores) y entra mediante el **código de sala** o el **enlace de invitación**. Verás aparecer a cada jugador en la lista al instante sin recargar la página.
+4. **Colores únicos y accesibles**: en `Ventana B`, pulsa un color disponible en el selector. Comprueba que incluye su forma geométrica y que en `Ventana A` ese color queda bloqueado indicando quién lo está usando.
+5. **Estado «Listo»**: pulsa **Marcar como listo** en `Ventana B` y verifica que `Ventana A` actualiza el contador de listos y muestra la insignia **Listo** al momento.
+6. **Configuración en el anfitrión**: en `Ventana A` (anfitrión), cambia **Puntos para la victoria** (por ejemplo a `12`), **Generación del tablero**, **Tiempo por turno** o las **Reglas para 5–6 jugadores**. Comprueba que `Ventana B` refleja los cambios al instante en modo solo lectura (deshabilitados para invitados).
+7. **Resiliencia ante desconexión y recarga**:
+   - Pulsa `F5` en `Ventana B`: debe reconectar automáticamente conservando su nombre, color y estado **Listo**.
+   - Cierra la pestaña del anfitrión (`Ventana A`): en `Ventana B` la sala sigue funcionando y `Alicia` pasa a mostrarse como **Desconectado**. Vuelve a abrir el enlace `/room/CODIGO` en `Ventana A` y comprobarás que recupera su rol de anfitrión.
+8. **Expulsión, transferencia de anfitrión y salida voluntaria**:
+   - Desde el anfitrión (`Ventana A`), pulsa **Expulsar** en un invitado y comprueba que ese navegador vuelve al inicio con el aviso de expulsión.
+   - Pulsa **Hacer anfitrión** sobre otro jugador (`Ventana B`) para comprobar que el panel de configuración pasa a estar habilitado para él.
+   - Pulsa **Abandonar sala** en un jugador para verificar que desaparece de la lista del resto en tiempo real.
 
 ### 3.3. Acceder desde otros dispositivos de la misma red Wi-Fi
 Si quieres probar desde un móvil u otro ordenador conectado a la misma red local:
