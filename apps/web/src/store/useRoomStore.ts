@@ -203,10 +203,17 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
   };
 
   const sendWsAction = (message: ClientWsMessage): void => {
-    if (!activeSocket || !activeSocket.send(message)) {
+    if (!activeSocket) {
       set({
         error:
-          "No hay conexión activa con la sala en este momento. Espera a que reconecte.",
+          "La conexión con la sala se cerró (por ejemplo, si abriste esta misma sesión en otra pestaña o reiniciaste el servidor). Recarga la página (F5) para reconectar.",
+      });
+      return;
+    }
+    if (!activeSocket.send(message)) {
+      set({
+        error:
+          "Reconectando con la sala... Espera un instante o comprueba que el servidor local ('pnpm dev') esté activo.",
       });
     }
   };

@@ -7,6 +7,7 @@ import {
   createInitialBank,
   createInitialGameState,
   getLegalSetupPositions,
+  normalizeGameState,
   projectStateForPlayer,
 } from "./setup.js";
 import type { GameState } from "./types.js";
@@ -216,5 +217,49 @@ describe("@catan/engine initial setup state machine", () => {
       (viewP1.players.find((p) => p.playerId === "p2") as unknown as Record<string, unknown>)
         .resources,
     ).toBeUndefined();
+  });
+
+  it("upgrades legacy Hito 5 GameState snapshots seamlessly for PlayerView and ROLL_DICE", () => {
+    const base = setup3PlayerGame(false);
+    const legacySnapshot = {
+      version: 1 as const,
+      revision: 15,
+      board: base.board,
+      turnOrder: base.turnOrder,
+      players: base.players,
+      bank: base.bank,
+      vertexPieces: {},
+      edgePieces: {},
+      phase: "PRE_ROLL" as const,
+      setupSubStep: null,
+      setupTurnIndex: 0,
+      lastPlacedSettlementVertexId: null,
+      activePlayerId: "p1",
+      turnNumber: 1,
+      events: base.events,
+    };
+
+    const migrated = normalizeGameState(legacySnapshot, 8);
+    expect(migrated.victoryPointsToWin).toBe(8);
+    expect(migrated.rollHistory).toEqual([]);
+    expect(migrated.lastProduction).toEqual([]);
+    expect(migrated.activeTradeOffer).toBeNull();
+
+    const view = projectStateForPlayer(migrated, "p1");
+    expect(view.phase).toBe("PRE_ROLL");
+    expect(view.rollHistory).toEqual([]);
+
+    const rolled = applyGameAction(
+      migrated,
+      "p1",
+      { type: "ROLL_DICE" },
+      "2026-12-07T00:25:00.000Z",
+      { diceRoll: [2, 5] },
+    );
+    expect(rolled.ok).toBe(true);
+    if (rolled.ok) {
+      expect(rolled.state.phase).toBe("MAIN");
+      expect(rolled.state.rollHistory).toHaveLength(1);
+    }
   });
 });

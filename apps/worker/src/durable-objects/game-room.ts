@@ -1,9 +1,11 @@
 import {
   type GameAction,
   type GameState,
+  type LegacyGameStateInput,
   applyGameAction,
   createInitialGameState,
   generateBoard,
+  normalizeGameState,
   projectStateForPlayer,
 } from "@catan/engine";
 import { DurableObject } from "cloudflare:workers";
@@ -297,7 +299,9 @@ export class GameRoom extends DurableObject<Env> {
       return null;
     }
     try {
-      return JSON.parse(meta.game_state_json) as GameState;
+      const parsed = JSON.parse(meta.game_state_json) as LegacyGameStateInput;
+      const config = parseStoredLobbyConfig(meta.config_json, meta.max_players);
+      return normalizeGameState(parsed, config.victoryPointsToWin);
     } catch {
       return null;
     }
@@ -474,101 +478,112 @@ export class GameRoom extends DurableObject<Env> {
     ws: WebSocket,
     message: string | ArrayBuffer,
   ): Promise<void> {
-    this.ensureSchema();
-    if (typeof message !== "string") {
-      sendWsError(ws, "INVALID_MESSAGE", "Solo se admiten mensajes de texto JSON.");
-      return;
-    }
-
-    let raw: unknown;
     try {
-      raw = JSON.parse(message);
-    } catch {
-      sendWsError(ws, "INVALID_MESSAGE", "Mensaje JSON mal formado.");
-      return;
-    }
+      this.ensureSchema();
+      if (typeof message !== "string") {
+        sendWsError(ws, "INVALID_MESSAGE", "Solo se admiten mensajes de texto JSON.");
+        return;
+      }
 
-    const parsed = ClientWsMessageSchema.safeParse(raw);
-    if (!parsed.success) {
+      let raw: unknown;
+      try {
+        raw = JSON.parse(message);
+      } catch {
+        sendWsError(ws, "INVALID_MESSAGE", "Mensaje JSON mal formado.");
+        return;
+      }
+
+      const parsed = ClientWsMessageSchema.safeParse(raw);
+      if (!parsed.success) {
+        sendWsError(
+          ws,
+          "INVALID_MESSAGE",
+          parsed.error.issues[0]?.message ?? "Mensaje no válido.",
+        );
+        return;
+      }
+
+      const msg = parsed.data;
+
+      if (msg.type === "HELLO") {
+        await this.handleWsHello(ws, msg.protocolVersion, msg.sessionToken);
+        return;
+      }
+
+      const att = ws.deserializeAttachment() as SocketAttachment | null;
+      if (!att?.authenticated || !att.playerId) {
+        sendWsError(
+          ws,
+          "UNAUTHORIZED",
+          "Debes autenticarte con HELLO antes de enviar acciones.",
+          true,
+        );
+        ws.close(WS_CLOSE_CODES.INVALID_SESSION, "No autenticado");
+        return;
+      }
+
+      const meta = this.getRoomMeta();
+      if (!meta) {
+        sendWsError(ws, "ROOM_NOT_FOUND", "La sala ya no existe.", true);
+        ws.close(WS_CLOSE_CODES.NORMAL_LEAVE, "Sala inexistente");
+        return;
+      }
+
+      const players = this.getPlayerRows();
+      const actor = players.find((p) => p.player_id === att.playerId);
+      if (!actor) {
+        sendWs(ws, {
+          type: "KICKED",
+          reason: "Ya no perteneces a esta sala.",
+        });
+        ws.close(WS_CLOSE_CODES.KICKED, "No perteneces a la sala");
+        return;
+      }
+
+      switch (msg.type) {
+        case "LOBBY_SELECT_COLOR":
+          await this.handleWsSelectColor(ws, meta, players, actor, msg.color);
+          break;
+        case "LOBBY_TOGGLE_READY":
+          await this.handleWsToggleReady(meta, actor, msg.ready);
+          break;
+        case "LOBBY_UPDATE_CONFIG":
+          await this.handleWsUpdateConfig(ws, meta, players, actor, msg.config);
+          break;
+        case "LOBBY_KICK_PLAYER":
+          await this.handleWsKickPlayer(ws, players, actor, msg.targetPlayerId);
+          break;
+        case "LOBBY_TRANSFER_HOST":
+          await this.handleWsTransferHost(ws, players, actor, msg.targetPlayerId);
+          break;
+        case "LOBBY_START_GAME":
+          await this.handleWsStartGame(ws, meta, players, actor);
+          break;
+        case "LOBBY_RETURN_TO_LOBBY":
+          await this.handleWsReturnToLobby(ws, meta, actor);
+          break;
+        case "GAME_ACTION":
+          await this.handleWsGameAction(
+            ws,
+            meta,
+            actor,
+            msg.actionId,
+            msg.action,
+          );
+          break;
+        case "LOBBY_LEAVE":
+          await this.handleWsLeave(ws, players, actor);
+          break;
+      }
+    } catch (err) {
+      logError("ws_message_error", {
+        message: err instanceof Error ? err.message : "unknown_ws_error",
+      });
       sendWsError(
         ws,
         "INVALID_MESSAGE",
-        parsed.error.issues[0]?.message ?? "Mensaje no válido.",
+        "Error interno al procesar la acción en la sala.",
       );
-      return;
-    }
-
-    const msg = parsed.data;
-
-    if (msg.type === "HELLO") {
-      await this.handleWsHello(ws, msg.protocolVersion, msg.sessionToken);
-      return;
-    }
-
-    const att = ws.deserializeAttachment() as SocketAttachment | null;
-    if (!att?.authenticated || !att.playerId) {
-      sendWsError(
-        ws,
-        "UNAUTHORIZED",
-        "Debes autenticarte con HELLO antes de enviar acciones.",
-        true,
-      );
-      ws.close(WS_CLOSE_CODES.INVALID_SESSION, "No autenticado");
-      return;
-    }
-
-    const meta = this.getRoomMeta();
-    if (!meta) {
-      sendWsError(ws, "ROOM_NOT_FOUND", "La sala ya no existe.", true);
-      ws.close(WS_CLOSE_CODES.NORMAL_LEAVE, "Sala inexistente");
-      return;
-    }
-
-    const players = this.getPlayerRows();
-    const actor = players.find((p) => p.player_id === att.playerId);
-    if (!actor) {
-      sendWs(ws, {
-        type: "KICKED",
-        reason: "Ya no perteneces a esta sala.",
-      });
-      ws.close(WS_CLOSE_CODES.KICKED, "No perteneces a la sala");
-      return;
-    }
-
-    switch (msg.type) {
-      case "LOBBY_SELECT_COLOR":
-        await this.handleWsSelectColor(ws, meta, players, actor, msg.color);
-        break;
-      case "LOBBY_TOGGLE_READY":
-        await this.handleWsToggleReady(meta, actor, msg.ready);
-        break;
-      case "LOBBY_UPDATE_CONFIG":
-        await this.handleWsUpdateConfig(ws, meta, players, actor, msg.config);
-        break;
-      case "LOBBY_KICK_PLAYER":
-        await this.handleWsKickPlayer(ws, players, actor, msg.targetPlayerId);
-        break;
-      case "LOBBY_TRANSFER_HOST":
-        await this.handleWsTransferHost(ws, players, actor, msg.targetPlayerId);
-        break;
-      case "LOBBY_START_GAME":
-        await this.handleWsStartGame(ws, meta, players, actor);
-        break;
-      case "LOBBY_RETURN_TO_LOBBY":
-        await this.handleWsReturnToLobby(ws, meta, actor);
-        break;
-      case "GAME_ACTION":
-        await this.handleWsGameAction(
-          ws,
-          meta,
-          actor,
-          msg.actionId,
-          msg.action,
-        );
-        break;
-      case "LOBBY_LEAVE":
-        await this.handleWsLeave(ws, players, actor);
-        break;
     }
   }
 

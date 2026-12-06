@@ -811,14 +811,61 @@ export function applyGameAction(
   return { ok: true, state: nextState, newEvents };
 }
 
+export type LegacyGameStateInput = Partial<GameState> &
+  Pick<
+    GameState,
+    | "board"
+    | "turnOrder"
+    | "players"
+    | "bank"
+    | "vertexPieces"
+    | "edgePieces"
+    | "phase"
+    | "activePlayerId"
+  >;
+
+/**
+ * Safely upgrades persisted GameState objects created in earlier milestones
+ * by backfilling newly introduced fields with deterministic defaults.
+ */
+export function normalizeGameState(
+  raw: LegacyGameStateInput,
+  fallbackVictoryPoints = 10,
+): GameState {
+  return {
+    version: 1,
+    revision: raw.revision ?? 1,
+    board: raw.board,
+    turnOrder: raw.turnOrder,
+    players: raw.players,
+    bank: raw.bank,
+    vertexPieces: raw.vertexPieces,
+    edgePieces: raw.edgePieces,
+    phase: raw.phase,
+    setupSubStep: raw.setupSubStep ?? null,
+    setupTurnIndex: raw.setupTurnIndex ?? 0,
+    lastPlacedSettlementVertexId: raw.lastPlacedSettlementVertexId ?? null,
+    activePlayerId: raw.activePlayerId,
+    turnNumber: raw.turnNumber ?? 1,
+    victoryPointsToWin: raw.victoryPointsToWin ?? fallbackVictoryPoints,
+    lastRoll: raw.lastRoll ?? null,
+    rollHistory: Array.isArray(raw.rollHistory) ? raw.rollHistory : [],
+    lastProduction: Array.isArray(raw.lastProduction) ? raw.lastProduction : [],
+    activeTradeOffer: raw.activeTradeOffer ?? null,
+    winnerPlayerId: raw.winnerPlayerId ?? null,
+    events: Array.isArray(raw.events) ? raw.events : [],
+  };
+}
+
 /**
  * Projects authoritative GameState into a player-safe PlayerView that hides
  * other players' individual resource cards.
  */
 export function projectStateForPlayer(
-  state: GameState,
+  rawState: GameState,
   viewerPlayerId: string,
 ): PlayerView {
+  const state = normalizeGameState(rawState);
   const orderedPlayers: PlayerPublicSummary[] = state.turnOrder
     .map((id) => state.players[id])
     .filter((p): p is GamePlayerState => p !== undefined)

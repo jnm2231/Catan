@@ -98,6 +98,11 @@ export class LobbySocketClient {
       const parsed = ServerWsMessageSchema.safeParse(raw);
       if (parsed.success) {
         this.callbacks.onMessage(parsed.data);
+      } else {
+        console.warn(
+          "[hexia] Mensaje del servidor incompatible con la versión del cliente:",
+          parsed.error.issues,
+        );
       }
     });
 
