@@ -144,25 +144,115 @@ Si quieres probar desde un móvil u otro ordenador conectado a la misma red loca
 | `pnpm test:e2e` | Ejecuta las pruebas multijugador en navegador con Playwright (requiere `pnpm build` previo). |
 | `pnpm lint` | Comprueba el estilo y reglas de código con ESLint. |
 | `pnpm typecheck` | Comprueba los tipos estrictos de TypeScript en todo el proyecto. |
+| `pnpm cf:login` | Abre el navegador para iniciar sesión en tu cuenta gratuita de Cloudflare. |
+| `pnpm cf:whoami` | Comprueba con qué cuenta de Cloudflare has iniciado sesión. |
+| `pnpm deploy` | Compila todo el proyecto y lo despliega en Cloudflare Workers. |
+| `pnpm cf:logs` | Muestra en directo los registros (*logs*) del servidor desplegado. |
 
 ---
 
-## 5. Despliegue en Cloudflare
+## 5. Despliegue público gratuito en Cloudflare
 
-La infraestructura y guía completa paso a paso de despliegue público gratuito en Cloudflare Workers + Durable Objects se completará y verificará en el **Hito 3** del roadmap.
+Con esta guía puedes publicar **Hexia** en Internet de forma **100 % gratuita**, sin comprar ningún dominio y sin dejar tu ordenador encendido.
+
+### 5.1. Qué son Workers y Durable Objects (explicado sencillo)
+- **Cloudflare Workers**: es un servidor ligero que vive en la red de Cloudflare. Sirve la página web (archivos HTML/JS/CSS) y responde a peticiones de API.
+- **Durable Objects con SQLite**: por cada sala de juego que creas, Cloudflare crea una pequeña «habitación» privada con su propia base de datos SQLite y conexiones WebSocket en tiempo real. Cuando nadie juega, la sala «duerme» (*hibernación*) sin gastar tiempo de cómputo ni borrarse.
+
+### 5.2. Crear una cuenta gratuita y comprobar que es el plan gratuito
+1. Entra en [https://dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up) y crea una cuenta con tu correo electrónico.
+2. **No hace falta introducir tarjeta bancaria** ni contratar el plan de pago (*Workers Paid*): el plan **Workers Free** ya incluye tanto *Static Assets* como *Durable Objects con SQLite* y *WebSocket Hibernation*.
+3. Para comprobarlo en el panel de Cloudflare: en el menú lateral entra en **Compute (Workers) → Plans** (o **Billing → Subscriptions**) y verifica que aparece **Workers Free**.
+
+### 5.3. Límites vigentes del plan gratuito (Workers Free)
+Para un grupo de amigos, los límites diarios son muy amplios y nunca generan cargos automáticos:
+
+| Recurso | Límite del plan gratuito | Uso típico en Hexia |
+|---|---|---|
+| **Static Assets** (web) | **Gratis e ilimitado** | Cargar la página tiene coste 0. |
+| **Peticiones a Worker y Durable Objects** | 100.000 / día | Crear/entrar en salas y mensajes WebSocket entrantes (los salientes y `ping`/`pong` no consumen peticiones de DO). |
+| **Tiempo de cómputo (DO Duration)** | 13.000 GB-s / día | Con hibernación, estar en espera consume 0 GB-s. |
+| **Almacenamiento SQLite** | 5 GB por cuenta (1 GB por sala) | Cada sala ocupa unos pocos KB y caduca automáticamente tras 2 horas sin actividad en el lobby. |
+| **Lecturas / Escrituras SQLite** | 5 M lecturas / 100.000 escrituras al día | Suficiente para decenas de salas y partidas diarias. |
+
+> **¿Qué pasa si algún día se supera la cuota gratuita?** No se te cobra nada: Cloudflare bloquea temporalmente las operaciones hasta que el contador diario se reinicia automáticamente a las **00:00 UTC**.
+
+### 5.4. Paso a paso para desplegar por primera vez
+1. **Inicia sesión desde la terminal** (Wrangler ya viene instalado dentro del proyecto, no necesitas instalarlo aparte):
+   ```bash
+   pnpm cf:login
+   ```
+   Se abrirá tu navegador para autorizar a Wrangler en tu cuenta de Cloudflare. Pulsa **Allow** y vuelve a la terminal.
+2. **Comprueba la sesión**:
+   ```bash
+   pnpm cf:whoami
+   ```
+   Debe mostrar tu correo y tu Account ID.
+3. **Configuración y variables de entorno**:
+   - El proyecto ya incluye la configuración lista en `apps/worker/wrangler.jsonc` (`workers_dev: true`, `observability`, `APP_ENV: "production"` y `LOBBY_TTL_MINUTES: "120"`).
+   - Esta aplicación no requiere secretos ni claves privadas externas para funcionar.
+   - La primera vez que despliegas, Cloudflare aplica automáticamente la migración `v1` para habilitar SQLite en `GameRoom` (no tienes que crear tablas manualmente).
+4. **Compila y despliega**:
+   ```bash
+   pnpm deploy
+   ```
+5. **Obtén tu URL pública y compártela**:
+   - Al terminar, Wrangler imprimirá una dirección del tipo `https://hexia-catan.<tu-subdominio>.workers.dev`.
+   - Comparte esa URL directamente con tus amigos (incluso desde móviles o redes distintas). Todas las comunicaciones usan **HTTPS** y **WSS** automáticos.
+6. **Verifica que funciona**:
+   - Abre `https://hexia-catan.<tu-subdominio>.workers.dev/api/health` en el navegador; debe responder JSON con `"status": "ok"` y `"environment": "production"`.
+   - Abre la URL principal en dos dispositivos o redes distintas, crea una sala en uno, únete desde el otro y comprueba el indicador **En vivo** y la sincronización de colores y estado **Listo**.
+
+### 5.5. Consultar registros, actualizar, revertir o eliminar el despliegue
+- **Ver registros (*logs*) en tiempo real**:
+  ```bash
+  pnpm cf:logs
+  ```
+  También puedes consultarlos en el panel de Cloudflare en **Workers & Pages → hexia-catan → Logs / Observability**.
+- **Actualizar una versión ya desplegada**:
+  ```bash
+  git pull
+  pnpm install
+  pnpm deploy
+  ```
+- **Recuperar una versión anterior (*rollback*)**:
+  1. Lista las versiones recientes:
+     ```bash
+     pnpm --filter @catan/worker exec wrangler deployments list
+     ```
+  2. Revierte a la versión anterior:
+     ```bash
+     pnpm --filter @catan/worker exec wrangler rollback
+     ```
+- **Detener o eliminar por completo el despliegue**:
+  ```bash
+  pnpm --filter @catan/worker exec wrangler delete
+  ```
+  *(Esto elimina el Worker y sus Durable Objects asociados de tu cuenta de Cloudflare).*
 
 ---
 
 ## 6. Mantenimiento, actualización y errores habituales
 
-### Actualizar el código
+### Identificar la versión instalada
+En la terminal, ejecuta `git log -1 --oneline` o consulta el archivo `CHANGELOG.md` y el campo `"version"` de `package.json`.
+
+### Ejecutar todas las comprobaciones antes de desplegar
 ```bash
-git pull
-pnpm install
+pnpm lint
+pnpm typecheck
+pnpm test
 pnpm build
+pnpm test:e2e
 ```
+
+### Conservación y limpieza de salas
+- Las salas en lobby caducan y se eliminan automáticamente tras **120 minutos** sin actividad (configurable con `LOBBY_TTL_MINUTES` en `apps/worker/wrangler.jsonc`) mediante Cloudflare Durable Object Alarms.
+- Al actualizar el Worker con `pnpm deploy`, los datos SQLite de las salas activas se conservan salvo que cambie el esquema de forma incompatible o se borre el Worker.
 
 ### Errores habituales
 - **«pnpm no se reconoce como comando»**: cierra y vuelve a abrir la terminal tras ejecutar `npm install -g pnpm`.
 - **«Error conectando con el servidor» en desarrollo**: asegúrate de haber iniciado el proyecto con `pnpm dev` (que arranca tanto el cliente como el Worker en el puerto `8787`) y no solo `vite`.
 - **Fallo en `pnpm test:e2e` por falta de navegador**: ejecuta `pnpm exec playwright install chromium` y compila primero con `pnpm build`.
+- **Error de autenticación al ejecutar `pnpm deploy`**: ejecuta `pnpm cf:login` y asegúrate de completar el permiso en el navegador.
+- **Aviso de subdominio `workers.dev` en el primer despliegue**: si es tu primera vez usando Cloudflare Workers, Wrangler te pedirá elegir un subdominio gratuito `<nombre>.workers.dev` o activarlo en **Workers & Pages** del panel de Cloudflare.
