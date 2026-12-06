@@ -15,6 +15,8 @@ export default defineConfig({
     command: "pnpm --filter @catan/worker dev",
     url: "http://127.0.0.1:8787/api/health",
     reuseExistingServer: !process.env.CI,
+    stdout: "pipe",
+    stderr: "pipe",
     timeout: 60_000,
   },
 });
