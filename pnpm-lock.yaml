@@ -108,6 +108,9 @@ importers:
 
   packages/protocol:
     dependencies:
+      '@catan/geometry':
+        specifier: workspace:*
+        version: link:../geometry
       zod:
         specifier: ^3.24.3
         version: 3.25.76

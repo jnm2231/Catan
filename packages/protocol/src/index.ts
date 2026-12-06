@@ -57,3 +57,18 @@ export {
   ServerWsMessageSchema,
   type ServerWsMessage,
 } from "./lobby.js";
+
+export {
+  HexIdSchema,
+  VertexIdSchema,
+  EdgeIdSchema,
+  AxialCoordSchema,
+  ResourceTypeSchema,
+  TerrainTypeSchema,
+  PortKindSchema,
+  BoardLayoutIdSchema,
+  BoardHexSchema,
+  BoardPortSchema,
+  BoardStateSchema,
+  type BoardStateDto,
+} from "./board.js";

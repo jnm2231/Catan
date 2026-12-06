@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BoardStateSchema } from "./board.js";
 import {
   ClientWsMessageSchema,
   DEFAULT_LOBBY_CONFIG,
@@ -74,5 +75,39 @@ describe("@catan/protocol lobby schemas", () => {
       room,
     });
     expect(welcome.type).toBe("WELCOME");
+
+    expect(
+      ClientWsMessageSchema.parse({ type: "LOBBY_START_GAME" }).type,
+    ).toBe("LOBBY_START_GAME");
+    expect(
+      ClientWsMessageSchema.parse({ type: "LOBBY_RETURN_TO_LOBBY" }).type,
+    ).toBe("LOBBY_RETURN_TO_LOBBY");
+
+    const board = BoardStateSchema.parse({
+      layoutId: "standard_3_4",
+      seed: "demo-seed",
+      generationMode: "fixed",
+      hexes: [
+        {
+          id: "H:0,0",
+          coord: { q: 0, r: 0 },
+          terrain: "desert",
+          numberToken: null,
+          visibility: "public",
+        },
+      ],
+      ports: [
+        {
+          id: "port-0",
+          edgeId: "E:0,-2:NE",
+          seaHexId: "H:1,-3",
+          landHexId: "H:0,-2",
+          vertices: ["V:0,-2:N", "V:1,-3:S"],
+          kind: "generic",
+        },
+      ],
+      robberHexId: "H:0,0",
+    });
+    expect(board.layoutId).toBe("standard_3_4");
   });
 });

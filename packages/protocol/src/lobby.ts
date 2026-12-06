@@ -70,6 +70,12 @@ export const ClientWsMessageSchema = z.discriminatedUnion("type", [
     targetPlayerId: z.string().min(1),
   }),
   z.object({
+    type: z.literal("LOBBY_START_GAME"),
+  }),
+  z.object({
+    type: z.literal("LOBBY_RETURN_TO_LOBBY"),
+  }),
+  z.object({
     type: z.literal("LOBBY_LEAVE"),
   }),
 ]);

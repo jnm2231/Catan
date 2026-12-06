@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BoardStateSchema } from "./board.js";
 import { LobbyConfigSchema, PlayerColorSchema } from "./lobby-config.js";
 
 export const ROOM_CODE_LENGTH = 6 as const;
@@ -92,6 +93,7 @@ export const RoomInfoSchema = z.object({
   revision: z.number().int().nonnegative(),
   config: LobbyConfigSchema,
   players: z.array(RoomPlayerSummarySchema),
+  board: BoardStateSchema.nullable().default(null),
   createdAt: z.string().datetime(),
 });
 
