@@ -149,9 +149,11 @@ test.describe("Hito 5 — Estado de partida y colocación inicial", () => {
       // 6. Transición automática a Turno 1 (PRE_ROLL) en los 3 navegadores
       for (const page of [pageA, pageB, pageC]) {
         await expect(page.getByTestId("turn-banner")).toContainText(
+          "Turno 1 · Tirar dados",
+        );
+        await expect(page.getByTestId("action-log")).toContainText(
           "Colocación inicial completada",
         );
-        await expect(page.getByTestId("turn-banner")).toContainText("Turno 1");
         await expect(page.locator("[data-piece-settlement]")).toHaveCount(6);
         await expect(page.locator("[data-piece-road]")).toHaveCount(6);
         await expect(page.locator('[data-legal-vertex="true"]')).toHaveCount(0);
