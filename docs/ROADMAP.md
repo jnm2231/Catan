@@ -17,8 +17,8 @@ Seguimiento oficial de fases e hitos. Un hito solo se marca como completado (`[x
 
 - [x] **Hito 4 — Motor geométrico y tablero interactivo** *(completado el 2026-12-06)* (coordenadas axiales, IDs canónicos, topología, mapas 3–4p y 5–6p, SVG original, zoom/pan, selección).
 - [x] **Hito 5 — Estado de partida y colocación inicial** *(completado el 2026-12-06)* (máquina de estados, colocación inicial en ida y vuelta, regla de distancia, recursos iniciales, puertos ilustrados y piezas 2.5D).
-- [ ] **Hito 6 — Turnos, dados y economía** (tiradas autoritativas, producción, escasez del banco, privacidad de manos, fin de turno).
-- [ ] **Hito 7 — Construcción y progresión** (caminos, poblados, ciudades, límites de piezas, PV básicos, previsualización).
+- [x] **Hito 6 — Turnos, dados y economía** *(completado el 2026-12-07)* (tiradas autoritativas 2d6, producción por poblado/ciudad, regla oficial de escasez del banco, privacidad de manos, fin de turno, historial de tiradas y banco visible).
+- [x] **Hito 7 — Construcción y progresión** *(completado el 2026-12-07)* (caminos, poblados, ampliación a ciudades 2.5D con devolución de poblado, límites de piezas, PV básicos, victoria al alcanzar el objetivo, previsualización 2.5D y sonidos opcionales).
 
 ## Fase III — Juego base completo
 

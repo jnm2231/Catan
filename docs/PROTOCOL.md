@@ -59,7 +59,7 @@ Endpoint: `GET /ws/rooms/:code` (requiere cabecera `Upgrade: websocket`). Gestio
 - `LOBBY_TRANSFER_HOST`: `{ type: "LOBBY_TRANSFER_HOST", targetPlayerId }` (solo anfitrión).
 - `LOBBY_START_GAME`: `{ type: "LOBBY_START_GAME" }` (solo anfitrión en `LOBBY`; genera `BoardState` determinista en el servidor según capacidad y configuración, pasa a `PLAYING` y difunde `ROOM_SNAPSHOT`).
 - `LOBBY_RETURN_TO_LOBBY`: `{ type: "LOBBY_RETURN_TO_LOBBY" }` (solo anfitrión; vuelve a `LOBBY` y limpia `board` y `gameState`).
-- `GAME_ACTION`: `{ type: "GAME_ACTION", actionId, expectedRevision, action }` con acciones `PLACE_INITIAL_SETTLEMENT` (`vertexId`) y `PLACE_INITIAL_ROAD` (`edgeId`). El servidor verifica idempotencia por `actionId` en `action_log` y aplica reglas autoritativas en `GameRoom`.
+- `GAME_ACTION`: `{ type: "GAME_ACTION", actionId, expectedRevision, action }` con acciones `PLACE_INITIAL_SETTLEMENT`, `PLACE_INITIAL_ROAD`, `ROLL_DICE`, `END_TURN`, `BUILD_ROAD`, `BUILD_SETTLEMENT` y `BUILD_CITY`. El servidor verifica idempotencia por `actionId` en `action_log`, genera tiradas criptográficas en `ROLL_DICE` y aplica reglas autoritativas en `GameRoom`.
 - `LOBBY_LEAVE`: `{ type: "LOBBY_LEAVE" }` (salida voluntaria; si era anfitrión transfiere el rol al siguiente jugador conectado/sentado, o elimina la sala si queda vacía).
 
 ### Mensajes Servidor → Cliente (`ServerWsMessageSchema`)
@@ -77,4 +77,4 @@ Endpoint: `GET /ws/rooms/:code` (requiere cabecera `Upgrade: websocket`). Gestio
 
 ## 4. Próximas ampliaciones del protocolo
 
-En los hitos siguientes se ampliará la unión discriminada `GameActionSchema` para tiradas de dados, construcción ordinaria, comercio, ladrón y cartas de desarrollo.
+En los hitos siguientes se ampliará la unión discriminada `GameActionSchema` para comercio (banco, puertos y ofertas entre jugadores), movimiento del ladrón y descartes, y cartas de desarrollo.

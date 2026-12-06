@@ -16,13 +16,16 @@ Aplicación web multijugador por turnos inspirada en el juego de mesa Catán, di
 - **Hito 3 (Primer despliegue público gratuito)**: publicado en Cloudflare Workers Free (`https://hexia-catan.juannicolasmiro.workers.dev`) con HTTPS/WSS, Static Assets, SQLite Durable Objects, WebSocket Hibernation, observabilidad, TTL configurable y guía de despliegue paso a paso.
 - **Hito 4 (Motor geométrico y tablero interactivo)**: grafo topológico axial canónico (losetas, vértices y aristas únicas sin duplicados), generación determinista de tableros base 3–4 jugadores (19 losetas, 54 vértices, 72 aristas, 9 puertos) y ampliados 5–6 jugadores (30 losetas, 80 vértices, 109 aristas, 11 puertos) en modos fijo, clásico y equilibrado, renderizado SVG por 6 capas con ilustraciones vectoriales originales, zoom, desplazamiento e inspector de vértices y aristas.
 - **Hito 5 (Estado de partida y colocación inicial)**: máquina de estados autoritativa en servidor (`SETUP_FORWARD` → `SETUP_REVERSE` → `PRE_ROLL`), colocación reglamentaria en ida y vuelta de poblados y caminos iniciales, regla de distancia, conectividad, entrega automática de recursos iniciales en el 2.º poblado, piezas 2.5D, nuevos puertos ilustrados conectados a ambos vértices costeros, resaltado y previsualización de posiciones legales, historial de acciones y privacidad de mano por jugador (`PlayerView`).
+- **Hito 6 (Turnos, dados y economía)**: gestión completa de turnos (`PRE_ROLL` → `MAIN` → siguiente jugador), tiradas autoritativas de 2d6 mediante RNG criptográfico en servidor, producción por losetas con poblados (1) y ciudades (2) respetando la regla oficial de escasez del banco, reserva finita del banco visible, privacidad de manos, historial de tiradas y resaltado temporal de hexágonos productores.
+- **Hito 7 (Construcción y progresión)**: construcción ordinaria en fase `MAIN` de caminos (`1 Mad · 1 Arc`), poblados (`1 Mad · 1 Arc · 1 Lan · 1 Tri`) y ampliación a ciudad (`2 Tri · 3 Min`) con piezas 2.5D (`CityPiece25D`), validación estricta de conectividad (incluyendo bloqueo por poblados rivales), distancia y suministros (`15/5/4` devolviendo el poblado al ampliar a ciudad), puntos de victoria básicos, victoria al alcanzar el objetivo configurado (`FINISHED`) con banner de resultados y efectos de sonido Web Audio opcionales con control de silencio.
 
 ### Expansiones implementadas
 - Ninguna por el momento (el proyecto se construye de forma incremental; las futuras expansiones aparecen marcadas como «Próximamente» y deshabilitadas).
 
 ### Funcionalidades todavía no disponibles
-- Tiradas de dados, producción de recursos por turno, banco y fin de turno (Hito 6).
-- Construcción ordinaria, comercio, ladrón, cartas de desarrollo y victoria reglamentaria (Hitos 7–11).
+- Comercio marítimo, con el banco 4:1 y entre jugadores (Hito 8).
+- Ladrón con tirada 7, descartes simultáneos y robo de cartas (Hito 9).
+- Cartas de desarrollo, gran ruta comercial, gran ejército y victoria reglamentaria con bonificaciones (Hitos 10–11).
 - Reglas jugables de 5–6 jugadores y expansiones Navegantes y Ciudades y Caballeros (Hitos 12–27).
 
 ---
@@ -107,21 +110,20 @@ Este comando arranca automáticamente:
 
 > *Esta sección se actualiza en cada hito para probar funcionalmente las novedades de la versión más reciente.*
 
-### Hito 5 — Estado de partida, colocación inicial y puertos ilustrados
+### Hitos 6 y 7 — Turnos, dados, economía y construcción completa
 
 1. Arranca en local con `pnpm dev` y abre [http://localhost:5173](http://localhost:5173) en **3 ventanas independientes** (una normal para `Alicia`, una de incógnito para `Bruno` y otro perfil/navegador para `Clara`).
-2. **Crear sala e iniciar**: crea una sala de **3 jugadores** con `Alicia`, une a `Bruno` y `Clara`, elige tus colores y pulsa **Iniciar partida** desde `Alicia`.
-3. **Ver los nuevos puertos ilustrados**: observa en la costa los puertos con muelle de madera conectado a ambos vértices costeros, velero mercante y placa `3:1` / `2:1` con icono de recurso.
-4. **Resaltado legal y previsualización 2.5D**:
-   - Solo el jugador activo (indicado en el banner superior) ve resaltados los **54 vértices legales** al inicio. Al pasar el ratón sobre uno, aparece una previsualización del poblado 2.5D; al hacer clic, se coloca en el tablero de los 3 jugadores a la vez.
-   - A continuación se resaltan únicamente las aristas conectadas a ese poblado para colocar el camino 2.5D inicial.
-5. **Regla de distancia y orden ida y vuelta**:
-   - Comprueba que los vértices vecinos a un poblado ya colocado dejan de estar disponibles para el siguiente jugador.
-   - Al llegar al último jugador (`Clara` si mantuviste el orden), coloca dos veces seguidas (fin de 1.ª ronda y comienzo de 2.ª ronda en orden inverso).
-6. **Recursos iniciales, privacidad e historial**:
-   - Al colocar el **2.º poblado**, cada jugador recibe en el panel **Tu mano y piezas** 1 recurso por cada loseta productora adyacente (los rivales solo ven el total de cartas en **Jugadores**, nunca qué recursos concretos tienes).
-   - Al terminar el último camino, el banner cambia automáticamente a **Colocación inicial completada · Turno 1**.
-7. **Resiliencia**: recarga (`F5`) cualquiera de las ventanas; recupera el tablero, las piezas 2.5D, los puntos de victoria (`2 PV`), tu mano de recursos y el historial de acciones. *(Si deseas actualizar también tu despliegue público en Cloudflare, ejecuta `pnpm run deploy`).*
+2. **Partida rápida opcional**: si quieres llegar rápido a la victoria en pruebas, el anfitrión (`Alicia`) puede ajustar **Puntos de victoria para ganar** (p. ej. a `6 PV`) en la configuración del lobby antes de pulsar **Iniciar partida**.
+3. **Completar colocación inicial**: coloca los 2 poblados y 2 caminos de cada jugador en orden ida y vuelta (`Alicia → Bruno → Clara → Clara → Bruno → Alicia`) hasta que el banner indique **Turno 1 · Tirar dados**.
+4. **Tiradas de dados y producción**:
+   - En la ventana del jugador activo pulsa **Tirar dados** (`PRE_ROLL`). Verás ambos dados y su suma sincronizados en las 3 pantallas, junto con el **historial de tiradas** (`T1: ...`) y el **banco** restante.
+   - Si algún terreno con ese número tiene poblados (`+1`) o ciudades (`+2`) adyacentes (y no tiene al ladrón), las losetas productoras brillan brevemente y los recursos entran solo en la mano del jugador correspondiente (los rivales únicamente ven actualizarse el contador total de cartas).
+   - Al salir `7` se registra el turno sin reparto (el movimiento del ladrón llegará en el Hito 9).
+5. **Construcción en fase principal (`MAIN`) y fin de turno**:
+   - Cuando acumules recursos suficientes en **Tu mano y banco**, se habilitarán en el panel **Construcción** los botones de **Camino** (`1 Mad · 1 Arc`), **Poblado** (`1 Mad · 1 Arc · 1 Lan · 1 Tri`) o **Ciudad** (`2 Tri · 3 Min`).
+   - Pulsa un botón para activar el modo construcción, pasa el ratón sobre una posición legal resaltada para ver la silueta **2.5D** (incluyendo las nuevas **ciudades fortaleza 2.5D** sobre poblados propios) y haz clic para construir y sumar PV.
+   - Usa el botón **Sonido: Sí / No** en la barra superior si deseas silenciar o activar los efectos Web Audio, y pulsa **Terminar turno** para pasar el turno al siguiente jugador.
+6. **Fin de partida**: al alcanzar el objetivo de PV configurados, aparece el banner **¡Victoria!** con la clasificación final y el botón **Volver al lobby** para el anfitrión. Si recargas (`F5`) en cualquier punto, recuperas el estado completo desde SQLite. *(Para actualizar tu despliegue en Cloudflare ejecuta `pnpm run deploy`).*
 
 ### 3.3. Acceder desde otros dispositivos de la misma red Wi-Fi
 Si quieres probar desde un móvil u otro ordenador conectado a la misma red local:
