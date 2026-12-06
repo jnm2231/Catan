@@ -44,6 +44,49 @@ export function edgeId(
   return `E:${coord.q},${coord.r}:${dir}`;
 }
 
+/** Parses a canonical HexId back into its axial coordinates. */
+export function parseHexId(id: HexId): AxialCoord {
+  const match = /^H:(-?\d+),(-?\d+)$/.exec(id);
+  if (!match?.[1] || !match[2]) {
+    throw new Error(`Invalid HexId: ${id}`);
+  }
+  return { q: Number(match[1]), r: Number(match[2]) };
+}
+
+/** Parses a canonical VertexId back into its owning axial coordinate and direction. */
+export function parseVertexId(id: VertexId): {
+  q: number;
+  r: number;
+  dir: CanonicalVertexDirection;
+} {
+  const match = /^V:(-?\d+),(-?\d+):(N|S)$/.exec(id);
+  if (!match?.[1] || !match[2] || !match[3]) {
+    throw new Error(`Invalid VertexId: ${id}`);
+  }
+  return {
+    q: Number(match[1]),
+    r: Number(match[2]),
+    dir: match[3] as CanonicalVertexDirection,
+  };
+}
+
+/** Parses a canonical EdgeId back into its owning axial coordinate and direction. */
+export function parseEdgeId(id: EdgeId): {
+  q: number;
+  r: number;
+  dir: CanonicalEdgeDirection;
+} {
+  const match = /^E:(-?\d+),(-?\d+):(NE|E|SE)$/.exec(id);
+  if (!match?.[1] || !match[2] || !match[3]) {
+    throw new Error(`Invalid EdgeId: ${id}`);
+  }
+  return {
+    q: Number(match[1]),
+    r: Number(match[2]),
+    dir: match[3] as CanonicalEdgeDirection,
+  };
+}
+
 /** Returns the 6 neighboring axial hex coordinates in clockwise order starting at E. */
 export function getHexNeighbors(coord: AxialCoord): readonly AxialCoord[] {
   return AXIAL_DIRECTIONS.map((d) => ({

@@ -8,8 +8,17 @@ export {
   hexId,
   vertexId,
   edgeId,
+  parseHexId,
+  parseVertexId,
+  parseEdgeId,
   getHexNeighbors,
   hexDistance,
   getHexVertices,
   getHexEdges,
 } from "./axial.js";
+
+export {
+  type BoardTopology,
+  buildBoardTopology,
+  getPerimeterSeaCoords,
+} from "./topology.js";
