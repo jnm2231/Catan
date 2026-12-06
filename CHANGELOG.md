@@ -32,4 +32,10 @@ Todos los cambios relevantes del proyecto se documentan en este archivo siguiend
   - Contratos `BoardStateSchema`, `LOBBY_START_GAME` y `LOBBY_RETURN_TO_LOBBY` en `@catan/protocol`, generación y persistencia autoritativa en `GameRoom`.
   - Renderizador SVG interactivo `HexBoard` por 6 capas independientes (`ocean`, `terrain`, `ports`, `tokens`, `edges`, `vertices`), ilustraciones vectoriales originales, zoom/pan e inspector geométrico en `BoardScreen`.
   - Pruebas unitarias (32/32) y E2E Playwright sincronizadas para tableros de 3–4 y 5–6 jugadores (5/5).
+- **Hito 5 — Estado de partida y colocación inicial**:
+  - Modelo `GameState` y `PlayerView` en `@catan/engine` con máquina de estados de colocación inicial (`SETUP_FORWARD` → `SETUP_REVERSE` → `PRE_ROLL`), regla de distancia, conectividad de camino, entrega de recursos iniciales desde el banco y privacidad estricta de manos ajenas.
+  - Esquemas Zod `GameActionSchema`, `PlayerViewSchema`, `GAME_ACTION` y `ACTION_REJECTED` en `@catan/protocol`.
+  - Ejecución autoritativa de `GAME_ACTION`, registro idempotente `action_log` en SQLite y difusión personalizada por jugador en `GameRoom`.
+  - Nuevo asset SVG ilustrado de puerto (`PortAsset`) conectando ambos vértices costeros con pasarelas de madera, velero mercante y placa de recurso/ratio, más piezas 2.5D (`SettlementPiece25D`, `RoadPiece25D`), resaltado de posiciones legales, previsualizaciones, banner de turno, mano privada e historial de acciones.
+  - Pruebas unitarias (37/37) y E2E Playwright con 3 navegadores independientes completando toda la fase inicial (6/6).
 

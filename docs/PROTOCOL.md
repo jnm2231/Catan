@@ -58,12 +58,14 @@ Endpoint: `GET /ws/rooms/:code` (requiere cabecera `Upgrade: websocket`). Gestio
 - `LOBBY_KICK_PLAYER`: `{ type: "LOBBY_KICK_PLAYER", targetPlayerId }` (solo anfitrión; envía `KICKED` al expulsado y cierra con `4003`).
 - `LOBBY_TRANSFER_HOST`: `{ type: "LOBBY_TRANSFER_HOST", targetPlayerId }` (solo anfitrión).
 - `LOBBY_START_GAME`: `{ type: "LOBBY_START_GAME" }` (solo anfitrión en `LOBBY`; genera `BoardState` determinista en el servidor según capacidad y configuración, pasa a `PLAYING` y difunde `ROOM_SNAPSHOT`).
-- `LOBBY_RETURN_TO_LOBBY`: `{ type: "LOBBY_RETURN_TO_LOBBY" }` (solo anfitrión; vuelve a `LOBBY` y limpia `board`).
+- `LOBBY_RETURN_TO_LOBBY`: `{ type: "LOBBY_RETURN_TO_LOBBY" }` (solo anfitrión; vuelve a `LOBBY` y limpia `board` y `gameState`).
+- `GAME_ACTION`: `{ type: "GAME_ACTION", actionId, expectedRevision, action }` con acciones `PLACE_INITIAL_SETTLEMENT` (`vertexId`) y `PLACE_INITIAL_ROAD` (`edgeId`). El servidor verifica idempotencia por `actionId` en `action_log` y aplica reglas autoritativas en `GameRoom`.
 - `LOBBY_LEAVE`: `{ type: "LOBBY_LEAVE" }` (salida voluntaria; si era anfitrión transfiere el rol al siguiente jugador conectado/sentado, o elimina la sala si queda vacía).
 
 ### Mensajes Servidor → Cliente (`ServerWsMessageSchema`)
-- `WELCOME`: `{ type: "WELCOME", playerId, roomCode, revision, room }` (`room.board` incluye `BoardState | null` validado por `BoardStateSchema`).
-- `ROOM_SNAPSHOT`: `{ type: "ROOM_SNAPSHOT", revision, room }` (`room.board` incluye `BoardState | null`).
+- `WELCOME`: `{ type: "WELCOME", playerId, roomCode, revision, room, gameView }` (`gameView` es `PlayerView | null`, proyectado individualmente para ocultar manos privadas ajenas).
+- `ROOM_SNAPSHOT`: `{ type: "ROOM_SNAPSHOT", revision, room, gameView }` (`gameView` personalizado por cada socket conectado).
+- `ACTION_REJECTED`: `{ type: "ACTION_REJECTED", actionId, code, message, currentRevision }` (enviado únicamente al jugador cuya acción fue rechazada).
 - `KICKED`: `{ type: "KICKED", reason }`
 - `ERROR`: `{ type: "ERROR", code, message, fatal }`
 
@@ -73,6 +75,6 @@ Endpoint: `GET /ws/rooms/:code` (requiere cabecera `Upgrade: websocket`). Gestio
 - `4002`: conexión reemplazada por otra pestaña del mismo jugador.
 - `4003`: jugador expulsado por el anfitrión.
 
-## 4. Mensajes de partida planificados (Hito 4+)
+## 4. Próximas ampliaciones del protocolo
 
-A partir de la Fase II se añadirán sobre este mismo socket `GAME_ACTION` (con `actionId` idempotente y `expectedRevision`) y `STATE_SNAPSHOT` personalizado (`PlayerView`).
+En los hitos siguientes se ampliará la unión discriminada `GameActionSchema` para tiradas de dados, construcción ordinaria, comercio, ladrón y cartas de desarrollo.

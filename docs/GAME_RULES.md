@@ -20,4 +20,5 @@ Este documento recoge las ediciones oficiales de referencia sobre las que se imp
 
 ## 3. Estado actual de implementación
 
-- **Hito 0–1**: solo existe la infraestructura de salas, sesiones y código base del motor (`@catan/engine`). Ninguna regla jugable de tablero o turno está activa todavía; se incorporarán progresivamente a partir de la Fase II (Hito 4 en adelante).
+- **Hitos 0–4**: infraestructura de salas, lobby en tiempo real para 6 jugadores, despliegue en Cloudflare Workers Free, topología hexagonal canónica y generación determinista de tableros de 3–4 y 5–6 jugadores.
+- **Hito 5**: máquina de estados autoritativa para inicialización de partida (`SETUP_FORWARD` → `SETUP_REVERSE` → `PRE_ROLL`), colocación reglamentaria en ida y vuelta de poblados y caminos, regla de distancia, conectividad de camino al poblado recién colocado, entrega automática de recursos iniciales al colocar el 2.º poblado desde el banco finito, inventarios de piezas y proyección privada `PlayerView`. Las tiradas de dados, producción ordinaria, construcción libre, comercio, ladrón y cartas de desarrollo se implementarán en los hitos siguientes.

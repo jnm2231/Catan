@@ -16,7 +16,7 @@ Seguimiento oficial de fases e hitos. Un hito solo se marca como completado (`[x
 ## Fase II — Tablero y fundamentos del juego
 
 - [x] **Hito 4 — Motor geométrico y tablero interactivo** *(completado el 2026-12-06)* (coordenadas axiales, IDs canónicos, topología, mapas 3–4p y 5–6p, SVG original, zoom/pan, selección).
-- [ ] **Hito 5 — Estado de partida y colocación inicial** (máquina de estados, colocación inicial en ida y vuelta, regla de distancia, recursos iniciales).
+- [x] **Hito 5 — Estado de partida y colocación inicial** *(completado el 2026-12-06)* (máquina de estados, colocación inicial en ida y vuelta, regla de distancia, recursos iniciales, puertos ilustrados y piezas 2.5D).
 - [ ] **Hito 6 — Turnos, dados y economía** (tiradas autoritativas, producción, escasez del banco, privacidad de manos, fin de turno).
 - [ ] **Hito 7 — Construcción y progresión** (caminos, poblados, ciudades, límites de piezas, PV básicos, previsualización).
 

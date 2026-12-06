@@ -15,12 +15,14 @@ Aplicación web multijugador por turnos inspirada en el juego de mesa Catán, di
 - **Hito 2 (Lobby multijugador completo)**: sincronización en tiempo real por WebSocket (Hibernation API) para hasta 6 jugadores, selector de 6 colores únicos con formas geométricas accesibles, estado «Listo», presencia en línea/desconectado, configuración de partida en el anfitrión (jugadores, generación de tablero, semilla, puntos de victoria, temporizador, ladrón amigable y reglas modernas/clásicas de 5–6 jugadores), expulsión, transferencia de anfitrión, salida voluntaria y reconexión automática.
 - **Hito 3 (Primer despliegue público gratuito)**: publicado en Cloudflare Workers Free (`https://hexia-catan.juannicolasmiro.workers.dev`) con HTTPS/WSS, Static Assets, SQLite Durable Objects, WebSocket Hibernation, observabilidad, TTL configurable y guía de despliegue paso a paso.
 - **Hito 4 (Motor geométrico y tablero interactivo)**: grafo topológico axial canónico (losetas, vértices y aristas únicas sin duplicados), generación determinista de tableros base 3–4 jugadores (19 losetas, 54 vértices, 72 aristas, 9 puertos) y ampliados 5–6 jugadores (30 losetas, 80 vértices, 109 aristas, 11 puertos) en modos fijo, clásico y equilibrado, renderizado SVG por 6 capas con ilustraciones vectoriales originales, zoom, desplazamiento e inspector de vértices y aristas.
+- **Hito 5 (Estado de partida y colocación inicial)**: máquina de estados autoritativa en servidor (`SETUP_FORWARD` → `SETUP_REVERSE` → `PRE_ROLL`), colocación reglamentaria en ida y vuelta de poblados y caminos iniciales, regla de distancia, conectividad, entrega automática de recursos iniciales en el 2.º poblado, piezas 2.5D, nuevos puertos ilustrados conectados a ambos vértices costeros, resaltado y previsualización de posiciones legales, historial de acciones y privacidad de mano por jugador (`PlayerView`).
 
 ### Expansiones implementadas
 - Ninguna por el momento (el proyecto se construye de forma incremental; las futuras expansiones aparecen marcadas como «Próximamente» y deshabilitadas).
 
 ### Funcionalidades todavía no disponibles
-- Colocación inicial de poblados/caminos, dados, recursos, comercio, ladrón y cartas de desarrollo (Hitos 5–11).
+- Tiradas de dados, producción de recursos por turno, banco y fin de turno (Hito 6).
+- Construcción ordinaria, comercio, ladrón, cartas de desarrollo y victoria reglamentaria (Hitos 7–11).
 - Reglas jugables de 5–6 jugadores y expansiones Navegantes y Ciudades y Caballeros (Hitos 12–27).
 
 ---
@@ -105,17 +107,21 @@ Este comando arranca automáticamente:
 
 > *Esta sección se actualiza en cada hito para probar funcionalmente las novedades de la versión más reciente.*
 
-### Hito 4 — Motor geométrico y tablero interactivo (3–4 y 5–6 jugadores)
+### Hito 5 — Estado de partida, colocación inicial y puertos ilustrados
 
-1. Arranca en local con `pnpm dev` y abre [http://localhost:5173](http://localhost:5173) en dos navegadores o ventanas (una normal `Ventana A` y otra de incógnito `Ventana B`).
-2. **Crear sala y unir jugador**: crea una sala con `Alicia` en `Ventana A` y entra con `Bruno` en `Ventana B`.
-3. **Probar semilla y modo equilibrado**: en `Ventana A` (anfitrión), selecciona **Aleatorio equilibrado** en *Generación del tablero*, escribe una semilla (por ejemplo `prueba-4`) y pulsa `Enter`. Comprueba que en `Ventana B` aparece la misma semilla.
-4. **Generar tablero estándar (3–4 jugadores)**: pulsa **Generar tablero y abrir vista previa**. Ambos navegadores cambiarán al instante al tablero SVG mostrando la misma semilla y `19 losetas · 54 vértices · 72 aristas · 9 puertos` (ningún `6` u `8` adyacente).
-5. **Zoom, desplazamiento e inspector geométrico**:
-   - Arrastra el tablero con el ratón para desplazarlo, usa la rueda (o los botones `+`, `−`, `Centrar`) para hacer zoom.
-   - Haz clic en cualquier **vértice** o **arista**: el panel lateral *Inspector geométrico* mostrará su identificador canónico (`V:...` o `E:...`), los terrenos/números colindantes y si da acceso a un puerto.
-6. **Probar tablero ampliado (5–6 jugadores)**: en `Ventana A`, pulsa **Volver al lobby**, cambia **Número de jugadores** a **6 jugadores** y vuelve a pulsar **Generar tablero y abrir vista previa**. Ambos navegadores mostrarán automáticamente el tablero ampliado (`30 losetas · 80 vértices · 109 aristas · 11 puertos`) sin cambios estructurales.
-7. **Persistencia al recargar**: pulsa `F5` en `Ventana B`; recuperará el mismo tablero y sesión. *(Si quieres probar estos cambios también en tu URL pública de Cloudflare, ejecuta `pnpm run deploy`).*
+1. Arranca en local con `pnpm dev` y abre [http://localhost:5173](http://localhost:5173) en **3 ventanas independientes** (una normal para `Alicia`, una de incógnito para `Bruno` y otro perfil/navegador para `Clara`).
+2. **Crear sala e iniciar**: crea una sala de **3 jugadores** con `Alicia`, une a `Bruno` y `Clara`, elige tus colores y pulsa **Iniciar partida** desde `Alicia`.
+3. **Ver los nuevos puertos ilustrados**: observa en la costa los puertos con muelle de madera conectado a ambos vértices costeros, velero mercante y placa `3:1` / `2:1` con icono de recurso.
+4. **Resaltado legal y previsualización 2.5D**:
+   - Solo el jugador activo (indicado en el banner superior) ve resaltados los **54 vértices legales** al inicio. Al pasar el ratón sobre uno, aparece una previsualización del poblado 2.5D; al hacer clic, se coloca en el tablero de los 3 jugadores a la vez.
+   - A continuación se resaltan únicamente las aristas conectadas a ese poblado para colocar el camino 2.5D inicial.
+5. **Regla de distancia y orden ida y vuelta**:
+   - Comprueba que los vértices vecinos a un poblado ya colocado dejan de estar disponibles para el siguiente jugador.
+   - Al llegar al último jugador (`Clara` si mantuviste el orden), coloca dos veces seguidas (fin de 1.ª ronda y comienzo de 2.ª ronda en orden inverso).
+6. **Recursos iniciales, privacidad e historial**:
+   - Al colocar el **2.º poblado**, cada jugador recibe en el panel **Tu mano y piezas** 1 recurso por cada loseta productora adyacente (los rivales solo ven el total de cartas en **Jugadores**, nunca qué recursos concretos tienes).
+   - Al terminar el último camino, el banner cambia automáticamente a **Colocación inicial completada · Turno 1**.
+7. **Resiliencia**: recarga (`F5`) cualquiera de las ventanas; recupera el tablero, las piezas 2.5D, los puntos de victoria (`2 PV`), tu mano de recursos y el historial de acciones. *(Si deseas actualizar también tu despliegue público en Cloudflare, ejecuta `pnpm run deploy`).*
 
 ### 3.3. Acceder desde otros dispositivos de la misma red Wi-Fi
 Si quieres probar desde un móvil u otro ordenador conectado a la misma red local:
