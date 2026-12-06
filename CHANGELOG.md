@@ -45,4 +45,10 @@ Todos los cambios relevantes del proyecto se documentan en este archivo siguiend
   - Esquemas Zod actualizados en `@catan/protocol` (`DiceRollRecordSchema`, `ProductionRecordSchema`, `CanAffordSummarySchema`, nuevas acciones y eventos).
   - Interfaz completa en `@catan/web`: controles **Tirar dados** y **Terminar turno**, lectura visual 2d6 e historial, panel **Construcción** interactivo, pieza fortaleza **CityPiece25D**, previsualizaciones 2.5D, resaltado temporal en losetas productoras, tarjetas de recursos con color y resumen del banco, banner de victoria con clasificación y efectos sonoros Web Audio opcionales (`hexia:sound-enabled`).
   - Pruebas unitarias ampliadas en `@catan/engine`, `@catan/protocol` y `@catan/worker`, más prueba E2E Playwright completa en `tests/e2e/hito6-7-gameplay.spec.ts`.
+- **Hito 8 — Sistema de comercio**:
+  - Ratios marítimos dinámicos en `@catan/engine` (`getPlayerTradeRates`: `4:1` estándar, `3:1` genérico y `2:1` especializado por puertos conectados) e intercambios con el banco (`TRADE_BANK`) conservando el suministro finito.
+  - Comercio atómico entre jugadores (`PROPOSE_TRADE`, `ACCEPT_TRADE`, `DECLINE_TRADE`, `CANCEL_TRADE`) validando ambos inventarios en el momento de aceptar, admitiendo respuestas de jugadores fuera de turno y limpiando ofertas caducadas al terminar turno o gastar recursos ofrecidos.
+  - Nuevos esquemas Zod en `@catan/protocol` (`TradeRatesSchema`, `TradeOfferSchema`, acciones y eventos de comercio).
+  - Nuevo panel `TradePanel` en `@catan/web` con pestañas **Banco / Puertos** y **Jugadores**, tarjeta en vivo para aceptar/rechazar/cancelar ofertas y efecto sonoro de comercio.
+  - Pruebas unitarias en `trade.test.ts` y prueba E2E multijugador en `tests/e2e/hito8-trade.spec.ts`.
 

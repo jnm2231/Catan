@@ -18,12 +18,12 @@ Aplicación web multijugador por turnos inspirada en el juego de mesa Catán, di
 - **Hito 5 (Estado de partida y colocación inicial)**: máquina de estados autoritativa en servidor (`SETUP_FORWARD` → `SETUP_REVERSE` → `PRE_ROLL`), colocación reglamentaria en ida y vuelta de poblados y caminos iniciales, regla de distancia, conectividad, entrega automática de recursos iniciales en el 2.º poblado, piezas 2.5D, nuevos puertos ilustrados conectados a ambos vértices costeros, resaltado y previsualización de posiciones legales, historial de acciones y privacidad de mano por jugador (`PlayerView`).
 - **Hito 6 (Turnos, dados y economía)**: gestión completa de turnos (`PRE_ROLL` → `MAIN` → siguiente jugador), tiradas autoritativas de 2d6 mediante RNG criptográfico en servidor, producción por losetas con poblados (1) y ciudades (2) respetando la regla oficial de escasez del banco, reserva finita del banco visible, privacidad de manos, historial de tiradas y resaltado temporal de hexágonos productores.
 - **Hito 7 (Construcción y progresión)**: construcción ordinaria en fase `MAIN` de caminos (`1 Mad · 1 Arc`), poblados (`1 Mad · 1 Arc · 1 Lan · 1 Tri`) y ampliación a ciudad (`2 Tri · 3 Min`) con piezas 2.5D (`CityPiece25D`), validación estricta de conectividad (incluyendo bloqueo por poblados rivales), distancia y suministros (`15/5/4` devolviendo el poblado al ampliar a ciudad), puntos de victoria básicos, victoria al alcanzar el objetivo configurado (`FINISHED`) con banner de resultados y efectos de sonido Web Audio opcionales con control de silencio.
+- **Hito 8 (Sistema de comercio)**: cálculo automático de ratios marítimos (`4:1` por defecto, `3:1` en puertos genéricos y `2:1` en puertos especializados conectados por poblado o ciudad), comercio instantáneo con el banco/puertos y ofertas atómicas entre jugadores (abiertas a todos o dirigidas, con aceptación, rechazo parcial o total y cancelación).
 
 ### Expansiones implementadas
 - Ninguna por el momento (el proyecto se construye de forma incremental; las futuras expansiones aparecen marcadas como «Próximamente» y deshabilitadas).
 
 ### Funcionalidades todavía no disponibles
-- Comercio marítimo, con el banco 4:1 y entre jugadores (Hito 8).
 - Ladrón con tirada 7, descartes simultáneos y robo de cartas (Hito 9).
 - Cartas de desarrollo, gran ruta comercial, gran ejército y victoria reglamentaria con bonificaciones (Hitos 10–11).
 - Reglas jugables de 5–6 jugadores y expansiones Navegantes y Ciudades y Caballeros (Hitos 12–27).
@@ -110,20 +110,17 @@ Este comando arranca automáticamente:
 
 > *Esta sección se actualiza en cada hito para probar funcionalmente las novedades de la versión más reciente.*
 
-### Hitos 6 y 7 — Turnos, dados, economía y construcción completa
+### Hito 8 — Sistema de comercio (banco, puertos y jugadores)
 
-1. Arranca en local con `pnpm dev` y abre [http://localhost:5173](http://localhost:5173) en **3 ventanas independientes** (una normal para `Alicia`, una de incógnito para `Bruno` y otro perfil/navegador para `Clara`).
-2. **Partida rápida opcional**: si quieres llegar rápido a la victoria en pruebas, el anfitrión (`Alicia`) puede ajustar **Puntos de victoria para ganar** (p. ej. a `6 PV`) en la configuración del lobby antes de pulsar **Iniciar partida**.
-3. **Completar colocación inicial**: coloca los 2 poblados y 2 caminos de cada jugador en orden ida y vuelta (`Alicia → Bruno → Clara → Clara → Bruno → Alicia`) hasta que el banner indique **Turno 1 · Tirar dados**.
-4. **Tiradas de dados y producción**:
-   - En la ventana del jugador activo pulsa **Tirar dados** (`PRE_ROLL`). Verás ambos dados y su suma sincronizados en las 3 pantallas, junto con el **historial de tiradas** (`T1: ...`) y el **banco** restante.
-   - Si algún terreno con ese número tiene poblados (`+1`) o ciudades (`+2`) adyacentes (y no tiene al ladrón), las losetas productoras brillan brevemente y los recursos entran solo en la mano del jugador correspondiente (los rivales únicamente ven actualizarse el contador total de cartas).
-   - Al salir `7` se registra el turno sin reparto (el movimiento del ladrón llegará en el Hito 9).
-5. **Construcción en fase principal (`MAIN`) y fin de turno**:
-   - Cuando acumules recursos suficientes en **Tu mano y banco**, se habilitarán en el panel **Construcción** los botones de **Camino** (`1 Mad · 1 Arc`), **Poblado** (`1 Mad · 1 Arc · 1 Lan · 1 Tri`) o **Ciudad** (`2 Tri · 3 Min`).
-   - Pulsa un botón para activar el modo construcción, pasa el ratón sobre una posición legal resaltada para ver la silueta **2.5D** (incluyendo las nuevas **ciudades fortaleza 2.5D** sobre poblados propios) y haz clic para construir y sumar PV.
-   - Usa el botón **Sonido: Sí / No** en la barra superior si deseas silenciar o activar los efectos Web Audio, y pulsa **Terminar turno** para pasar el turno al siguiente jugador.
-6. **Fin de partida**: al alcanzar el objetivo de PV configurados, aparece el banner **¡Victoria!** con la clasificación final y el botón **Volver al lobby** para el anfitrión. Si recargas (`F5`) en cualquier punto, recuperas el estado completo desde SQLite. *(Para actualizar tu despliegue en Cloudflare ejecuta `pnpm run deploy`).*
+1. Arranca en local con `pnpm dev` y abre [http://localhost:5173](http://localhost:5173) en **3 ventanas independientes** (`Alicia`, `Bruno` y `Clara`).
+2. **Colocación y acceso a puertos**: al colocar los poblados iniciales (prueba a situar al menos uno junto a un puerto `3:1` o `2:1` de la costa) y entrar en turno, tira los dados para entrar en fase principal (`MAIN`).
+3. **Comercio con el banco y puertos (`4:1` / `3:1` / `2:1`)**:
+   - En el panel **Comercio** (pestaña **Banco / Puertos**), verás tus ratios activos por recurso; si tienes un poblado o ciudad conectado a un puerto, su etiqueta aparecerá destacada en verde (`3:1` o `2:1`).
+   - Selecciona el recurso que entregas y el que deseas recibir y pulsa **Intercambiar** para ejecutar la transacción con la reserva del banco.
+4. **Comercio atómico entre jugadores**:
+   - Cambia a la pestaña **Jugadores**, elige **Cualquier jugador** o un destinatario concreto, selecciona con `−`/`+` lo que ofreces (según tu mano) y lo que pides, y pulsa **Enviar oferta**.
+   - Todos los jugadores ven la tarjeta de oferta activa en tiempo real: quien propuso puede **Cancelar oferta**, y los destinatarios con cartas suficientes pueden pulsar **Aceptar** (intercambio atómico instantáneo) o **Rechazar** (si todos los posibles destinatarios rechazan, la oferta se cierra sola; si terminas el turno o gastas los recursos ofrecidos, también se limpia automáticamente).
+5. **Persistencia**: recarga (`F5`) cualquiera de las ventanas; se mantienen exactamente las manos actualizadas, el banco y el historial de acciones. *(Para actualizar tu despliegue en Cloudflare ejecuta `pnpm run deploy`).*
 
 ### 3.3. Acceder desde otros dispositivos de la misma red Wi-Fi
 Si quieres probar desde un móvil u otro ordenador conectado a la misma red local:

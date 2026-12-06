@@ -22,7 +22,7 @@ Seguimiento oficial de fases e hitos. Un hito solo se marca como completado (`[x
 
 ## Fase III — Juego base completo
 
-- [ ] **Hito 8 — Sistema de comercio** (banco 4:1/3:1/2:1, puertos, ofertas entre jugadores atómicas).
+- [x] **Hito 8 — Sistema de comercio** *(completado el 2026-12-07)* (comercio banco 4:1, puertos 3:1/2:1 calculados por topología costera y ofertas atómicas entre jugadores con aceptación/rechazo/cancelación).
 - [ ] **Hito 9 — Ladrón y descarte de recursos** (tirada 7, descartes simultáneos, movimiento de ladrón y robo).
 - [ ] **Hito 10 — Cartas de desarrollo** (mazo barajado en servidor, caballero, monopolio, abundancia, carreteras, PV).
 - [ ] **Hito 11 — Bonificaciones y finalización reglamentaria** (gran ruta comercial con ciclos/cortes, gran ejército, victoria reglamentaria, pantalla de resultados).
