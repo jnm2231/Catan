@@ -3,6 +3,7 @@ import {
   type ClientWsMessage,
   type GameActionDto,
   type LobbyConfigPatch,
+  LobbyConfigSchema,
   type PlayerColor,
   PlayerNameSchema,
   type PlayerViewDto,
@@ -428,17 +429,24 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
         (config.maxPlayers === undefined ||
           config.maxPlayers >= room.players.length)
       ) {
-        set({
-          error: null,
-          room: {
-            ...room,
-            maxPlayers: config.maxPlayers ?? room.maxPlayers,
-            config: {
-              ...room.config,
-              ...config,
-            },
-          },
+        const merged = LobbyConfigSchema.safeParse({
+          ...room.config,
+          ...Object.fromEntries(
+            Object.entries(config).filter(([, value]) => value !== undefined),
+          ),
         });
+        if (merged.success) {
+          set({
+            error: null,
+            room: {
+              ...room,
+              maxPlayers: merged.data.maxPlayers,
+              config: merged.data,
+            },
+          });
+        } else {
+          set({ error: null });
+        }
       } else {
         set({ error: null });
       }
