@@ -66,8 +66,7 @@ test.describe("Hito 1 — Pantalla principal, creación de salas y sesiones", ()
       await expect(pageC.getByTestId("players-list")).toContainText("Bruno");
       await expect(pageC.getByTestId("players-list")).toContainText("Clara");
 
-      // 5. Context A actualiza la lista y ve a los 3 jugadores
-      await pageA.getByRole("button", { name: "Actualizar lista" }).click();
+      // 5. Context A recibe en tiempo real a los 3 jugadores sin recargar
       await expect(pageA.getByTestId("players-list")).toContainText("Bruno");
       await expect(pageA.getByTestId("players-list")).toContainText("Clara");
 

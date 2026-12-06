@@ -13,7 +13,7 @@ const LAST_PLAYER_NAME_KEY = "hexia:lastPlayerName";
 
 export function saveRoomSession(session: StoredRoomSession): void {
   const code = normalizeRoomCode(session.roomCode);
-  window.sessionStorage.setItem(
+  window.localStorage.setItem(
     `${SESSION_KEY_PREFIX}${code}`,
     JSON.stringify({ ...session, roomCode: code }),
   );
@@ -21,7 +21,7 @@ export function saveRoomSession(session: StoredRoomSession): void {
 
 export function loadRoomSession(roomCode: string): StoredRoomSession | null {
   const code = normalizeRoomCode(roomCode);
-  const raw = window.sessionStorage.getItem(`${SESSION_KEY_PREFIX}${code}`);
+  const raw = window.localStorage.getItem(`${SESSION_KEY_PREFIX}${code}`);
   if (!raw) {
     return null;
   }
@@ -50,7 +50,7 @@ export function loadRoomSession(roomCode: string): StoredRoomSession | null {
 
 export function clearRoomSession(roomCode: string): void {
   const code = normalizeRoomCode(roomCode);
-  window.sessionStorage.removeItem(`${SESSION_KEY_PREFIX}${code}`);
+  window.localStorage.removeItem(`${SESSION_KEY_PREFIX}${code}`);
 }
 
 export function saveLastPlayerName(name: string): void {
