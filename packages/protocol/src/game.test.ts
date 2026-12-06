@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { GameActionSchema, PlayerViewSchema } from "./game.js";
+import { ClientWsMessageSchema, ServerWsMessageSchema } from "./lobby.js";
+
+describe("@catan/protocol game schemas", () => {
+  it("validates initial setup GameAction messages", () => {
+    const settlementMsg = ClientWsMessageSchema.parse({
+      type: "GAME_ACTION",
+      actionId: "act-12345678",
+      expectedRevision: 3,
+      action: {
+        type: "PLACE_INITIAL_SETTLEMENT",
+        vertexId: "V:0,0:N",
+      },
+    });
+    expect(settlementMsg.type).toBe("GAME_ACTION");
+
+    expect(
+      GameActionSchema.safeParse({
+        type: "PLACE_INITIAL_ROAD",
+        edgeId: "INVALID",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("validates PlayerView and ACTION_REJECTED server messages", () => {
+    const view = PlayerViewSchema.parse({
+      revision: 1,
+      viewerPlayerId: "p1",
+      board: {
+        layoutId: "standard_3_4",
+        seed: "s1",
+        generationMode: "fixed",
+        hexes: [
+          {
+            id: "H:0,0",
+            coord: { q: 0, r: 0 },
+            terrain: "desert",
+            numberToken: null,
+            visibility: "public",
+          },
+        ],
+        ports: [],
+        robberHexId: "H:0,0",
+      },
+      turnOrder: ["p1"],
+      players: [
+        {
+          playerId: "p1",
+          name: "Alicia",
+          color: "terracotta",
+          seatIndex: 0,
+          resourceCount: 0,
+          pieceSupply: { roads: 15, settlements: 5, cities: 4 },
+          victoryPoints: 0,
+        },
+      ],
+      myResources: { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 0 },
+      bank: { lumber: 19, brick: 19, wool: 19, grain: 19, ore: 19 },
+      vertexPieces: {},
+      edgePieces: {},
+      phase: "SETUP_FORWARD",
+      setupSubStep: "PLACE_SETTLEMENT",
+      activePlayerId: "p1",
+      turnNumber: 0,
+      legalVertices: ["V:0,0:N"],
+      legalEdges: [],
+      events: [],
+    });
+    expect(view.phase).toBe("SETUP_FORWARD");
+
+    const rejected = ServerWsMessageSchema.parse({
+      type: "ACTION_REJECTED",
+      actionId: "act-12345678",
+      code: "ILLEGAL_ACTION",
+      message: "No es tu turno.",
+      currentRevision: 2,
+    });
+    expect(rejected.type).toBe("ACTION_REJECTED");
+  });
+});

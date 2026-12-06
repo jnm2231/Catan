@@ -72,3 +72,20 @@ export {
   BoardStateSchema,
   type BoardStateDto,
 } from "./board.js";
+
+export {
+  ResourceHandSchema,
+  type ResourceHandDto,
+  PieceSupplySchema,
+  VertexPieceSchema,
+  EdgePieceSchema,
+  GamePhaseSchema,
+  SetupSubStepSchema,
+  GameEventTypeSchema,
+  GameEventSchema,
+  PlayerPublicSummarySchema,
+  PlayerViewSchema,
+  type PlayerViewDto,
+  GameActionSchema,
+  type GameActionDto,
+} from "./game.js";

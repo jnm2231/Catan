@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GameActionSchema, PlayerViewSchema } from "./game.js";
 import {
   LobbyConfigPatchSchema,
   PlayerColorSchema,
@@ -38,6 +39,7 @@ export const WsErrorCodeSchema = z.enum([
   "COLOR_TAKEN",
   "INVALID_CONFIG",
   "PLAYER_NOT_FOUND",
+  "ILLEGAL_ACTION",
   "INTERNAL_ERROR",
 ]);
 
@@ -76,6 +78,12 @@ export const ClientWsMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("LOBBY_RETURN_TO_LOBBY"),
   }),
   z.object({
+    type: z.literal("GAME_ACTION"),
+    actionId: z.string().min(8).max(64),
+    expectedRevision: z.number().int().nonnegative(),
+    action: GameActionSchema,
+  }),
+  z.object({
     type: z.literal("LOBBY_LEAVE"),
   }),
 ]);
@@ -89,11 +97,20 @@ export const ServerWsMessageSchema = z.discriminatedUnion("type", [
     roomCode: z.string().min(6).max(6),
     revision: z.number().int().nonnegative(),
     room: RoomInfoSchema,
+    gameView: PlayerViewSchema.nullable().default(null),
   }),
   z.object({
     type: z.literal("ROOM_SNAPSHOT"),
     revision: z.number().int().nonnegative(),
     room: RoomInfoSchema,
+    gameView: PlayerViewSchema.nullable().default(null),
+  }),
+  z.object({
+    type: z.literal("ACTION_REJECTED"),
+    actionId: z.string().min(1),
+    code: WsErrorCodeSchema,
+    message: z.string().min(1),
+    currentRevision: z.number().int().nonnegative(),
   }),
   z.object({
     type: z.literal("KICKED"),

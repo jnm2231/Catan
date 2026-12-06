@@ -1,0 +1,103 @@
+import { z } from "zod";
+import {
+  BoardStateSchema,
+  EdgeIdSchema,
+  VertexIdSchema,
+} from "./board.js";
+
+export const ResourceHandSchema = z.object({
+  lumber: z.number().int().nonnegative(),
+  brick: z.number().int().nonnegative(),
+  wool: z.number().int().nonnegative(),
+  grain: z.number().int().nonnegative(),
+  ore: z.number().int().nonnegative(),
+});
+
+export type ResourceHandDto = z.infer<typeof ResourceHandSchema>;
+
+export const PieceSupplySchema = z.object({
+  roads: z.number().int().nonnegative(),
+  settlements: z.number().int().nonnegative(),
+  cities: z.number().int().nonnegative(),
+});
+
+export const VertexPieceSchema = z.object({
+  kind: z.enum(["settlement", "city"]),
+  playerId: z.string().min(1),
+});
+
+export const EdgePieceSchema = z.object({
+  kind: z.literal("road"),
+  playerId: z.string().min(1),
+});
+
+export const GamePhaseSchema = z.enum([
+  "SETUP_FORWARD",
+  "SETUP_REVERSE",
+  "PRE_ROLL",
+]);
+
+export const SetupSubStepSchema = z
+  .enum(["PLACE_SETTLEMENT", "PLACE_ROAD"])
+  .nullable();
+
+export const GameEventTypeSchema = z.enum([
+  "GAME_STARTED",
+  "SETTLEMENT_PLACED",
+  "ROAD_PLACED",
+  "INITIAL_RESOURCES_GRANTED",
+  "SETUP_COMPLETED",
+]);
+
+export const GameEventSchema = z.object({
+  id: z.string().min(1),
+  revision: z.number().int().nonnegative(),
+  type: GameEventTypeSchema,
+  playerId: z.string().min(1).nullable(),
+  message: z.string().min(1),
+  timestamp: z.string().datetime(),
+});
+
+export const PlayerPublicSummarySchema = z.object({
+  playerId: z.string().min(1),
+  name: z.string().min(1),
+  color: z.string().min(1),
+  seatIndex: z.number().int().nonnegative(),
+  resourceCount: z.number().int().nonnegative(),
+  pieceSupply: PieceSupplySchema,
+  victoryPoints: z.number().int().nonnegative(),
+});
+
+export const PlayerViewSchema = z.object({
+  revision: z.number().int().nonnegative(),
+  viewerPlayerId: z.string().min(1),
+  board: BoardStateSchema,
+  turnOrder: z.array(z.string().min(1)),
+  players: z.array(PlayerPublicSummarySchema),
+  myResources: ResourceHandSchema,
+  bank: ResourceHandSchema,
+  vertexPieces: z.record(z.string(), VertexPieceSchema),
+  edgePieces: z.record(z.string(), EdgePieceSchema),
+  phase: GamePhaseSchema,
+  setupSubStep: SetupSubStepSchema,
+  activePlayerId: z.string().min(1),
+  turnNumber: z.number().int().nonnegative(),
+  legalVertices: z.array(VertexIdSchema),
+  legalEdges: z.array(EdgeIdSchema),
+  events: z.array(GameEventSchema),
+});
+
+export type PlayerViewDto = z.infer<typeof PlayerViewSchema>;
+
+export const GameActionSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("PLACE_INITIAL_SETTLEMENT"),
+    vertexId: VertexIdSchema,
+  }),
+  z.object({
+    type: z.literal("PLACE_INITIAL_ROAD"),
+    edgeId: EdgeIdSchema,
+  }),
+]);
+
+export type GameActionDto = z.infer<typeof GameActionSchema>;
