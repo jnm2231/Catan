@@ -25,10 +25,14 @@ export function App() {
   const room = useRoomStore((s) => s.room);
   const pendingRoomPreview = useRoomStore((s) => s.pendingRoomPreview);
   const session = useRoomStore((s) => s.session);
+  const kickedRedirect = useRoomStore((s) => s.kickedRedirect);
 
   const checkServerHealth = useRoomStore((s) => s.checkServerHealth);
   const enterRoomRoute = useRoomStore((s) => s.enterRoomRoute);
   const leaveLocalView = useRoomStore((s) => s.leaveLocalView);
+  const acknowledgeKickRedirect = useRoomStore(
+    (s) => s.acknowledgeKickRedirect,
+  );
   const clearError = useRoomStore((s) => s.clearError);
 
   useEffect(() => {
@@ -44,9 +48,21 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (kickedRedirect) {
+      window.history.replaceState(null, "", "/");
+      setRouteCode(null);
+      acknowledgeKickRedirect();
+    }
+  }, [kickedRedirect, acknowledgeKickRedirect]);
+
+  useEffect(() => {
     if (routeCode) {
-      const currentSession = useRoomStore.getState().session;
-      const currentRoom = useRoomStore.getState().room;
+      const state = useRoomStore.getState();
+      if (state.kickedRedirect) {
+        return;
+      }
+      const currentSession = state.session;
+      const currentRoom = state.room;
       if (
         !currentSession ||
         !currentRoom ||
@@ -55,7 +71,10 @@ export function App() {
         void enterRoomRoute(routeCode);
       }
     } else {
-      leaveLocalView();
+      const state = useRoomStore.getState();
+      if (state.room || state.session || state.pendingRoomPreview) {
+        leaveLocalView();
+      }
     }
   }, [routeCode, enterRoomRoute, leaveLocalView]);
 
