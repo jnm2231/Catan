@@ -25,19 +25,25 @@ import {
   normalizePlayerNameKey,
 } from "../utils/crypto.js";
 import {
+  computeExpiresAt,
+  isExpiredIso,
+  parseLobbyTtlMs,
+} from "../utils/expiration.js";
+import {
   mergeAndValidateLobbyConfig,
   parseStoredLobbyConfig,
   pickFirstFreeColor,
   selectNextHostId,
 } from "../utils/lobby-rules.js";
+import { logError, logInfo } from "../utils/logger.js";
 import { generateRoomCode } from "../utils/room-code.js";
 
 export interface Env {
   ASSETS: Fetcher;
   GAME_ROOM: DurableObjectNamespace<GameRoom>;
+  APP_ENV?: string;
+  LOBBY_TTL_MINUTES?: string;
 }
-
-const LOBBY_TTL_MS = 2 * 60 * 60 * 1000;
 
 interface SocketAttachment {
   playerId: string | null;
@@ -162,6 +168,10 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
+  private getLobbyTtlMs(): number {
+    return parseLobbyTtlMs(this.env.LOBBY_TTL_MINUTES);
+  }
+
   private getRoomMeta(): RoomMetaRow | null {
     const rows = this.ctx.storage.sql
       .exec<RoomMetaRow>(
@@ -172,7 +182,7 @@ export class GameRoom extends DurableObject<Env> {
     if (!meta) {
       return null;
     }
-    if (Date.parse(meta.expires_at) <= Date.now()) {
+    if (isExpiredIso(meta.expires_at, Date.now())) {
       this.ctx.storage.sql.exec("DELETE FROM players; DELETE FROM room_meta;");
       return null;
     }
@@ -279,9 +289,12 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   private async scheduleLobbyExpiration(nowMs: number): Promise<string> {
-    const expiresMs = nowMs + LOBBY_TTL_MS;
+    const { expiresMs, expiresIso } = computeExpiresAt(
+      nowMs,
+      this.getLobbyTtlMs(),
+    );
     await this.ctx.storage.setAlarm(expiresMs);
-    return new Date(expiresMs).toISOString();
+    return expiresIso;
   }
 
   override async alarm(): Promise<void> {
@@ -290,8 +303,7 @@ export class GameRoom extends DurableObject<Env> {
       await this.ctx.storage.deleteAll();
       return;
     }
-    const expiresMs = Date.parse(meta.expires_at);
-    if (Number.isNaN(expiresMs) || expiresMs <= Date.now()) {
+    if (isExpiredIso(meta.expires_at, Date.now())) {
       for (const ws of this.ctx.getWebSockets()) {
         try {
           ws.close(WS_CLOSE_CODES.NORMAL_LEAVE, "Sala caducada por inactividad");
@@ -299,48 +311,60 @@ export class GameRoom extends DurableObject<Env> {
           // Ignore
         }
       }
+      logInfo("room_expired_deleted", { roomCode: meta.room_code });
       await this.ctx.storage.deleteAll();
       return;
     }
-    await this.ctx.storage.setAlarm(expiresMs);
+    await this.ctx.storage.setAlarm(Date.parse(meta.expires_at));
   }
 
   override async fetch(request: Request): Promise<Response> {
-    const url = new URL(request.url);
+    try {
+      const url = new URL(request.url);
 
-    if (request.method === "GET" && url.pathname === "/internal/ws") {
-      return this.handleWebSocketUpgrade(request);
-    }
-
-    if (request.method === "GET" && url.pathname === "/internal/exists") {
-      return Response.json({ exists: this.getRoomMeta() !== null });
-    }
-
-    if (request.method === "GET" && url.pathname === "/internal/info") {
-      const meta = this.getRoomMeta();
-      if (!meta) {
-        return jsonError(
-          404,
-          "ROOM_NOT_FOUND",
-          "No existe ninguna sala con ese código.",
-        );
+      if (request.method === "GET" && url.pathname === "/internal/ws") {
+        return this.handleWebSocketUpgrade(request);
       }
-      return Response.json(this.buildRoomInfo(meta));
-    }
 
-    if (request.method === "POST" && url.pathname === "/internal/create") {
-      return this.handleCreate(request);
-    }
+      if (request.method === "GET" && url.pathname === "/internal/exists") {
+        return Response.json({ exists: this.getRoomMeta() !== null });
+      }
 
-    if (request.method === "POST" && url.pathname === "/internal/join") {
-      return this.handleJoin(request);
-    }
+      if (request.method === "GET" && url.pathname === "/internal/info") {
+        const meta = this.getRoomMeta();
+        if (!meta) {
+          return jsonError(
+            404,
+            "ROOM_NOT_FOUND",
+            "No existe ninguna sala con ese código.",
+          );
+        }
+        return Response.json(this.buildRoomInfo(meta));
+      }
 
-    if (request.method === "GET" && url.pathname === "/internal/session") {
-      return this.handleSession(request);
-    }
+      if (request.method === "POST" && url.pathname === "/internal/create") {
+        return await this.handleCreate(request);
+      }
 
-    return new Response("Not found", { status: 404 });
+      if (request.method === "POST" && url.pathname === "/internal/join") {
+        return await this.handleJoin(request);
+      }
+
+      if (request.method === "GET" && url.pathname === "/internal/session") {
+        return await this.handleSession(request);
+      }
+
+      return new Response("Not found", { status: 404 });
+    } catch (err) {
+      logError("game_room_fetch_error", {
+        message: err instanceof Error ? err.message : "unknown_error",
+      });
+      return jsonError(
+        500,
+        "INTERNAL_ERROR",
+        "Error interno en el servidor de la sala.",
+      );
+    }
   }
 
   private handleWebSocketUpgrade(request: Request): Response {
@@ -586,7 +610,7 @@ export class GameRoom extends DurableObject<Env> {
 
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const expiresIso = new Date(nowMs + LOBBY_TTL_MS).toISOString();
+    const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
 
     this.ctx.storage.transactionSync(() => {
       this.ctx.storage.sql.exec(
@@ -620,7 +644,7 @@ export class GameRoom extends DurableObject<Env> {
 
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const expiresIso = new Date(nowMs + LOBBY_TTL_MS).toISOString();
+    const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
 
     this.ctx.storage.transactionSync(() => {
       this.ctx.storage.sql.exec(
@@ -679,7 +703,7 @@ export class GameRoom extends DurableObject<Env> {
 
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const expiresIso = new Date(nowMs + LOBBY_TTL_MS).toISOString();
+    const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
 
     this.ctx.storage.transactionSync(() => {
       this.ctx.storage.sql.exec(
@@ -730,7 +754,7 @@ export class GameRoom extends DurableObject<Env> {
 
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const expiresIso = new Date(nowMs + LOBBY_TTL_MS).toISOString();
+    const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
 
     this.ctx.storage.transactionSync(() => {
       this.ctx.storage.sql.exec(
@@ -783,7 +807,7 @@ export class GameRoom extends DurableObject<Env> {
 
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const expiresIso = new Date(nowMs + LOBBY_TTL_MS).toISOString();
+    const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
 
     this.ctx.storage.transactionSync(() => {
       this.ctx.storage.sql.exec(
@@ -838,7 +862,7 @@ export class GameRoom extends DurableObject<Env> {
 
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const expiresIso = new Date(nowMs + LOBBY_TTL_MS).toISOString();
+    const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
 
     this.ctx.storage.transactionSync(() => {
       this.ctx.storage.sql.exec(
@@ -902,7 +926,7 @@ export class GameRoom extends DurableObject<Env> {
 
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const expiresIso = new Date(nowMs + LOBBY_TTL_MS).toISOString();
+    const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
     const playerId = crypto.randomUUID();
     const sessionToken = generateSessionToken();
     const tokenHash = await hashSessionToken(sessionToken);
@@ -940,6 +964,10 @@ export class GameRoom extends DurableObject<Env> {
     });
 
     await this.scheduleLobbyExpiration(nowMs);
+    logInfo("room_created", {
+      roomCode,
+      maxPlayers: parsed.data.maxPlayers,
+    });
 
     const meta = this.getRoomMeta();
     if (!meta) {
@@ -1012,7 +1040,7 @@ export class GameRoom extends DurableObject<Env> {
 
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const expiresIso = new Date(nowMs + LOBBY_TTL_MS).toISOString();
+    const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
     const playerId = crypto.randomUUID();
     const sessionToken = generateSessionToken();
     const tokenHash = await hashSessionToken(sessionToken);

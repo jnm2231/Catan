@@ -3,6 +3,14 @@
   "name": "hexia-catan",
   "main": "src/index.ts",
   "compatibility_date": "2025-12-01",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "APP_ENV": "production",
+    "LOBBY_TTL_MINUTES": "120"
+  },
   "assets": {
     "directory": "../web/dist",
     "binding": "ASSETS",
