@@ -2,6 +2,7 @@
   "name": "hexia-catan-monorepo",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@10.34.9",
   "engines": {
     "node": ">=22.0.0",
@@ -23,9 +24,15 @@
     "concurrently": "^9.1.2",
     "eslint": "^9.25.0",
     "eslint-plugin-react-hooks": "^5.2.0",
-    "globals": "^25.14.0",
+    "globals": "^17.0.0",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.31.0",
     "vitest": "^3.1.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "workerd"
+    ]
   }
 }

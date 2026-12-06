@@ -1,0 +1,22 @@
+{
+  "name": "@catan/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node ./scripts/run-wrangler.mjs dev --port 8787",
+    "build": "node ./scripts/run-wrangler.mjs deploy --dry-run --outdir dist",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@catan/engine": "workspace:*",
+    "@catan/geometry": "workspace:*",
+    "@catan/protocol": "workspace:*",
+    "zod": "^3.24.3"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250503.0",
+    "wrangler": "^4.16.0"
+  }
+}

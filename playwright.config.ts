@@ -12,7 +12,7 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   webServer: {
-    command: "pnpm --filter @catan/worker dev -- --port 8787 --ip 127.0.0.1",
+    command: "pnpm --filter @catan/worker dev",
     url: "http://127.0.0.1:8787/api/health",
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
