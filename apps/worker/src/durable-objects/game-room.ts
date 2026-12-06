@@ -1,4 +1,11 @@
-import { generateBoard } from "@catan/engine";
+import {
+  type GameAction,
+  type GameState,
+  applyGameAction,
+  createInitialGameState,
+  generateBoard,
+  projectStateForPlayer,
+} from "@catan/engine";
 import { DurableObject } from "cloudflare:workers";
 import {
   type ApiErrorCode,
@@ -7,11 +14,13 @@ import {
   CreateRoomRequestSchema,
   type CreateRoomResponse,
   DEFAULT_LOBBY_CONFIG,
+  type GameActionDto,
   JoinRoomRequestSchema,
   type JoinRoomResponse,
   PROTOCOL_VERSION,
   PLAYER_COLORS,
   type PlayerColor,
+  type PlayerViewDto,
   type RoomInfo,
   type RoomPlayerSummary,
   type RoomStatus,
@@ -61,6 +70,7 @@ type RoomMetaRow = {
   max_players: number;
   config_json: string;
   board_json: string | null;
+  game_state_json: string | null;
   revision: number;
   created_at: string;
   updated_at: string;
@@ -153,6 +163,7 @@ export class GameRoom extends DurableObject<Env> {
         max_players INTEGER NOT NULL,
         config_json TEXT NOT NULL DEFAULT '{}',
         board_json TEXT NULL,
+        game_state_json TEXT NULL,
         revision INTEGER NOT NULL,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
@@ -170,10 +181,19 @@ export class GameRoom extends DurableObject<Env> {
         is_ready INTEGER NOT NULL DEFAULT 0,
         joined_at TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS action_log (
+        action_id TEXT PRIMARY KEY,
+        revision INTEGER NOT NULL,
+        player_id TEXT NOT NULL,
+        action_json TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
     `);
 
     this.ensureColumn("room_meta", "config_json", "TEXT NOT NULL DEFAULT '{}'");
     this.ensureColumn("room_meta", "board_json", "TEXT NULL");
+    this.ensureColumn("room_meta", "game_state_json", "TEXT NULL");
     this.ensureColumn("players", "color", "TEXT NOT NULL DEFAULT 'terracotta'");
     this.ensureColumn("players", "is_ready", "INTEGER NOT NULL DEFAULT 0");
   }
@@ -196,7 +216,7 @@ export class GameRoom extends DurableObject<Env> {
   private getRoomMeta(): RoomMetaRow | null {
     const rows = this.ctx.storage.sql
       .exec<RoomMetaRow>(
-        "SELECT id, room_code, status, host_player_id, max_players, config_json, board_json, revision, created_at, updated_at, expires_at FROM room_meta WHERE id = 1",
+        "SELECT id, room_code, status, host_player_id, max_players, config_json, board_json, game_state_json, revision, created_at, updated_at, expires_at FROM room_meta WHERE id = 1",
       )
       .toArray();
     const meta = rows[0] ?? null;
@@ -271,29 +291,48 @@ export class GameRoom extends DurableObject<Env> {
     };
   }
 
+  private parseGameState(meta: RoomMetaRow): GameState | null {
+    if (!meta.game_state_json) {
+      return null;
+    }
+    try {
+      return JSON.parse(meta.game_state_json) as GameState;
+    } catch {
+      return null;
+    }
+  }
+
+  private buildProjectedView(
+    gameState: GameState | null,
+    playerId: string,
+  ): PlayerViewDto | null {
+    if (!gameState) {
+      return null;
+    }
+    return projectStateForPlayer(gameState, playerId) as unknown as PlayerViewDto;
+  }
+
   private broadcastRoomSnapshot(excludeSocket?: WebSocket): void {
     const meta = this.getRoomMeta();
     if (!meta) {
       return;
     }
     const room = this.buildRoomInfo(meta, excludeSocket);
-    const message: ServerWsMessage = {
-      type: "ROOM_SNAPSHOT",
-      revision: room.revision,
-      room,
-    };
-    const serialized = JSON.stringify(message);
+    const gameState = this.parseGameState(meta);
+
     for (const ws of this.ctx.getWebSockets()) {
       if (excludeSocket && ws === excludeSocket) {
         continue;
       }
       const att = ws.deserializeAttachment() as SocketAttachment | null;
       if (att?.authenticated && att.playerId) {
-        try {
-          ws.send(serialized);
-        } catch {
-          // Ignore closing sockets
-        }
+        const message: ServerWsMessage = {
+          type: "ROOM_SNAPSHOT",
+          revision: room.revision,
+          room,
+          gameView: this.buildProjectedView(gameState, att.playerId),
+        };
+        sendWs(ws, message);
       }
     }
   }
@@ -512,10 +551,19 @@ export class GameRoom extends DurableObject<Env> {
         await this.handleWsTransferHost(ws, players, actor, msg.targetPlayerId);
         break;
       case "LOBBY_START_GAME":
-        await this.handleWsStartGame(ws, meta, actor);
+        await this.handleWsStartGame(ws, meta, players, actor);
         break;
       case "LOBBY_RETURN_TO_LOBBY":
         await this.handleWsReturnToLobby(ws, meta, actor);
+        break;
+      case "GAME_ACTION":
+        await this.handleWsGameAction(
+          ws,
+          meta,
+          actor,
+          msg.actionId,
+          msg.action,
+        );
         break;
       case "LOBBY_LEAVE":
         await this.handleWsLeave(ws, players, actor);
@@ -608,12 +656,14 @@ export class GameRoom extends DurableObject<Env> {
     } satisfies SocketAttachment);
 
     const room = this.buildRoomInfo(meta);
+    const gameState = this.parseGameState(meta);
     sendWs(ws, {
       type: "WELCOME",
       playerId: player.player_id,
       roomCode: meta.room_code,
       revision: room.revision,
       room,
+      gameView: this.buildProjectedView(gameState, player.player_id),
     });
     this.broadcastRoomSnapshot(ws);
   }
@@ -871,6 +921,7 @@ export class GameRoom extends DurableObject<Env> {
   private async handleWsStartGame(
     ws: WebSocket,
     meta: RoomMetaRow,
+    players: PlayerRow[],
     actor: PlayerRow,
   ): Promise<void> {
     if (actor.is_host !== 1) {
@@ -900,10 +951,31 @@ export class GameRoom extends DurableObject<Env> {
     const nowIso = new Date(nowMs).toISOString();
     const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
 
+    const initialGameState = createInitialGameState({
+      board,
+      players: players.map((p) => ({
+        playerId: p.player_id,
+        name: p.name,
+        color: isPlayerColor(p.color) ? p.color : PLAYER_COLORS[0],
+        seatIndex: p.seat_index,
+      })),
+      randomTurnOrder: config.randomTurnOrder,
+      seed,
+      nowIso,
+    });
+    const nextRevision = meta.revision + 1;
+    const syncedGameState: GameState = {
+      ...initialGameState,
+      revision: nextRevision,
+    };
+
     this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec("DELETE FROM action_log");
       this.ctx.storage.sql.exec(
-        "UPDATE room_meta SET status = 'PLAYING', board_json = ?, revision = revision + 1, updated_at = ?, expires_at = ? WHERE id = 1",
+        "UPDATE room_meta SET status = 'PLAYING', board_json = ?, game_state_json = ?, revision = ?, updated_at = ?, expires_at = ? WHERE id = 1",
         JSON.stringify(board),
+        JSON.stringify(syncedGameState),
+        nextRevision,
         nowIso,
         expiresIso,
       );
@@ -942,10 +1014,97 @@ export class GameRoom extends DurableObject<Env> {
     const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
 
     this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec("DELETE FROM action_log");
       this.ctx.storage.sql.exec(
-        "UPDATE room_meta SET status = 'LOBBY', board_json = NULL, revision = revision + 1, updated_at = ?, expires_at = ? WHERE id = 1",
+        "UPDATE room_meta SET status = 'LOBBY', board_json = NULL, game_state_json = NULL, revision = revision + 1, updated_at = ?, expires_at = ? WHERE id = 1",
         nowIso,
         expiresIso,
+      );
+    });
+
+    await this.scheduleLobbyExpiration(nowMs);
+    this.broadcastRoomSnapshot();
+  }
+
+  private async handleWsGameAction(
+    ws: WebSocket,
+    meta: RoomMetaRow,
+    actor: PlayerRow,
+    actionId: string,
+    actionDto: GameActionDto,
+  ): Promise<void> {
+    const existingAction = this.ctx.storage.sql
+      .exec<{ action_id: string }>(
+        "SELECT action_id FROM action_log WHERE action_id = ?",
+        actionId,
+      )
+      .toArray();
+    if (existingAction.length > 0) {
+      const room = this.buildRoomInfo(meta);
+      const gameState = this.parseGameState(meta);
+      sendWs(ws, {
+        type: "ROOM_SNAPSHOT",
+        revision: room.revision,
+        room,
+        gameView: this.buildProjectedView(gameState, actor.player_id),
+      });
+      return;
+    }
+
+    const currentState = this.parseGameState(meta);
+    if (meta.status !== "PLAYING" || !currentState) {
+      sendWs(ws, {
+        type: "ACTION_REJECTED",
+        actionId,
+        code: "ILLEGAL_ACTION",
+        message: "La partida no está en curso.",
+        currentRevision: meta.revision,
+      });
+      return;
+    }
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const result = applyGameAction(
+      currentState,
+      actor.player_id,
+      actionDto as GameAction,
+      nowIso,
+    );
+
+    if (!result.ok) {
+      sendWs(ws, {
+        type: "ACTION_REJECTED",
+        actionId,
+        code: "ILLEGAL_ACTION",
+        message: result.message,
+        currentRevision: meta.revision,
+      });
+      return;
+    }
+
+    const nextRevision = meta.revision + 1;
+    const syncedNextState: GameState = {
+      ...result.state,
+      revision: nextRevision,
+    };
+    const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
+
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec(
+        "UPDATE room_meta SET game_state_json = ?, revision = ?, updated_at = ?, expires_at = ? WHERE id = 1",
+        JSON.stringify(syncedNextState),
+        nextRevision,
+        nowIso,
+        expiresIso,
+      );
+      this.ctx.storage.sql.exec(
+        "INSERT INTO action_log (action_id, revision, player_id, action_json, created_at) VALUES (?, ?, ?, ?, ?)",
+        actionId,
+        nextRevision,
+        actor.player_id,
+        JSON.stringify(actionDto),
+        nowIso,
       );
     });
 
