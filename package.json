@@ -1,0 +1,31 @@
+{
+  "name": "hexia-catan-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n worker,web -c blue,green \"pnpm --filter @catan/worker dev\" \"pnpm --filter @catan/web dev\"",
+    "build": "pnpm --filter @catan/geometry build && pnpm --filter @catan/protocol build && pnpm --filter @catan/engine build && pnpm --filter @catan/web build && pnpm --filter @catan/worker build",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r typecheck",
+    "deploy": "pnpm --filter @catan/web build && pnpm --filter @catan/worker deploy"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.25.0",
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^22.15.0",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.25.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^25.14.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.31.0",
+    "vitest": "^3.1.2"
+  }
+}
