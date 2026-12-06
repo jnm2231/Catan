@@ -1,0 +1,74 @@
+:root {
+  /* Deep ocean & warm tabletop palette */
+  --bg-ocean-deep: #0b2233;
+  --bg-ocean-mid: #13364f;
+  --bg-ocean-light: #1c4c6b;
+
+  /* Warm parchment surfaces */
+  --surface-parchment: #f8f2e4;
+  --surface-parchment-alt: #efe5cf;
+  --surface-border: #d5c5a1;
+  --surface-shadow: rgba(6, 19, 29, 0.36);
+
+  /* Ink & typography */
+  --ink-primary: #1f2428;
+  --ink-secondary: #4e565e;
+  --ink-on-dark: #f4efe3;
+  --ink-muted-on-dark: #b9cad6;
+
+  /* Natural board-game accents */
+  --accent-terracotta: #c25432;
+  --accent-terracotta-hover: #ab4525;
+  --accent-forest: #2b6a4c;
+  --accent-forest-hover: #22553d;
+  --accent-gold: #cf8e24;
+  --accent-gold-soft: #f7e6bd;
+
+  /* Feedback states */
+  --status-ok-bg: rgba(43, 106, 76, 0.16);
+  --status-ok-text: #a8e4c5;
+  --status-error-bg: #fceae6;
+  --status-error-border: #d96b52;
+  --status-error-text: #8a2612;
+
+  /* Typography */
+  --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-display: Georgia, "Palatino Linotype", "Book Antiqua", serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Radii & transitions */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --transition-fast: 150ms ease;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  font-family: var(--font-sans);
+  color: var(--ink-primary);
+  background-color: var(--bg-ocean-deep);
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(28, 76, 107, 0.72), transparent 55%),
+    radial-gradient(circle at 80% 85%, rgba(207, 142, 36, 0.12), transparent 50%),
+    linear-gradient(160deg, var(--bg-ocean-deep) 0%, var(--bg-ocean-mid) 55%, #0e2c42 100%);
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

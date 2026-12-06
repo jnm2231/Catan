@@ -1,46 +1,148 @@
-import { useEffect, useState } from "react";
-import { HealthResponseSchema, type HealthResponse } from "@catan/protocol";
+import { useCallback, useEffect, useState } from "react";
+import { DirectJoinScreen } from "./components/DirectJoinScreen.js";
+import { HexiaEmblem } from "./components/HexiaEmblem.js";
+import { HomeScreen } from "./components/HomeScreen.js";
+import { RoomScreen } from "./components/RoomScreen.js";
+import { useRoomStore } from "./store/useRoomStore.js";
+
+function parseRoomCodeFromPath(pathname: string): string | null {
+  const match = /^\/room\/([^/]+)\/?$/.exec(pathname);
+  if (!match?.[1]) {
+    return null;
+  }
+  return decodeURIComponent(match[1]);
+}
 
 export function App() {
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [routeCode, setRouteCode] = useState<string | null>(() =>
+    parseRoomCodeFromPath(window.location.pathname),
+  );
+
+  const serverOnline = useRoomStore((s) => s.serverOnline);
+  const protocolVersion = useRoomStore((s) => s.protocolVersion);
+  const loading = useRoomStore((s) => s.loading);
+  const error = useRoomStore((s) => s.error);
+  const room = useRoomStore((s) => s.room);
+  const pendingRoomPreview = useRoomStore((s) => s.pendingRoomPreview);
+  const session = useRoomStore((s) => s.session);
+
+  const checkServerHealth = useRoomStore((s) => s.checkServerHealth);
+  const enterRoomRoute = useRoomStore((s) => s.enterRoomRoute);
+  const leaveLocalView = useRoomStore((s) => s.leaveLocalView);
+  const clearError = useRoomStore((s) => s.clearError);
 
   useEffect(() => {
-    let cancelled = false;
-    fetch("/api/health")
-      .then(async (res) => {
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        return HealthResponseSchema.parse(await res.json());
-      })
-      .then((data) => {
-        if (!cancelled) {
-          setHealth(data);
-        }
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Error de conexión");
-        }
-      });
-    return () => {
-      cancelled = true;
+    void checkServerHealth();
+  }, [checkServerHealth]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setRouteCode(parseRoomCodeFromPath(window.location.pathname));
     };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
+  useEffect(() => {
+    if (routeCode) {
+      const currentSession = useRoomStore.getState().session;
+      const currentRoom = useRoomStore.getState().room;
+      if (
+        !currentSession ||
+        !currentRoom ||
+        currentRoom.roomCode !== routeCode.toUpperCase()
+      ) {
+        void enterRoomRoute(routeCode);
+      }
+    } else {
+      leaveLocalView();
+    }
+  }, [routeCode, enterRoomRoute, leaveLocalView]);
+
+  const navigateToRoom = useCallback((code: string) => {
+    const targetPath = `/room/${encodeURIComponent(code)}`;
+    window.history.pushState(null, "", targetPath);
+    setRouteCode(code);
+  }, []);
+
+  const navigateHome = useCallback(() => {
+    window.history.pushState(null, "", "/");
+    setRouteCode(null);
+    leaveLocalView();
+  }, [leaveLocalView]);
+
   return (
-    <main style={{ fontFamily: "system-ui, sans-serif", padding: "2rem" }}>
-      <h1>Hexia</h1>
-      {health ? (
-        <p>
-          Servidor conectado: {health.service} (protocolo v{health.protocolVersion})
-        </p>
-      ) : error ? (
-        <p role="alert">Error conectando con el servidor: {error}</p>
-      ) : (
-        <p>Conectando con el servidor...</p>
-      )}
-    </main>
+    <div className="app-shell">
+      <header className="topbar">
+        <a
+          href="/"
+          className="brand"
+          onClick={(e) => {
+            e.preventDefault();
+            navigateHome();
+          }}
+        >
+          <HexiaEmblem />
+          <div className="brand-text">
+            <h1>Hexia</h1>
+            <p>Juego de mesa hexagonal multijugador</p>
+          </div>
+        </a>
+
+        <div
+          className={`server-pill ${
+            serverOnline === true
+              ? "online"
+              : serverOnline === false
+                ? "offline"
+                : ""
+          }`}
+          data-testid="server-status"
+        >
+          <span className="status-dot" aria-hidden="true" />
+          {serverOnline === true
+            ? `Servidor activo · v${protocolVersion ?? 1}`
+            : serverOnline === false
+              ? "Servidor sin conexión"
+              : "Conectando..."}
+        </div>
+      </header>
+
+      <main className="main-container">
+        {error && (
+          <div className="error-banner" role="alert" data-testid="error-banner">
+            <span>{error}</span>
+            <button
+              type="button"
+              className="error-close"
+              aria-label="Cerrar aviso"
+              onClick={clearError}
+            >
+              ×
+            </button>
+          </div>
+        )}
+
+        {!routeCode ? (
+          <HomeScreen onNavigateToRoom={navigateToRoom} />
+        ) : room && session ? (
+          <RoomScreen
+            room={room}
+            session={session}
+            onLeaveRoom={navigateHome}
+          />
+        ) : loading ? (
+          <section className="hero-card">
+            <p>Comprobando sala {routeCode}...</p>
+          </section>
+        ) : (
+          <DirectJoinScreen
+            roomCode={routeCode}
+            preview={pendingRoomPreview}
+            onGoHome={navigateHome}
+          />
+        )}
+      </main>
+    </div>
   );
 }
