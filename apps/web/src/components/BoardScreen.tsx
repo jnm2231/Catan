@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type EdgeId, type VertexId, buildBoardTopology } from "@catan/geometry";
 import type {
   BoardStateDto,
@@ -7,9 +7,21 @@ import type {
   RoomInfo,
 } from "@catan/protocol";
 import type { StoredRoomSession } from "../lib/session-storage.js";
+import {
+  isSoundEnabled,
+  playBuildSound,
+  playDiceSound,
+  playTurnSound,
+  playVictorySound,
+  setSoundEnabled,
+} from "../lib/sound.js";
 import { useRoomStore } from "../store/useRoomStore.js";
 import { PlayerColorSymbol } from "./PlayerColorSymbol.js";
-import { type BoardSelection, HexBoard } from "./board/HexBoard.js";
+import {
+  type BoardSelection,
+  type BuildMode,
+  HexBoard,
+} from "./board/HexBoard.js";
 import { PORT_LABELS_ES, TERRAIN_LABELS_ES } from "./board/TerrainArt.js";
 
 interface BoardScreenProps {
@@ -27,11 +39,11 @@ const MODE_LABELS = {
 } as const;
 
 const RESOURCE_ORDER = [
-  { key: "lumber", label: "Madera" },
-  { key: "brick", label: "Arcilla" },
-  { key: "wool", label: "Lana" },
-  { key: "grain", label: "Trigo" },
-  { key: "ore", label: "Mineral" },
+  { key: "lumber", short: "Mad", label: "Madera" },
+  { key: "brick", short: "Arc", label: "Arcilla" },
+  { key: "wool", short: "Lan", label: "Lana" },
+  { key: "grain", short: "Tri", label: "Trigo" },
+  { key: "ore", short: "Min", label: "Mineral" },
 ] as const;
 
 function asPlayerColor(value: string | undefined): PlayerColor {
@@ -56,6 +68,11 @@ export function BoardScreen({
   onLeaveRoom,
 }: BoardScreenProps) {
   const [selection, setSelection] = useState<BoardSelection>(null);
+  const [buildMode, setBuildMode] = useState<BuildMode>("none");
+  const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
+  const [producingHexIds, setProducingHexIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
 
   const wsState = useRoomStore((s) => s.wsState);
   const sendGameAction = useRoomStore((s) => s.sendGameAction);
@@ -103,6 +120,74 @@ export function BoardScreen({
     );
   }, [selection, board.ports]);
 
+  const activePlayer = gameView?.players.find(
+    (p) => p.playerId === gameView.activePlayerId,
+  );
+  const meInGame = gameView?.players.find(
+    (p) => p.playerId === session.playerId,
+  );
+  const winnerPlayer = gameView?.winnerPlayerId
+    ? gameView.players.find((p) => p.playerId === gameView.winnerPlayerId)
+    : undefined;
+  const isMyTurn = gameView?.activePlayerId === session.playerId;
+  const connectedById = new Map(
+    room.players.map((p) => [p.playerId, p.connected]),
+  );
+
+  // Reset build mode when phase/turn changes
+  useEffect(() => {
+    if (!isMyTurn || gameView?.phase !== "MAIN") {
+      setBuildMode("none");
+    }
+  }, [isMyTurn, gameView?.phase, gameView?.activePlayerId]);
+
+  // Brief production highlight & optional sound feedback on state transitions
+  const lastRevisionRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!gameView) {
+      return;
+    }
+    const prevRev = lastRevisionRef.current;
+    lastRevisionRef.current = gameView.revision;
+    if (prevRev === null || prevRev === gameView.revision) {
+      return;
+    }
+
+    const latestEvent = gameView.events[gameView.events.length - 1];
+    if (gameView.phase === "FINISHED") {
+      playVictorySound();
+    } else if (
+      latestEvent?.type === "DICE_ROLLED" ||
+      latestEvent?.type === "RESOURCES_PRODUCED"
+    ) {
+      playDiceSound();
+    } else if (
+      latestEvent?.type === "ROAD_PLACED" ||
+      latestEvent?.type === "SETTLEMENT_PLACED" ||
+      latestEvent?.type === "CITY_BUILT"
+    ) {
+      playBuildSound();
+    } else if (latestEvent?.type === "TURN_ENDED") {
+      playTurnSound();
+    }
+
+    if (gameView.lastProduction.length > 0 && gameView.phase === "MAIN") {
+      const ids = new Set(gameView.lastProduction.map((p) => p.hexId));
+      setProducingHexIds(ids);
+      const timer = window.setTimeout(() => {
+        setProducingHexIds(new Set());
+      }, 1800);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [gameView]);
+
+  const handleToggleSound = () => {
+    const next = !soundOn;
+    setSoundOn(next);
+    setSoundEnabled(next);
+  };
+
   const handlePlaceSettlement = (vertexId: VertexId) => {
     sendGameAction({ type: "PLACE_INITIAL_SETTLEMENT", vertexId });
   };
@@ -111,26 +196,64 @@ export function BoardScreen({
     sendGameAction({ type: "PLACE_INITIAL_ROAD", edgeId });
   };
 
+  const handleRollDice = () => {
+    sendGameAction({ type: "ROLL_DICE" });
+  };
+
+  const handleEndTurn = () => {
+    setBuildMode("none");
+    sendGameAction({ type: "END_TURN" });
+  };
+
+  const handleBuildRoad = (edgeId: EdgeId) => {
+    sendGameAction({ type: "BUILD_ROAD", edgeId });
+    setBuildMode("none");
+  };
+
+  const handleBuildSettlement = (vertexId: VertexId) => {
+    sendGameAction({ type: "BUILD_SETTLEMENT", vertexId });
+    setBuildMode("none");
+  };
+
+  const handleBuildCity = (vertexId: VertexId) => {
+    sendGameAction({ type: "BUILD_CITY", vertexId });
+    setBuildMode("none");
+  };
+
   const handleLeave = () => {
     leaveRoomPermanently();
     onLeaveRoom();
   };
 
-  const activePlayer = gameView?.players.find(
-    (p) => p.playerId === gameView.activePlayerId,
-  );
-  const meInGame = gameView?.players.find(
-    (p) => p.playerId === session.playerId,
-  );
-  const isMyTurn = gameView?.activePlayerId === session.playerId;
-  const connectedById = new Map(
-    room.players.map((p) => [p.playerId, p.connected]),
-  );
-
   let turnHeadline = "Partida lista";
+  let phasePillText = "Partida";
   if (gameView) {
-    if (gameView.phase === "PRE_ROLL") {
-      turnHeadline = `Colocación inicial completada · Turno 1 de ${activePlayer?.name ?? ""} (dados disponibles en Hito 6)`;
+    if (gameView.phase === "FINISHED") {
+      turnHeadline = `¡Victoria de ${winnerPlayer?.name ?? "jugador"} con ${winnerPlayer?.victoryPoints ?? gameView.victoryPointsToWin} PV!`;
+      phasePillText = `Finalizada · Turno ${gameView.turnNumber}`;
+    } else if (gameView.phase === "PRE_ROLL") {
+      turnHeadline = isMyTurn
+        ? "Tu turno: tira los dados para producir recursos"
+        : `Turno de ${activePlayer?.name ?? ""} — esperando tirada de dados...`;
+      phasePillText = `Turno ${gameView.turnNumber} · Tirar dados`;
+    } else if (gameView.phase === "MAIN") {
+      if (isMyTurn) {
+        if (buildMode === "road") {
+          turnHeadline =
+            "Modo construcción: selecciona una arista resaltada para tu camino";
+        } else if (buildMode === "settlement") {
+          turnHeadline =
+            "Modo construcción: selecciona un vértice resaltado para tu poblado";
+        } else if (buildMode === "city") {
+          turnHeadline =
+            "Modo construcción: elige uno de tus poblados resaltados para ampliar a ciudad";
+        } else {
+          turnHeadline = "Tu turno: construye piezas o termina tu turno";
+        }
+      } else {
+        turnHeadline = `Turno de ${activePlayer?.name ?? ""} — fase principal`;
+      }
+      phasePillText = `Turno ${gameView.turnNumber} · Principal`;
     } else if (isMyTurn) {
       if (gameView.setupSubStep === "PLACE_ROAD") {
         turnHeadline =
@@ -142,20 +265,62 @@ export function BoardScreen({
         turnHeadline =
           "Tu turno: coloca tu 1.er poblado en un vértice resaltado";
       }
+      phasePillText =
+        gameView.phase === "SETUP_FORWARD"
+          ? "Colocación (1.ª ronda)"
+          : "Colocación (2.ª ronda)";
     } else {
       turnHeadline = `Turno de ${activePlayer?.name ?? "jugador"} — ${
         gameView.setupSubStep === "PLACE_ROAD"
           ? "colocando camino inicial..."
           : "colocando poblado inicial..."
       }`;
+      phasePillText =
+        gameView.phase === "SETUP_FORWARD"
+          ? "Colocación (1.ª ronda)"
+          : "Colocación (2.ª ronda)";
     }
   }
+
+  const isPlayPhase =
+    gameView?.phase === "PRE_ROLL" ||
+    gameView?.phase === "MAIN" ||
+    gameView?.phase === "FINISHED";
+  const canRoll = Boolean(isMyTurn && gameView?.phase === "PRE_ROLL");
+  const canEndTurn = Boolean(isMyTurn && gameView?.phase === "MAIN");
+  const canBuildRoad = Boolean(
+    isMyTurn &&
+      gameView?.phase === "MAIN" &&
+      (gameView.legalRoadEdges.length ?? 0) > 0,
+  );
+  const canBuildSettlement = Boolean(
+    isMyTurn &&
+      gameView?.phase === "MAIN" &&
+      (gameView.legalSettlementVertices.length ?? 0) > 0,
+  );
+  const canBuildCity = Boolean(
+    isMyTurn &&
+      gameView?.phase === "MAIN" &&
+      (gameView.legalCityVertices.length ?? 0) > 0,
+  );
+
+  const standings = useMemo(() => {
+    if (!gameView) {
+      return [];
+    }
+    return [...gameView.players].sort((a, b) => {
+      if (b.victoryPoints !== a.victoryPoints) {
+        return b.victoryPoints - a.victoryPoints;
+      }
+      return a.seatIndex - b.seatIndex;
+    });
+  }, [gameView]);
 
   return (
     <div className="board-page" data-testid="board-screen">
       {gameView && (
         <div
-          className={`turn-banner ${isMyTurn ? "is-my-turn" : ""}`}
+          className={`turn-banner ${isMyTurn && gameView.phase !== "FINISHED" ? "is-my-turn" : ""}`}
           data-testid="turn-banner"
         >
           <div className="turn-banner-left">
@@ -167,14 +332,58 @@ export function BoardScreen({
             )}
             <span className="turn-banner-text">{turnHeadline}</span>
           </div>
-          <span className="turn-phase-pill">
-            {gameView.phase === "PRE_ROLL"
-              ? `Turno ${gameView.turnNumber}`
-              : gameView.phase === "SETUP_FORWARD"
-                ? "Colocación (1.ª ronda)"
-                : "Colocación (2.ª ronda)"}
-          </span>
+          <div className="turn-banner-right">
+            <button
+              type="button"
+              className="btn btn-outline btn-xs"
+              data-testid="sound-toggle-btn"
+              onClick={handleToggleSound}
+              aria-pressed={soundOn}
+            >
+              {soundOn ? "Sonido: Sí" : "Sonido: No"}
+            </button>
+            <span className="turn-phase-pill">{phasePillText}</span>
+          </div>
         </div>
+      )}
+
+      {gameView?.phase === "FINISHED" && (
+        <section className="victory-banner" data-testid="victory-banner">
+          <div className="victory-banner-main">
+            {winnerPlayer && (
+              <PlayerColorSymbol
+                color={asPlayerColor(winnerPlayer.color)}
+                size={36}
+              />
+            )}
+            <div>
+              <h2 style={{ margin: 0, fontSize: "1.2rem" }}>
+                ¡{winnerPlayer?.name ?? "Ganador"} gana la partida!
+              </h2>
+              <p className="field-hint" style={{ margin: "0.2rem 0 0" }}>
+                Alcanzó {winnerPlayer?.victoryPoints ?? gameView.victoryPointsToWin}{" "}
+                de {gameView.victoryPointsToWin} PV objetivo en el turno{" "}
+                {gameView.turnNumber}.
+              </p>
+            </div>
+          </div>
+          <div className="victory-standings">
+            {standings.map((p, idx) => (
+              <span key={p.playerId} className="victory-rank-pill">
+                #{idx + 1} {p.name}: {p.victoryPoints} PV
+              </span>
+            ))}
+          </div>
+          {isHost && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={returnToLobby}
+            >
+              Volver al lobby
+            </button>
+          )}
+        </section>
       )}
 
       <div className="board-workspace">
@@ -183,33 +392,189 @@ export function BoardScreen({
             board={board}
             gameView={gameView}
             selection={selection}
+            buildMode={buildMode}
+            producingHexIds={producingHexIds}
             onSelect={setSelection}
             onPlaceSettlement={handlePlaceSettlement}
             onPlaceRoad={handlePlaceRoad}
+            onBuildRoad={handleBuildRoad}
+            onBuildSettlement={handleBuildSettlement}
+            onBuildCity={handleBuildCity}
           />
         </div>
 
         <aside className="board-sidebar">
+          {gameView && isPlayPhase && (
+            <section
+              className="lobby-card compact-card"
+              data-testid="turn-controls"
+            >
+              <div className="turn-controls-top">
+                <div className="dice-readout" data-testid="dice-readout">
+                  {gameView.lastRoll ? (
+                    <>
+                      <span className="die-face">{gameView.lastRoll.die1}</span>
+                      <span className="die-face">{gameView.lastRoll.die2}</span>
+                      <span className="dice-total">
+                        = {gameView.lastRoll.total}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="field-hint">Sin tirada aún (--)</span>
+                  )}
+                </div>
+
+                <div className="turn-action-btns">
+                  {gameView.phase === "PRE_ROLL" && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      data-testid="roll-dice-btn"
+                      disabled={!canRoll}
+                      onClick={handleRollDice}
+                    >
+                      Tirar dados
+                    </button>
+                  )}
+                  {gameView.phase === "MAIN" && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      data-testid="end-turn-btn"
+                      disabled={!canEndTurn}
+                      onClick={handleEndTurn}
+                    >
+                      Terminar turno
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {gameView.rollHistory.length > 0 && (
+                <div className="roll-history" data-testid="roll-history">
+                  <span className="roll-history-label">Últimas:</span>
+                  <div className="roll-history-pills">
+                    {[...gameView.rollHistory]
+                      .slice(-6)
+                      .reverse()
+                      .map((r) => (
+                        <span
+                          key={`${r.turnNumber}-${r.rolledBy}-${r.die1}-${r.die2}`}
+                          className={`roll-pill ${r.total === 7 ? "is-seven" : ""}`}
+                        >
+                          T{r.turnNumber}: {r.total}
+                        </span>
+                      ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {gameView && meInGame && (gameView.phase === "PRE_ROLL" || gameView.phase === "MAIN") && (
+            <section
+              className="lobby-card compact-card"
+              data-testid="build-panel"
+            >
+              <div className="room-title-row" style={{ justifyContent: "space-between", marginBottom: "0.45rem" }}>
+                <h3 style={{ margin: 0, fontSize: "1rem" }}>Construcción</h3>
+                {buildMode !== "none" && (
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-xs"
+                    onClick={() => setBuildMode("none")}
+                  >
+                    Cancelar
+                  </button>
+                )}
+              </div>
+
+              <div className="build-buttons-grid">
+                <button
+                  type="button"
+                  className={`build-option-btn ${buildMode === "road" ? "is-active" : ""}`}
+                  data-testid="build-road-btn"
+                  disabled={!canBuildRoad}
+                  onClick={() =>
+                    setBuildMode((curr) => (curr === "road" ? "none" : "road"))
+                  }
+                >
+                  <span className="build-option-head">
+                    <strong>Camino</strong>
+                    <span>{meInGame.pieceSupply.roads} rest.</span>
+                  </span>
+                  <span className="build-option-cost">1 Mad · 1 Arc</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`build-option-btn ${buildMode === "settlement" ? "is-active" : ""}`}
+                  data-testid="build-settlement-btn"
+                  disabled={!canBuildSettlement}
+                  onClick={() =>
+                    setBuildMode((curr) =>
+                      curr === "settlement" ? "none" : "settlement",
+                    )
+                  }
+                >
+                  <span className="build-option-head">
+                    <strong>Poblado (+1 PV)</strong>
+                    <span>{meInGame.pieceSupply.settlements} rest.</span>
+                  </span>
+                  <span className="build-option-cost">
+                    1 Mad · 1 Arc · 1 Lan · 1 Tri
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`build-option-btn ${buildMode === "city" ? "is-active" : ""}`}
+                  data-testid="build-city-btn"
+                  disabled={!canBuildCity}
+                  onClick={() =>
+                    setBuildMode((curr) => (curr === "city" ? "none" : "city"))
+                  }
+                >
+                  <span className="build-option-head">
+                    <strong>Ciudad (+1 PV)</strong>
+                    <span>{meInGame.pieceSupply.cities} rest.</span>
+                  </span>
+                  <span className="build-option-cost">2 Tri · 3 Min</span>
+                </button>
+              </div>
+            </section>
+          )}
+
           {gameView && meInGame && (
             <section
               className="lobby-card compact-card"
               data-testid="my-hand-panel"
             >
-              <h3 style={{ margin: "0 0 0.5rem", fontSize: "1.02rem" }}>
-                Tu mano y piezas
+              <h3 style={{ margin: "0 0 0.45rem", fontSize: "1rem" }}>
+                Tu mano y banco ({meInGame.victoryPoints}/
+                {gameView.victoryPointsToWin} PV)
               </h3>
               <div className="resources-grid">
                 {RESOURCE_ORDER.map((res) => (
                   <div
                     key={res.key}
-                    className="resource-chip"
+                    className={`resource-chip res-${res.key}`}
                     data-testid={`my-resource-${res.key}`}
+                    title={res.label}
                   >
-                    <span className="resource-name">{res.label}</span>
+                    <span className="resource-name">{res.short}</span>
                     <span className="resource-qty">
                       {gameView.myResources[res.key]}
                     </span>
                   </div>
+                ))}
+              </div>
+              <div className="bank-summary-row" data-testid="bank-summary">
+                <span>Banco:</span>
+                {RESOURCE_ORDER.map((res) => (
+                  <span key={res.key}>
+                    {res.short} {gameView.bank[res.key]}
+                  </span>
                 ))}
               </div>
               <div className="supply-row">
@@ -228,7 +593,7 @@ export function BoardScreen({
               className="room-title-row"
               style={{ justifyContent: "space-between", marginBottom: "0.45rem" }}
             >
-              <h3 style={{ margin: 0, fontSize: "1.02rem" }}>
+              <h3 style={{ margin: 0, fontSize: "1rem" }}>
                 Jugadores ({room.players.length})
               </h3>
               <span className={`ws-pill ws-${wsState}`} data-testid="ws-status">
@@ -262,7 +627,9 @@ export function BoardScreen({
                         size={20}
                       />
                       <span>{p.name}</span>
-                      {isActive && <span className="badge badge-host">Turno</span>}
+                      {isActive && gameView?.phase !== "FINISHED" && (
+                        <span className="badge badge-host">Turno</span>
+                      )}
                     </span>
                     <span className="compact-player-stats">
                       <span>{p.victoryPoints} PV</span>
@@ -284,7 +651,7 @@ export function BoardScreen({
               className="lobby-card compact-card"
               data-testid="action-log"
             >
-              <h3 style={{ margin: "0 0 0.45rem", fontSize: "1.02rem" }}>
+              <h3 style={{ margin: "0 0 0.4rem", fontSize: "1rem" }}>
                 Historial de acciones
               </h3>
               <ul className="action-log-list">
@@ -299,10 +666,10 @@ export function BoardScreen({
             className="lobby-card compact-card"
             data-testid="selection-inspector"
           >
-            <h3 style={{ margin: "0 0 0.45rem", fontSize: "1.02rem" }}>
+            <h3 style={{ margin: "0 0 0.4rem", fontSize: "1rem" }}>
               Sala {room.roomCode} · Inspector
             </h3>
-            <dl className="board-meta-list" style={{ marginBottom: "0.55rem" }}>
+            <dl className="board-meta-list" style={{ marginBottom: "0.5rem" }}>
               <div>
                 <dt>Tablero</dt>
                 <dd data-testid="board-layout-label">

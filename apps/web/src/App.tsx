@@ -146,7 +146,10 @@ export function App() {
 
         {!routeCode ? (
           <HomeScreen onNavigateToRoom={navigateToRoom} />
-        ) : room && session && room.status === "PLAYING" && room.board ? (
+        ) : room &&
+          session &&
+          (room.status === "PLAYING" || room.status === "FINISHED") &&
+          room.board ? (
           <BoardScreen
             room={room}
             board={room.board}

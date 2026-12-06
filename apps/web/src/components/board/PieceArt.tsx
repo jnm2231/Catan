@@ -68,6 +68,90 @@ export function SettlementPiece25D({
   );
 }
 
+interface CityPiece25DProps {
+  center: Point2D;
+  colorHex: string;
+  ghost?: boolean;
+}
+
+/**
+ * 2.5D tabletop citadel keep + pitched spire for cities.
+ */
+export function CityPiece25D({
+  center,
+  colorHex,
+  ghost = false,
+}: CityPiece25DProps) {
+  const wallFront = colorHex;
+  const wallSide = shadeHexColor(colorHex, -0.3);
+  const roofLight = shadeHexColor(colorHex, 0.25);
+  const roofDark = shadeHexColor(colorHex, -0.14);
+
+  return (
+    <g
+      transform={`translate(${center.x.toFixed(2)}, ${center.y.toFixed(2)})`}
+      opacity={ghost ? 0.65 : 1}
+      pointerEvents="none"
+    >
+      {/* Ground shadow */}
+      <ellipse cx="1.2" cy="8.5" rx="12" ry="4.6" fill="rgba(0, 0, 0, 0.38)" />
+
+      {/* Lower fortress hall */}
+      <polygon
+        points="-10.5,7 3.5,7 3.5,-1.5 -10.5,-1.5"
+        fill={wallFront}
+        stroke="#1b1e21"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      <polygon
+        points="3.5,7 10.5,4 10.5,-4.5 3.5,-1.5"
+        fill={wallSide}
+        stroke="#1b1e21"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      <polygon
+        points="-10.5,-1.5 -4,-4 10.5,-4.5 3.5,-1.5"
+        fill={roofLight}
+        stroke="#1b1e21"
+        strokeWidth="1.1"
+        strokeLinejoin="round"
+      />
+
+      {/* Tall keep tower on left */}
+      <polygon
+        points="-9.5,-1.5 -1.5,-1.5 -1.5,-9 -5.5,-13.5 -9.5,-9"
+        fill={wallFront}
+        stroke="#1b1e21"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      <polygon
+        points="-1.5,-1.5 3,-3.5 3,-11 -1.5,-9"
+        fill={wallSide}
+        stroke="#1b1e21"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      <polygon
+        points="-5.5,-13.5 -1,-15.5 3,-11 -1.5,-9"
+        fill={roofLight}
+        stroke="#1b1e21"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      <polyline
+        points="-10,-9 -5.5,-13.5 -1,-15.5"
+        fill="none"
+        stroke={roofDark}
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </g>
+  );
+}
+
 interface RoadPiece25DProps {
   pA: Point2D;
   pB: Point2D;

@@ -27,7 +27,7 @@ import {
   vertexIdToPixel,
 } from "../../lib/hex-projection.js";
 import { PLAYER_COLOR_META } from "../../lib/player-colors.js";
-import { RoadPiece25D, SettlementPiece25D } from "./PieceArt.js";
+import { CityPiece25D, RoadPiece25D, SettlementPiece25D } from "./PieceArt.js";
 import { PortAsset } from "./PortAsset.js";
 import { TERRAIN_FILLS, TerrainMotif } from "./TerrainArt.js";
 
@@ -36,13 +36,20 @@ export type BoardSelection =
   | { kind: "edge"; id: EdgeId }
   | null;
 
+export type BuildMode = "none" | "road" | "settlement" | "city";
+
 interface HexBoardProps {
   board: BoardStateDto;
   gameView: PlayerViewDto | null;
   selection: BoardSelection;
+  buildMode?: BuildMode;
+  producingHexIds?: ReadonlySet<string>;
   onSelect: (selection: BoardSelection) => void;
   onPlaceSettlement?: (vertexId: VertexId) => void;
   onPlaceRoad?: (edgeId: EdgeId) => void;
+  onBuildRoad?: (edgeId: EdgeId) => void;
+  onBuildSettlement?: (vertexId: VertexId) => void;
+  onBuildCity?: (vertexId: VertexId) => void;
 }
 
 const MIN_ZOOM = 0.55;
@@ -61,9 +68,14 @@ export function HexBoard({
   board,
   gameView,
   selection,
+  buildMode = "none",
+  producingHexIds,
   onSelect,
   onPlaceSettlement,
   onPlaceRoad,
+  onBuildRoad,
+  onBuildSettlement,
+  onBuildCity,
 }: HexBoardProps) {
   const landHexes = useMemo(
     () => board.hexes.filter((h) => h.terrain !== "sea"),
@@ -224,14 +236,42 @@ export function HexBoard({
     ? (playerColorById.get(gameView.viewerPlayerId) ?? "#c2442c")
     : "#c2442c";
 
-  const legalVertexSet = useMemo(
-    () => new Set<VertexId>(gameView?.legalVertices ?? []),
-    [gameView?.legalVertices],
-  );
-  const legalEdgeSet = useMemo(
-    () => new Set<EdgeId>(gameView?.legalEdges ?? []),
-    [gameView?.legalEdges],
-  );
+  const isSetupPhase =
+    gameView?.phase === "SETUP_FORWARD" || gameView?.phase === "SETUP_REVERSE";
+  const isMainPhase = gameView?.phase === "MAIN";
+
+  const legalVertexSet = useMemo(() => {
+    if (isSetupPhase) {
+      return new Set<VertexId>(gameView?.legalVertices ?? []);
+    }
+    if (isMainPhase && buildMode === "settlement") {
+      return new Set<VertexId>(gameView?.legalSettlementVertices ?? []);
+    }
+    return new Set<VertexId>();
+  }, [
+    isSetupPhase,
+    isMainPhase,
+    buildMode,
+    gameView?.legalVertices,
+    gameView?.legalSettlementVertices,
+  ]);
+
+  const legalCitySet = useMemo(() => {
+    if (isMainPhase && buildMode === "city") {
+      return new Set<VertexId>(gameView?.legalCityVertices ?? []);
+    }
+    return new Set<VertexId>();
+  }, [isMainPhase, buildMode, gameView?.legalCityVertices]);
+
+  const legalEdgeSet = useMemo(() => {
+    if (isSetupPhase) {
+      return new Set<EdgeId>(gameView?.legalEdges ?? []);
+    }
+    if (isMainPhase && buildMode === "road") {
+      return new Set<EdgeId>(gameView?.legalRoadEdges ?? []);
+    }
+    return new Set<EdgeId>();
+  }, [isSetupPhase, isMainPhase, buildMode, gameView?.legalEdges, gameView?.legalRoadEdges]);
 
   return (
     <div className="board-stage" data-testid="hex-board-stage">
@@ -361,11 +401,12 @@ export function HexBoard({
             })}
           </g>
 
-          {/* Capa 4: Fichas numéricas y ladrón */}
+          {/* Capa 4: Fichas numéricas, ladrón y resaltado de producción */}
           <g data-layer="tokens">
             {landHexes.map((hex) => {
               const center = hexCenterById.get(hex.id)!;
               const isRobber = board.robberHexId === hex.id;
+              const isProducing = producingHexIds?.has(hex.id) ?? false;
               const isHot = hex.numberToken === 6 || hex.numberToken === 8;
               const pips =
                 hex.numberToken !== null
@@ -377,6 +418,17 @@ export function HexBoard({
                   key={hex.id}
                   transform={`translate(${center.x.toFixed(2)}, ${center.y.toFixed(2)})`}
                 >
+                  {isProducing && (
+                    <circle
+                      className="hex-producing-ring"
+                      cx="0"
+                      cy="0"
+                      r="29"
+                      fill="rgba(255, 214, 98, 0.22)"
+                      stroke="#ffd166"
+                      strokeWidth="3.5"
+                    />
+                  )}
                   {hex.numberToken !== null && (
                     <>
                       <circle
@@ -494,8 +546,13 @@ export function HexBoard({
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelect({ kind: "edge", id: eId });
-                      if (isLegal && onPlaceRoad) {
+                      if (!isLegal) {
+                        return;
+                      }
+                      if (isSetupPhase && onPlaceRoad) {
                         onPlaceRoad(eId);
+                      } else if (isMainPhase && buildMode === "road" && onBuildRoad) {
+                        onBuildRoad(eId);
                       }
                     }}
                   />
@@ -512,6 +569,7 @@ export function HexBoard({
                 selection?.kind === "vertex" && selection.id === vId;
               const isHovered = hoveredVertex === vId;
               const isLegal = legalVertexSet.has(vId);
+              const isLegalCity = legalCitySet.has(vId);
               const hasPiece = Boolean(gameView?.vertexPieces[vId]);
 
               return (
@@ -541,8 +599,27 @@ export function HexBoard({
                       pointerEvents="none"
                     />
                   )}
+                  {isLegalCity && (
+                    <circle
+                      cx={p.x}
+                      cy={p.y}
+                      r={isHovered ? 16 : 14}
+                      fill="rgba(255, 209, 102, 0.24)"
+                      stroke="#ffd166"
+                      strokeWidth="2.6"
+                      strokeDasharray={isHovered ? undefined : "4 3"}
+                      pointerEvents="none"
+                    />
+                  )}
                   {isLegal && isHovered && !hasPiece && (
                     <SettlementPiece25D
+                      center={p}
+                      colorHex={viewerColorHex}
+                      ghost
+                    />
+                  )}
+                  {isLegalCity && isHovered && (
+                    <CityPiece25D
                       center={p}
                       colorHex={viewerColorHex}
                       ghost
@@ -551,11 +628,12 @@ export function HexBoard({
                   <circle
                     cx={p.x}
                     cy={p.y}
-                    r="13"
+                    r="14"
                     fill="transparent"
                     style={{ cursor: "pointer" }}
                     data-vertex-id={vId}
                     data-legal-vertex={isLegal ? "true" : undefined}
+                    data-legal-city={isLegalCity ? "true" : undefined}
                     onMouseEnter={() => setHoveredVertex(vId)}
                     onMouseLeave={() =>
                       setHoveredVertex((curr) => (curr === vId ? null : curr))
@@ -563,8 +641,23 @@ export function HexBoard({
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelect({ kind: "vertex", id: vId });
-                      if (isLegal && onPlaceSettlement) {
-                        onPlaceSettlement(vId);
+                      if (isLegal) {
+                        if (isSetupPhase && onPlaceSettlement) {
+                          onPlaceSettlement(vId);
+                        } else if (
+                          isMainPhase &&
+                          buildMode === "settlement" &&
+                          onBuildSettlement
+                        ) {
+                          onBuildSettlement(vId);
+                        }
+                      } else if (
+                        isLegalCity &&
+                        isMainPhase &&
+                        buildMode === "city" &&
+                        onBuildCity
+                      ) {
+                        onBuildCity(vId);
                       }
                     }}
                   />
@@ -605,12 +698,17 @@ export function HexBoard({
                 if (!pos) {
                   return null;
                 }
+                const colorHex = playerColorById.get(piece.playerId) ?? "#c2442c";
+                if (piece.kind === "city") {
+                  return (
+                    <g key={vId} data-piece-city={vId}>
+                      <CityPiece25D center={pos} colorHex={colorHex} />
+                    </g>
+                  );
+                }
                 return (
                   <g key={vId} data-piece-settlement={vId}>
-                    <SettlementPiece25D
-                      center={pos}
-                      colorHex={playerColorById.get(piece.playerId) ?? "#c2442c"}
-                    />
+                    <SettlementPiece25D center={pos} colorHex={colorHex} />
                   </g>
                 );
               })}
