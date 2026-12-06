@@ -4,9 +4,9 @@ Seguimiento oficial de fases e hitos. Un hito solo se marca como completado (`[x
 
 ## Fase I — Infraestructura y primera versión multijugador
 
-- [ ] **Hito 0 — Inicialización del proyecto**
+- [x] **Hito 0 — Inicialización del proyecto** *(completado el 2026-12-06)*
   - Monorepo `pnpm`, TypeScript estricto, React + Vite, paquetes `@catan/geometry`, `@catan/protocol`, `@catan/engine`, Worker + Durable Objects SQLite local, Vitest, Playwright, CI en GitHub Actions, documentación obligatoria.
-- [ ] **Hito 1 — Pantalla principal y creación de salas**
+- [x] **Hito 1 — Pantalla principal y creación de salas** *(completado el 2026-12-06)*
   - Identidad visual inicial, pantalla principal, validación de nombre, creación de salas con código único, acceso por código y enlace directo, sesiones persistentes por sala, manejo de errores y pruebas E2E multijugador.
 - [ ] **Hito 2 — Lobby multijugador completo**
   - WebSocket con estado en tiempo real para hasta 6 jugadores, selección única de colores, anfitrión y transferencia, estado listo/conexión, configuración de reglas disponibles, expulsión/salida y reconexión.
