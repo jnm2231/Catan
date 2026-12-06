@@ -93,3 +93,8 @@ export function playVictorySound(): void {
   playTone(783.99, 0.16, "triangle", 0.08, 0.22);
   playTone(1046.5, 0.28, "triangle", 0.09, 0.34);
 }
+
+export function playTradeSound(): void {
+  playTone(523.25, 0.08, "sine", 0.06, 0);
+  playTone(659.25, 0.1, "sine", 0.06, 0.065);
+}

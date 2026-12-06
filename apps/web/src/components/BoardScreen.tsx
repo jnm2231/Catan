@@ -11,12 +11,14 @@ import {
   isSoundEnabled,
   playBuildSound,
   playDiceSound,
+  playTradeSound,
   playTurnSound,
   playVictorySound,
   setSoundEnabled,
 } from "../lib/sound.js";
 import { useRoomStore } from "../store/useRoomStore.js";
 import { PlayerColorSymbol } from "./PlayerColorSymbol.js";
+import { TradePanel } from "./TradePanel.js";
 import {
   type BoardSelection,
   type BuildMode,
@@ -167,6 +169,8 @@ export function BoardScreen({
       latestEvent?.type === "CITY_BUILT"
     ) {
       playBuildSound();
+    } else if (latestEvent?.type === "TRADE_COMPLETED") {
+      playTradeSound();
     } else if (latestEvent?.type === "TURN_ENDED") {
       playTurnSound();
     }
@@ -583,6 +587,14 @@ export function BoardScreen({
                 <span>Ciudades: {meInGame.pieceSupply.cities}</span>
               </div>
             </section>
+          )}
+
+          {gameView && (
+            <TradePanel
+              gameView={gameView}
+              isMyTurn={isMyTurn}
+              onSendAction={sendGameAction}
+            />
           )}
 
           <section
