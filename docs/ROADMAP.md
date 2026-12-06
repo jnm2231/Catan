@@ -10,8 +10,8 @@ Seguimiento oficial de fases e hitos. Un hito solo se marca como completado (`[x
   - Identidad visual inicial, pantalla principal, validación de nombre, creación de salas con código único, acceso por código y enlace directo, sesiones persistentes por sala, manejo de errores y pruebas E2E multijugador.
 - [x] **Hito 2 — Lobby multijugador completo** *(completado el 2026-12-06)*
   - WebSocket con estado en tiempo real para hasta 6 jugadores, selección única de colores, anfitrión y transferencia, estado listo/conexión, configuración de reglas disponibles, expulsión/salida y reconexión.
-- [ ] **Hito 3 — Primer despliegue público gratuito**
-  - Despliegue real en Cloudflare Workers Free (Static Assets + Durable Objects SQLite + WebSocket Hibernation), política de caducidad por Alarms y guía paso a paso verificada.
+- [x] **Hito 3 — Primer despliegue público gratuito** *(completado el 2026-12-06)*
+  - Despliegue real en Cloudflare Workers Free (Static Assets + Durable Objects SQLite + WebSocket Hibernation), política de caducidad por Alarms y guía paso a paso verificada (`https://hexia-catan.juannicolasmiro.workers.dev`).
 
 ## Fase II — Tablero y fundamentos del juego
 
