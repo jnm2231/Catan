@@ -34,6 +34,7 @@ import {
   generateSessionToken,
   hashSessionToken,
   normalizePlayerNameKey,
+  rollCryptoDicePair,
 } from "../utils/crypto.js";
 import {
   computeExpiresAt,
@@ -962,6 +963,7 @@ export class GameRoom extends DurableObject<Env> {
       randomTurnOrder: config.randomTurnOrder,
       seed,
       nowIso,
+      victoryPointsToWin: config.victoryPointsToWin,
     });
     const nextRevision = meta.revision + 1;
     const syncedGameState: GameState = {
@@ -1057,7 +1059,10 @@ export class GameRoom extends DurableObject<Env> {
         type: "ACTION_REJECTED",
         actionId,
         code: "ILLEGAL_ACTION",
-        message: "La partida no está en curso.",
+        message:
+          meta.status === "FINISHED"
+            ? "La partida ya ha finalizado."
+            : "La partida no está en curso.",
         currentRevision: meta.revision,
       });
       return;
@@ -1065,11 +1070,16 @@ export class GameRoom extends DurableObject<Env> {
 
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
+    const actionOptions =
+      actionDto.type === "ROLL_DICE"
+        ? { diceRoll: rollCryptoDicePair() }
+        : undefined;
     const result = applyGameAction(
       currentState,
       actor.player_id,
       actionDto as GameAction,
       nowIso,
+      actionOptions,
     );
 
     if (!result.ok) {
@@ -1088,11 +1098,14 @@ export class GameRoom extends DurableObject<Env> {
       ...result.state,
       revision: nextRevision,
     };
+    const nextRoomStatus: RoomStatus =
+      syncedNextState.phase === "FINISHED" ? "FINISHED" : "PLAYING";
     const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
 
     this.ctx.storage.transactionSync(() => {
       this.ctx.storage.sql.exec(
-        "UPDATE room_meta SET game_state_json = ?, revision = ?, updated_at = ?, expires_at = ? WHERE id = 1",
+        "UPDATE room_meta SET status = ?, game_state_json = ?, revision = ?, updated_at = ?, expires_at = ? WHERE id = 1",
+        nextRoomStatus,
         JSON.stringify(syncedNextState),
         nextRevision,
         nowIso,

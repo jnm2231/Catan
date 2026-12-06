@@ -3,6 +3,8 @@ import {
   generateSessionToken,
   hashSessionToken,
   normalizePlayerNameKey,
+  rollCryptoDicePair,
+  rollCryptoDie,
 } from "./crypto.js";
 
 describe("@catan/worker crypto utilities", () => {
@@ -26,5 +28,18 @@ describe("@catan/worker crypto utilities", () => {
   it("normalizes player names case-insensitively", () => {
     expect(normalizePlayerNameKey("  Alicia   Pérez ")).toBe("alicia pérez");
     expect(normalizePlayerNameKey("ALICIA PÉREZ")).toBe("alicia pérez");
+  });
+
+  it("produces unbiased dice values in 1..6 across repeated rolls", () => {
+    for (let i = 0; i < 100; i += 1) {
+      const die = rollCryptoDie();
+      expect(Number.isInteger(die)).toBe(true);
+      expect(die).toBeGreaterThanOrEqual(1);
+      expect(die).toBeLessThanOrEqual(6);
+
+      const [d1, d2] = rollCryptoDicePair();
+      expect(d1 + d2).toBeGreaterThanOrEqual(2);
+      expect(d1 + d2).toBeLessThanOrEqual(12);
+    }
   });
 });

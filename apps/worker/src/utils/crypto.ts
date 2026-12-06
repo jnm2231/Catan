@@ -25,3 +25,23 @@ export async function hashSessionToken(token: string): Promise<string> {
 export function normalizePlayerNameKey(name: string): string {
   return name.trim().replace(/\s+/g, " ").toLocaleLowerCase("es-ES");
 }
+
+/**
+ * Generates a cryptographically unbiased integer in [1, 6] using rejection sampling.
+ */
+export function rollCryptoDie(): number {
+  const buf = new Uint32Array(1);
+  const maxValid = Math.floor(0x100000000 / 6) * 6;
+  while (true) {
+    crypto.getRandomValues(buf);
+    const val = buf[0]!;
+    if (val < maxValid) {
+      return (val % 6) + 1;
+    }
+  }
+}
+
+/** Generates a cryptographically unbiased pair of 6-sided dice. */
+export function rollCryptoDicePair(): readonly [number, number] {
+  return [rollCryptoDie(), rollCryptoDie()];
+}
