@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { GameActionSchema, PlayerViewSchema } from "./game.js";
+import {
+  DiceRollRecordSchema,
+  GameActionSchema,
+  PlayerViewSchema,
+} from "./game.js";
 import { ClientWsMessageSchema, ServerWsMessageSchema } from "./lobby.js";
 
 describe("@catan/protocol game schemas", () => {
@@ -19,6 +23,56 @@ describe("@catan/protocol game schemas", () => {
       GameActionSchema.safeParse({
         type: "PLACE_INITIAL_ROAD",
         edgeId: "INVALID",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("validates turn, dice, and building actions while rejecting malformed payloads", () => {
+    expect(GameActionSchema.safeParse({ type: "ROLL_DICE" }).success).toBe(
+      true,
+    );
+    expect(GameActionSchema.safeParse({ type: "END_TURN" }).success).toBe(true);
+    expect(
+      GameActionSchema.safeParse({
+        type: "BUILD_ROAD",
+        edgeId: "E:0,0:E",
+      }).success,
+    ).toBe(true);
+    expect(
+      GameActionSchema.safeParse({
+        type: "BUILD_SETTLEMENT",
+        vertexId: "V:0,0:N",
+      }).success,
+    ).toBe(true);
+    expect(
+      GameActionSchema.safeParse({
+        type: "BUILD_CITY",
+        vertexId: "V:0,0:N",
+      }).success,
+    ).toBe(true);
+    expect(
+      GameActionSchema.safeParse({
+        type: "BUILD_ROAD",
+        edgeId: "bad-edge",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      DiceRollRecordSchema.safeParse({
+        die1: 4,
+        die2: 5,
+        total: 9,
+        rolledBy: "p1",
+        turnNumber: 3,
+      }).success,
+    ).toBe(true);
+    expect(
+      DiceRollRecordSchema.safeParse({
+        die1: 7,
+        die2: 1,
+        total: 8,
+        rolledBy: "p1",
+        turnNumber: 3,
       }).success,
     ).toBe(false);
   });
@@ -63,8 +117,17 @@ describe("@catan/protocol game schemas", () => {
       setupSubStep: "PLACE_SETTLEMENT",
       activePlayerId: "p1",
       turnNumber: 0,
+      victoryPointsToWin: 10,
+      lastRoll: null,
+      rollHistory: [],
+      lastProduction: [],
+      winnerPlayerId: null,
       legalVertices: ["V:0,0:N"],
       legalEdges: [],
+      legalRoadEdges: [],
+      legalSettlementVertices: [],
+      legalCityVertices: [],
+      canAfford: { road: false, settlement: false, city: false },
       events: [],
     });
     expect(view.phase).toBe("SETUP_FORWARD");
