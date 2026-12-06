@@ -27,6 +27,8 @@ export {
   type SetupSubStep,
   type BuildingType,
   type CanAffordSummary,
+  type TradeRates,
+  type TradeOffer,
   type GameEventType,
   type GameEvent,
   type DiceRollRecord,
@@ -54,6 +56,13 @@ export {
   type BuildRejectionCode,
   type BuildActionResult,
 } from "./game/building.js";
+export {
+  getPlayerTradeRates,
+  applyTradeAction,
+  type TradeAction,
+  type TradeRejectionCode,
+  type TradeActionResult,
+} from "./game/trade.js";
 export {
   TERRAIN_TO_RESOURCE,
   createEmptyResourceHand,

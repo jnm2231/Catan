@@ -202,6 +202,9 @@ export function applyBuildAction(
         roads: actor.pieceSupply.roads - 1,
       },
     };
+    const keepOffer =
+      state.activeTradeOffer !== null &&
+      hasResources(updatedPlayer.resources, state.activeTradeOffer.offering);
     const buildEvent: GameEvent = {
       id: `evt-${nextRevision}-road-built`,
       revision: nextRevision,
@@ -223,6 +226,7 @@ export function applyBuildAction(
         ...state.players,
         [playerId]: updatedPlayer,
       },
+      activeTradeOffer: keepOffer ? state.activeTradeOffer : null,
       events: appendCappedEvents(state.events, [buildEvent]),
     };
     return { ok: true, state: nextState, newEvents: [buildEvent] };
@@ -266,6 +270,10 @@ export function applyBuildAction(
       },
       victoryPoints: nextVp,
     };
+    const keepOffer =
+      !hasWon &&
+      state.activeTradeOffer !== null &&
+      hasResources(updatedPlayer.resources, state.activeTradeOffer.offering);
 
     const newEvents: GameEvent[] = [
       {
@@ -301,6 +309,7 @@ export function applyBuildAction(
         [playerId]: updatedPlayer,
       },
       phase: nextPhase,
+      activeTradeOffer: keepOffer ? state.activeTradeOffer : null,
       winnerPlayerId: hasWon ? playerId : state.winnerPlayerId,
       events: appendCappedEvents(state.events, newEvents),
     };
@@ -345,6 +354,10 @@ export function applyBuildAction(
     },
     victoryPoints: nextVp,
   };
+  const keepOffer =
+    !hasWon &&
+    state.activeTradeOffer !== null &&
+    hasResources(updatedPlayer.resources, state.activeTradeOffer.offering);
 
   const newEvents: GameEvent[] = [
     {
@@ -380,6 +393,7 @@ export function applyBuildAction(
       [playerId]: updatedPlayer,
     },
     phase: nextPhase,
+    activeTradeOffer: keepOffer ? state.activeTradeOffer : null,
     winnerPlayerId: hasWon ? playerId : state.winnerPlayerId,
     events: appendCappedEvents(state.events, newEvents),
   };

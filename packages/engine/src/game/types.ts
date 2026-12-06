@@ -32,6 +32,17 @@ export type BuildingType = "road" | "settlement" | "city";
 
 export type CanAffordSummary = Record<BuildingType, boolean>;
 
+export type TradeRates = Record<ResourceType, number>;
+
+export interface TradeOffer {
+  readonly id: string;
+  readonly fromPlayerId: string;
+  readonly toPlayerId: string | null;
+  readonly offering: ResourceHand;
+  readonly requesting: ResourceHand;
+  readonly declinedBy: readonly string[];
+}
+
 export type GameEventType =
   | "GAME_STARTED"
   | "SETTLEMENT_PLACED"
@@ -41,6 +52,9 @@ export type GameEventType =
   | "SETUP_COMPLETED"
   | "DICE_ROLLED"
   | "RESOURCES_PRODUCED"
+  | "TRADE_PROPOSED"
+  | "TRADE_COMPLETED"
+  | "TRADE_CANCELLED"
   | "TURN_ENDED"
   | "GAME_WON";
 
@@ -96,6 +110,7 @@ export interface GameState {
   readonly lastRoll: DiceRollRecord | null;
   readonly rollHistory: readonly DiceRollRecord[];
   readonly lastProduction: readonly ProductionRecord[];
+  readonly activeTradeOffer: TradeOffer | null;
   readonly winnerPlayerId: string | null;
   readonly events: readonly GameEvent[];
 }
@@ -107,7 +122,21 @@ export type GameAction =
   | { readonly type: "END_TURN" }
   | { readonly type: "BUILD_ROAD"; readonly edgeId: EdgeId }
   | { readonly type: "BUILD_SETTLEMENT"; readonly vertexId: VertexId }
-  | { readonly type: "BUILD_CITY"; readonly vertexId: VertexId };
+  | { readonly type: "BUILD_CITY"; readonly vertexId: VertexId }
+  | {
+      readonly type: "TRADE_BANK";
+      readonly give: ResourceType;
+      readonly receive: ResourceType;
+    }
+  | {
+      readonly type: "PROPOSE_TRADE";
+      readonly toPlayerId: string | null;
+      readonly offering: ResourceHand;
+      readonly requesting: ResourceHand;
+    }
+  | { readonly type: "ACCEPT_TRADE"; readonly tradeId: string }
+  | { readonly type: "DECLINE_TRADE"; readonly tradeId: string }
+  | { readonly type: "CANCEL_TRADE"; readonly tradeId: string };
 
 export interface PlayerPublicSummary {
   readonly playerId: string;
@@ -137,6 +166,8 @@ export interface PlayerView {
   readonly lastRoll: DiceRollRecord | null;
   readonly rollHistory: readonly DiceRollRecord[];
   readonly lastProduction: readonly ProductionRecord[];
+  readonly activeTradeOffer: TradeOffer | null;
+  readonly tradeRates: TradeRates;
   readonly winnerPlayerId: string | null;
   readonly legalVertices: readonly VertexId[];
   readonly legalEdges: readonly EdgeId[];

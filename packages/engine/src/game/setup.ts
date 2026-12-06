@@ -8,6 +8,7 @@ import type { BoardState, ResourceType, TerrainType } from "../board/types.js";
 import { type DeterministicRng, createSeededRng } from "../core/prng.js";
 import { applyBuildAction, getLegalBuildPositions } from "./building.js";
 import { RESOURCE_TYPES, computeCanAfford } from "./costs.js";
+import { applyTradeAction, getPlayerTradeRates } from "./trade.js";
 import type {
   DiceRollRecord,
   GameAction,
@@ -162,6 +163,7 @@ export function createInitialGameState(
     lastRoll: null,
     rollHistory: [],
     lastProduction: [],
+    activeTradeOffer: null,
     winnerPlayerId: null,
     events: [initialEvent],
   };
@@ -215,7 +217,9 @@ export type ActionRejectionCode =
   | "ILLEGAL_PLACEMENT"
   | "OUT_OF_PIECES"
   | "INSUFFICIENT_RESOURCES"
-  | "MISSING_RNG";
+  | "MISSING_RNG"
+  | "INVALID_TRADE"
+  | "BANK_EMPTY";
 
 export interface ApplyActionOptions {
   readonly diceRoll?: readonly [number, number];
@@ -265,6 +269,11 @@ export function applyGameAction(
       code: "INVALID_PHASE",
       message: "La partida ya ha finalizado.",
     };
+  }
+
+  // Opponent responses to open trades are allowed from non-active players
+  if (action.type === "ACCEPT_TRADE" || action.type === "DECLINE_TRADE") {
+    return applyTradeAction(state, playerId, action, nowIso);
   }
 
   if (playerId !== state.activePlayerId) {
@@ -567,9 +576,18 @@ export function applyGameAction(
       activePlayerId: nextPlayerId,
       turnNumber: nextTurnNumber,
       lastProduction: [],
+      activeTradeOffer: null,
       events: appendCappedEvents(state.events, [endEvent]),
     };
     return { ok: true, state: nextState, newEvents: [endEvent] };
+  }
+
+  if (
+    action.type === "TRADE_BANK" ||
+    action.type === "PROPOSE_TRADE" ||
+    action.type === "CANCEL_TRADE"
+  ) {
+    return applyTradeAction(state, playerId, action, nowIso);
   }
 
   if (
@@ -860,6 +878,15 @@ export function projectStateForPlayer(
     lastRoll: state.lastRoll,
     rollHistory: [...state.rollHistory],
     lastProduction: [...state.lastProduction],
+    activeTradeOffer: state.activeTradeOffer
+      ? {
+          ...state.activeTradeOffer,
+          offering: { ...state.activeTradeOffer.offering },
+          requesting: { ...state.activeTradeOffer.requesting },
+          declinedBy: [...state.activeTradeOffer.declinedBy],
+        }
+      : null,
+    tradeRates: getPlayerTradeRates(state, viewerPlayerId),
     winnerPlayerId: state.winnerPlayerId,
     legalVertices,
     legalEdges,
