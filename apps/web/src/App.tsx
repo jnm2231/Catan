@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { BoardScreen } from "./components/BoardScreen.js";
 import { DirectJoinScreen } from "./components/DirectJoinScreen.js";
 import { HexiaEmblem } from "./components/HexiaEmblem.js";
 import { HomeScreen } from "./components/HomeScreen.js";
@@ -144,6 +145,13 @@ export function App() {
 
         {!routeCode ? (
           <HomeScreen onNavigateToRoom={navigateToRoom} />
+        ) : room && session && room.status === "PLAYING" && room.board ? (
+          <BoardScreen
+            room={room}
+            board={room.board}
+            session={session}
+            onLeaveRoom={navigateHome}
+          />
         ) : room && session ? (
           <RoomScreen
             room={room}

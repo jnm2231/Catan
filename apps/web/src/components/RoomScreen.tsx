@@ -27,6 +27,7 @@ export function RoomScreen({ room, session, onLeaveRoom }: RoomScreenProps) {
   const toggleReady = useRoomStore((s) => s.toggleReady);
   const kickPlayer = useRoomStore((s) => s.kickPlayer);
   const transferHost = useRoomStore((s) => s.transferHost);
+  const startGame = useRoomStore((s) => s.startGame);
   const leaveRoomPermanently = useRoomStore((s) => s.leaveRoomPermanently);
 
   const me = room.players.find((p) => p.playerId === session.playerId);
@@ -261,14 +262,18 @@ export function RoomScreen({ room, session, onLeaveRoom }: RoomScreenProps) {
             <button
               type="button"
               className="btn btn-primary"
-              disabled
-              title="El tablero y el inicio de partida se implementan en los Hitos 4 y 5"
+              disabled={!isHost || wsState !== "connected"}
+              onClick={startGame}
+              data-testid="start-game-btn"
             >
-              Iniciar partida (disponible en Fase II)
+              {isHost
+                ? "Generar tablero y abrir vista previa"
+                : "Esperando a que el anfitrión inicie"}
             </button>
             <p className="field-hint" style={{ margin: 0 }}>
-              Hito 2 completado: sala en tiempo real para hasta 6 jugadores. El
-              tablero interactivo y el inicio de partida llegarán en la Fase II.
+              Hito 4: genera el tablero interactivo en el servidor (3–4 o 5–6
+              jugadores según la capacidad configurada). Las reglas completas de
+              turnos y colocación comienzan en el Hito 5.
             </p>
           </section>
         </div>

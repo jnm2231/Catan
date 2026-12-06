@@ -48,6 +48,8 @@ interface RoomStoreState {
   updateConfig: (config: LobbyConfigPatch) => void;
   kickPlayer: (targetPlayerId: string) => void;
   transferHost: (targetPlayerId: string) => void;
+  startGame: () => void;
+  returnToLobby: () => void;
   leaveRoomPermanently: () => void;
   leaveLocalView: () => void;
   acknowledgeKickRedirect: () => void;
@@ -418,6 +420,16 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
     transferHost: (targetPlayerId) => {
       set({ error: null });
       sendWsAction({ type: "LOBBY_TRANSFER_HOST", targetPlayerId });
+    },
+
+    startGame: () => {
+      set({ error: null });
+      sendWsAction({ type: "LOBBY_START_GAME" });
+    },
+
+    returnToLobby: () => {
+      set({ error: null });
+      sendWsAction({ type: "LOBBY_RETURN_TO_LOBBY" });
     },
 
     leaveRoomPermanently: () => {

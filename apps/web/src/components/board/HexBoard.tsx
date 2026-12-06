@@ -1,0 +1,537 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+  type WheelEvent,
+} from "react";
+import { NUMBER_PIPS } from "@catan/engine";
+import {
+  type EdgeId,
+  type VertexId,
+  buildBoardTopology,
+} from "@catan/geometry";
+import type { BoardStateDto } from "@catan/protocol";
+import {
+  HEX_SIZE,
+  axialToPixel,
+  computeBoardBounds,
+  getHexCornerPoints,
+  pointsToSvgString,
+  vertexIdToPixel,
+} from "../../lib/hex-projection.js";
+import {
+  PORT_SHORT_LABELS,
+  TERRAIN_FILLS,
+  TerrainMotif,
+} from "./TerrainArt.js";
+
+export type BoardSelection =
+  | { kind: "vertex"; id: VertexId }
+  | { kind: "edge"; id: EdgeId }
+  | null;
+
+interface HexBoardProps {
+  board: BoardStateDto;
+  selection: BoardSelection;
+  onSelect: (selection: BoardSelection) => void;
+}
+
+const MIN_ZOOM = 0.55;
+const MAX_ZOOM = 2.4;
+const VIEWPORT_W = 860;
+const VIEWPORT_H = 660;
+
+export function HexBoard({ board, selection, onSelect }: HexBoardProps) {
+  const landHexes = useMemo(
+    () => board.hexes.filter((h) => h.terrain !== "sea"),
+    [board.hexes],
+  );
+  const seaHexes = useMemo(
+    () => board.hexes.filter((h) => h.terrain === "sea"),
+    [board.hexes],
+  );
+
+  const landTopology = useMemo(
+    () => buildBoardTopology(landHexes.map((h) => h.coord)),
+    [landHexes],
+  );
+
+  const hexCenterById = useMemo(() => {
+    const map = new Map<string, { x: number; y: number }>();
+    for (const h of board.hexes) {
+      map.set(h.id, axialToPixel(h.coord, HEX_SIZE));
+    }
+    return map;
+  }, [board.hexes]);
+
+  const bounds = useMemo(
+    () => computeBoardBounds(board.hexes.map((h) => h.coord), HEX_SIZE),
+    [board.hexes],
+  );
+
+  const computeInitialCamera = useCallback(() => {
+    const fitScale = Math.min(
+      1.25,
+      Math.max(
+        MIN_ZOOM,
+        Math.min(
+          (VIEWPORT_W - 40) / bounds.width,
+          (VIEWPORT_H - 40) / bounds.height,
+        ),
+      ),
+    );
+    return {
+      x: VIEWPORT_W / 2 - bounds.centerX * fitScale,
+      y: VIEWPORT_H / 2 - bounds.centerY * fitScale,
+      scale: fitScale,
+    };
+  }, [bounds]);
+
+  const [camera, setCamera] = useState(computeInitialCamera);
+  const [hoveredVertex, setHoveredVertex] = useState<VertexId | null>(null);
+  const [hoveredEdge, setHoveredEdge] = useState<EdgeId | null>(null);
+
+  useEffect(() => {
+    setCamera(computeInitialCamera());
+  }, [computeInitialCamera]);
+
+  const dragStateRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    camX: number;
+    camY: number;
+    moved: boolean;
+  } | null>(null);
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  const zoomAtPoint = useCallback(
+    (nextScaleRaw: number, pivotX: number, pivotY: number) => {
+      const nextScale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextScaleRaw));
+      setCamera((prev) => {
+        const ratio = nextScale / prev.scale;
+        return {
+          scale: nextScale,
+          x: pivotX - (pivotX - prev.x) * ratio,
+          y: pivotY - (pivotY - prev.y) * ratio,
+        };
+      });
+    },
+    [],
+  );
+
+  const handleWheel = (event: WheelEvent<SVGSVGElement>) => {
+    event.preventDefault();
+    const svg = svgRef.current;
+    if (!svg) {
+      return;
+    }
+    const rect = svg.getBoundingClientRect();
+    const scaleX = VIEWPORT_W / rect.width;
+    const scaleY = VIEWPORT_H / rect.height;
+    const pivotX = (event.clientX - rect.left) * scaleX;
+    const pivotY = (event.clientY - rect.top) * scaleY;
+    const factor = event.deltaY < 0 ? 1.12 : 0.89;
+    zoomAtPoint(camera.scale * factor, pivotX, pivotY);
+  };
+
+  const handlePointerDown = (event: PointerEvent<SVGSVGElement>) => {
+    if (event.button !== 0) {
+      return;
+    }
+    dragStateRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      camX: camera.x,
+      camY: camera.y,
+      moved: false,
+    };
+  };
+
+  const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
+    const drag = dragStateRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+    const svg = svgRef.current;
+    if (!svg) {
+      return;
+    }
+    const dxScreen = event.clientX - drag.startX;
+    const dyScreen = event.clientY - drag.startY;
+    if (Math.hypot(dxScreen, dyScreen) > 5) {
+      drag.moved = true;
+    }
+    if (!drag.moved) {
+      return;
+    }
+    const rect = svg.getBoundingClientRect();
+    const dxSvg = dxScreen * (VIEWPORT_W / rect.width);
+    const dySvg = dyScreen * (VIEWPORT_H / rect.height);
+    setCamera((prev) => ({
+      ...prev,
+      x: drag.camX + dxSvg,
+      y: drag.camY + dySvg,
+    }));
+  };
+
+  const handlePointerUp = () => {
+    dragStateRef.current = null;
+  };
+
+  const vertexPositions = useMemo(() => {
+    const map = new Map<VertexId, { x: number; y: number }>();
+    for (const vId of landTopology.vertexIds) {
+      map.set(vId, vertexIdToPixel(vId, HEX_SIZE));
+    }
+    return map;
+  }, [landTopology.vertexIds]);
+
+  return (
+    <div className="board-stage" data-testid="hex-board-stage">
+      <div className="board-controls">
+        <button
+          type="button"
+          className="btn btn-outline btn-xs"
+          onClick={() =>
+            zoomAtPoint(camera.scale * 1.18, VIEWPORT_W / 2, VIEWPORT_H / 2)
+          }
+          aria-label="Acercar tablero"
+        >
+          +
+        </button>
+        <button
+          type="button"
+          className="btn btn-outline btn-xs"
+          onClick={() =>
+            zoomAtPoint(camera.scale * 0.85, VIEWPORT_W / 2, VIEWPORT_H / 2)
+          }
+          aria-label="Alejar tablero"
+        >
+          −
+        </button>
+        <button
+          type="button"
+          className="btn btn-outline btn-xs"
+          onClick={() => setCamera(computeInitialCamera())}
+        >
+          Centrar
+        </button>
+        <span className="zoom-readout" data-testid="board-zoom-label">
+          {Math.round(camera.scale * 100)}%
+        </span>
+      </div>
+
+      <svg
+        ref={svgRef}
+        className="board-svg"
+        viewBox={`0 0 ${VIEWPORT_W} ${VIEWPORT_H}`}
+        onWheel={handleWheel}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        role="img"
+        aria-label="Tablero hexagonal de Hexia"
+      >
+        <rect
+          x="0"
+          y="0"
+          width={VIEWPORT_W}
+          height={VIEWPORT_H}
+          fill="#0c2a3e"
+        />
+
+        <g
+          transform={`translate(${camera.x.toFixed(2)}, ${camera.y.toFixed(2)}) scale(${camera.scale.toFixed(4)})`}
+        >
+          {/* Capa 1: Océano */}
+          <g data-layer="ocean">
+            {seaHexes.map((hex) => {
+              const center = hexCenterById.get(hex.id)!;
+              return (
+                <g
+                  key={hex.id}
+                  transform={`translate(${center.x.toFixed(2)}, ${center.y.toFixed(2)})`}
+                >
+                  <polygon
+                    points={pointsToSvgString(
+                      getHexCornerPoints({ x: 0, y: 0 }, HEX_SIZE),
+                    )}
+                    fill={TERRAIN_FILLS.sea}
+                    stroke="#1c5980"
+                    strokeWidth="1.5"
+                  />
+                  <TerrainMotif terrain="sea" />
+                  <title>{`Océano (${hex.id})`}</title>
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Capa 2: Terrenos */}
+          <g data-layer="terrain">
+            {landHexes.map((hex) => {
+              const center = hexCenterById.get(hex.id)!;
+              return (
+                <g
+                  key={hex.id}
+                  data-hex-id={hex.id}
+                  transform={`translate(${center.x.toFixed(2)}, ${center.y.toFixed(2)})`}
+                >
+                  <polygon
+                    points={pointsToSvgString(
+                      getHexCornerPoints({ x: 0, y: 0 }, HEX_SIZE),
+                    )}
+                    fill={TERRAIN_FILLS[hex.terrain]}
+                    stroke="#f0e3c6"
+                    strokeWidth="3"
+                  />
+                  <TerrainMotif terrain={hex.terrain} />
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Capa 3: Puertos */}
+          <g data-layer="ports">
+            {board.ports.map((port) => {
+              const seaCenter = hexCenterById.get(port.seaHexId);
+              const pA = vertexPositions.get(port.vertices[0]);
+              const pB = vertexPositions.get(port.vertices[1]);
+              if (!seaCenter || !pA || !pB) {
+                return null;
+              }
+              const edgeMidX = (pA.x + pB.x) / 2;
+              const edgeMidY = (pA.y + pB.y) / 2;
+              const badgeX = edgeMidX + (seaCenter.x - edgeMidX) * 0.56;
+              const badgeY = edgeMidY + (seaCenter.y - edgeMidY) * 0.56;
+
+              return (
+                <g key={port.id} data-port-id={port.id}>
+                  <line
+                    x1={pA.x}
+                    y1={pA.y}
+                    x2={badgeX}
+                    y2={badgeY}
+                    stroke="#d9b473"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                  <line
+                    x1={pB.x}
+                    y1={pB.y}
+                    x2={badgeX}
+                    y2={badgeY}
+                    stroke="#d9b473"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                  <circle
+                    cx={badgeX}
+                    cy={badgeY}
+                    r="17"
+                    fill="#f8f2e4"
+                    stroke="#c25432"
+                    strokeWidth="2.2"
+                  />
+                  <text
+                    x={badgeX}
+                    y={badgeY + 3.5}
+                    textAnchor="middle"
+                    fontSize="9.5"
+                    fontWeight="800"
+                    fill="#1f2428"
+                  >
+                    {PORT_SHORT_LABELS[port.kind]}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Capa 4: Fichas numéricas y ladrón */}
+          <g data-layer="tokens">
+            {landHexes.map((hex) => {
+              const center = hexCenterById.get(hex.id)!;
+              const isRobber = board.robberHexId === hex.id;
+              const isHot = hex.numberToken === 6 || hex.numberToken === 8;
+              const pips =
+                hex.numberToken !== null
+                  ? (NUMBER_PIPS[hex.numberToken] ?? 0)
+                  : 0;
+
+              return (
+                <g
+                  key={hex.id}
+                  transform={`translate(${center.x.toFixed(2)}, ${center.y.toFixed(2)})`}
+                >
+                  {hex.numberToken !== null && (
+                    <>
+                      <circle
+                        cx="0"
+                        cy="0"
+                        r="19"
+                        fill="#f8f1df"
+                        stroke="#b59e72"
+                        strokeWidth="2"
+                      />
+                      <text
+                        x="0"
+                        y="3"
+                        textAnchor="middle"
+                        fontSize="16"
+                        fontWeight="800"
+                        fontFamily="Georgia, serif"
+                        fill={isHot ? "#b8291d" : "#1f2428"}
+                      >
+                        {hex.numberToken}
+                      </text>
+                      <text
+                        x="0"
+                        y="13"
+                        textAnchor="middle"
+                        fontSize="7"
+                        letterSpacing="1"
+                        fill={isHot ? "#b8291d" : "#4e565e"}
+                      >
+                        {"•".repeat(pips)}
+                      </text>
+                    </>
+                  )}
+
+                  {isRobber && (
+                    <g transform="translate(0, -1)" aria-label="Ladrón">
+                      <ellipse cx="0" cy="14" rx="9" ry="4" fill="#2c2a29" />
+                      <path
+                        d="M-6,13 L-4,-3 L4,-3 L6,13 Z"
+                        fill="#3b3836"
+                        stroke="#f8f2e4"
+                        strokeWidth="1.2"
+                      />
+                      <circle
+                        cx="0"
+                        cy="-7"
+                        r="5.5"
+                        fill="#3b3836"
+                        stroke="#f8f2e4"
+                        strokeWidth="1.2"
+                      />
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Capa 5: Aristas interactivas */}
+          <g data-layer="edges">
+            {landTopology.edgeIds.map((eId) => {
+              const [vA, vB] = landTopology.edgeToVertices[eId]!;
+              const pA = vertexPositions.get(vA)!;
+              const pB = vertexPositions.get(vB)!;
+              const isSelected =
+                selection?.kind === "edge" && selection.id === eId;
+              const isHovered = hoveredEdge === eId;
+
+              return (
+                <g key={eId}>
+                  <line
+                    x1={pA.x}
+                    y1={pA.y}
+                    x2={pB.x}
+                    y2={pB.y}
+                    stroke={
+                      isSelected
+                        ? "#ffd166"
+                        : isHovered
+                          ? "#ffffff"
+                          : "transparent"
+                    }
+                    strokeWidth={isSelected ? 7 : 5}
+                    strokeLinecap="round"
+                    pointerEvents="none"
+                  />
+                  <line
+                    x1={pA.x}
+                    y1={pA.y}
+                    x2={pB.x}
+                    y2={pB.y}
+                    stroke="transparent"
+                    strokeWidth="14"
+                    strokeLinecap="round"
+                    style={{ cursor: "pointer" }}
+                    data-edge-id={eId}
+                    onMouseEnter={() => setHoveredEdge(eId)}
+                    onMouseLeave={() =>
+                      setHoveredEdge((curr) => (curr === eId ? null : curr))
+                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelect({ kind: "edge", id: eId });
+                    }}
+                  />
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Capa 6: Vértices interactivos */}
+          <g data-layer="vertices">
+            {landTopology.vertexIds.map((vId) => {
+              const p = vertexPositions.get(vId)!;
+              const isSelected =
+                selection?.kind === "vertex" && selection.id === vId;
+              const isHovered = hoveredVertex === vId;
+
+              return (
+                <g key={vId}>
+                  <circle
+                    cx={p.x}
+                    cy={p.y}
+                    r={isSelected ? 9 : isHovered ? 7.5 : 4.5}
+                    fill={
+                      isSelected
+                        ? "#ffd166"
+                        : isHovered
+                          ? "#ffffff"
+                          : "rgba(248, 242, 228, 0.55)"
+                    }
+                    stroke={
+                      isSelected || isHovered
+                        ? "#c25432"
+                        : "rgba(31, 36, 40, 0.45)"
+                    }
+                    strokeWidth={isSelected ? 2.5 : 1.2}
+                    pointerEvents="none"
+                  />
+                  <circle
+                    cx={p.x}
+                    cy={p.y}
+                    r="13"
+                    fill="transparent"
+                    style={{ cursor: "pointer" }}
+                    data-vertex-id={vId}
+                    onMouseEnter={() => setHoveredVertex(vId)}
+                    onMouseLeave={() =>
+                      setHoveredVertex((curr) => (curr === vId ? null : curr))
+                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelect({ kind: "vertex", id: vId });
+                    }}
+                  />
+                </g>
+              );
+            })}
+          </g>
+        </g>
+      </svg>
+    </div>
+  );
+}
