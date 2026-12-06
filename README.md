@@ -14,12 +14,13 @@ Aplicación web multijugador por turnos inspirada en el juego de mesa Catán, di
 - **Hito 1 (Pantalla principal y salas)**: creación de salas privadas con código único de 6 caracteres, entrada mediante código o enlace directo de invitación, validación de nombres y sesiones persistentes por sala.
 - **Hito 2 (Lobby multijugador completo)**: sincronización en tiempo real por WebSocket (Hibernation API) para hasta 6 jugadores, selector de 6 colores únicos con formas geométricas accesibles, estado «Listo», presencia en línea/desconectado, configuración de partida en el anfitrión (jugadores, generación de tablero, semilla, puntos de victoria, temporizador, ladrón amigable y reglas modernas/clásicas de 5–6 jugadores), expulsión, transferencia de anfitrión, salida voluntaria y reconexión automática.
 - **Hito 3 (Primer despliegue público gratuito)**: publicado en Cloudflare Workers Free (`https://hexia-catan.juannicolasmiro.workers.dev`) con HTTPS/WSS, Static Assets, SQLite Durable Objects, WebSocket Hibernation, observabilidad, TTL configurable y guía de despliegue paso a paso.
+- **Hito 4 (Motor geométrico y tablero interactivo)**: grafo topológico axial canónico (losetas, vértices y aristas únicas sin duplicados), generación determinista de tableros base 3–4 jugadores (19 losetas, 54 vértices, 72 aristas, 9 puertos) y ampliados 5–6 jugadores (30 losetas, 80 vértices, 109 aristas, 11 puertos) en modos fijo, clásico y equilibrado, renderizado SVG por 6 capas con ilustraciones vectoriales originales, zoom, desplazamiento e inspector de vértices y aristas.
 
 ### Expansiones implementadas
 - Ninguna por el momento (el proyecto se construye de forma incremental; las futuras expansiones aparecen marcadas como «Próximamente» y deshabilitadas).
 
 ### Funcionalidades todavía no disponibles
-- Tablero interactivo, colocación inicial, dados, recursos, comercio, ladrón y cartas de desarrollo (Hitos 4–11).
+- Colocación inicial de poblados/caminos, dados, recursos, comercio, ladrón y cartas de desarrollo (Hitos 5–11).
 - Reglas jugables de 5–6 jugadores y expansiones Navegantes y Ciudades y Caballeros (Hitos 12–27).
 
 ---
@@ -104,15 +105,17 @@ Este comando arranca automáticamente:
 
 > *Esta sección se actualiza en cada hito para probar funcionalmente las novedades de la versión más reciente.*
 
-### Hito 3 — Primer despliegue público gratuito en Cloudflare
+### Hito 4 — Motor geométrico y tablero interactivo (3–4 y 5–6 jugadores)
 
-1. **Comprobar el estado del servidor en producción**: abre en tu navegador `https://hexia-catan.juannicolasmiro.workers.dev/api/health` y verifica que responde `"status": "ok"` y `"environment": "production"`.
-2. **Probar entre dos dispositivos o redes distintas (sin tener tu PC encendido)**:
-   - En tu ordenador, abre [https://hexia-catan.juannicolasmiro.workers.dev](https://hexia-catan.juannicolasmiro.workers.dev), escribe tu nombre y pulsa **Crear nueva partida**.
-   - Comparte el enlace directo (`/room/CODIGO`) o el código de 6 caracteres con un móvil usando datos móviles (4G/5G) o con un amigo desde su casa.
-   - Comprueba que ambos muestran **En vivo**, que al cambiar de color o marcar **Listo** se sincronizan por Internet (HTTPS/WSS) al instante y que al recargar la página la sesión se conserva intacta.
-3. **Ver registros en directo (opcional)**: ejecuta `pnpm cf:logs` en tu terminal mientras creas una sala para observar los eventos JSON (`room_created`, etc.) en tiempo real.
-4. **Volver a desplegar tras futuros cambios**: ejecuta `pnpm run deploy`.
+1. Arranca en local con `pnpm dev` y abre [http://localhost:5173](http://localhost:5173) en dos navegadores o ventanas (una normal `Ventana A` y otra de incógnito `Ventana B`).
+2. **Crear sala y unir jugador**: crea una sala con `Alicia` en `Ventana A` y entra con `Bruno` en `Ventana B`.
+3. **Probar semilla y modo equilibrado**: en `Ventana A` (anfitrión), selecciona **Aleatorio equilibrado** en *Generación del tablero*, escribe una semilla (por ejemplo `prueba-4`) y pulsa `Enter`. Comprueba que en `Ventana B` aparece la misma semilla.
+4. **Generar tablero estándar (3–4 jugadores)**: pulsa **Generar tablero y abrir vista previa**. Ambos navegadores cambiarán al instante al tablero SVG mostrando la misma semilla y `19 losetas · 54 vértices · 72 aristas · 9 puertos` (ningún `6` u `8` adyacente).
+5. **Zoom, desplazamiento e inspector geométrico**:
+   - Arrastra el tablero con el ratón para desplazarlo, usa la rueda (o los botones `+`, `−`, `Centrar`) para hacer zoom.
+   - Haz clic en cualquier **vértice** o **arista**: el panel lateral *Inspector geométrico* mostrará su identificador canónico (`V:...` o `E:...`), los terrenos/números colindantes y si da acceso a un puerto.
+6. **Probar tablero ampliado (5–6 jugadores)**: en `Ventana A`, pulsa **Volver al lobby**, cambia **Número de jugadores** a **6 jugadores** y vuelve a pulsar **Generar tablero y abrir vista previa**. Ambos navegadores mostrarán automáticamente el tablero ampliado (`30 losetas · 80 vértices · 109 aristas · 11 puertos`) sin cambios estructurales.
+7. **Persistencia al recargar**: pulsa `F5` en `Ventana B`; recuperará el mismo tablero y sesión. *(Si quieres probar estos cambios también en tu URL pública de Cloudflare, ejecuta `pnpm run deploy`).*
 
 ### 3.3. Acceder desde otros dispositivos de la misma red Wi-Fi
 Si quieres probar desde un móvil u otro ordenador conectado a la misma red local:

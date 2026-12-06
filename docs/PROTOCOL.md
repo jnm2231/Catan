@@ -57,11 +57,13 @@ Endpoint: `GET /ws/rooms/:code` (requiere cabecera `Upgrade: websocket`). Gestio
 - `LOBBY_UPDATE_CONFIG`: `{ type: "LOBBY_UPDATE_CONFIG", config: LobbyConfigPatch }` (solo anfitrión; rechaza `UNAUTHORIZED` o `INVALID_CONFIG` si `maxPlayers < jugadoresActuales` o si se solicita una expansión no implementada).
 - `LOBBY_KICK_PLAYER`: `{ type: "LOBBY_KICK_PLAYER", targetPlayerId }` (solo anfitrión; envía `KICKED` al expulsado y cierra con `4003`).
 - `LOBBY_TRANSFER_HOST`: `{ type: "LOBBY_TRANSFER_HOST", targetPlayerId }` (solo anfitrión).
+- `LOBBY_START_GAME`: `{ type: "LOBBY_START_GAME" }` (solo anfitrión en `LOBBY`; genera `BoardState` determinista en el servidor según capacidad y configuración, pasa a `PLAYING` y difunde `ROOM_SNAPSHOT`).
+- `LOBBY_RETURN_TO_LOBBY`: `{ type: "LOBBY_RETURN_TO_LOBBY" }` (solo anfitrión; vuelve a `LOBBY` y limpia `board`).
 - `LOBBY_LEAVE`: `{ type: "LOBBY_LEAVE" }` (salida voluntaria; si era anfitrión transfiere el rol al siguiente jugador conectado/sentado, o elimina la sala si queda vacía).
 
 ### Mensajes Servidor → Cliente (`ServerWsMessageSchema`)
-- `WELCOME`: `{ type: "WELCOME", playerId, roomCode, revision, room }`
-- `ROOM_SNAPSHOT`: `{ type: "ROOM_SNAPSHOT", revision, room }`
+- `WELCOME`: `{ type: "WELCOME", playerId, roomCode, revision, room }` (`room.board` incluye `BoardState | null` validado por `BoardStateSchema`).
+- `ROOM_SNAPSHOT`: `{ type: "ROOM_SNAPSHOT", revision, room }` (`room.board` incluye `BoardState | null`).
 - `KICKED`: `{ type: "KICKED", reason }`
 - `ERROR`: `{ type: "ERROR", code, message, fatal }`
 

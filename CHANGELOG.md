@@ -26,4 +26,10 @@ Todos los cambios relevantes del proyecto se documentan en este archivo siguiend
   - Scripts `pnpm run deploy` / `pnpm cf:deploy`, `pnpm cf:login`, `pnpm cf:whoami` y `pnpm cf:logs`.
   - Guía completa de despliegue gratuito en Cloudflare Workers + Durable Objects en `README.md`.
   - Despliegue real verificado en `https://hexia-catan.juannicolasmiro.workers.dev` (HTTPS + Static Assets + SQLite Durable Objects + WebSocket WSS + hibernación).
+- **Hito 4 — Motor geométrico y tablero interactivo**:
+  - Grafo de topología hexagonal canónica (`buildBoardTopology`, `getPerimeterSeaCoords`, parsers de `HexId`/`VertexId`/`EdgeId`) en `@catan/geometry`, con verificación de fórmula de Euler en tableros 3–4p (19/54/72), 5–6p (30/80/109) y mapas multi-isla.
+  - Generador determinista de tableros `generateBoard` en `@catan/engine` (modos `fixed`, `classic_random` y `balanced_random` sin 6/8 adyacentes, puertos costeros y anillo marítimo).
+  - Contratos `BoardStateSchema`, `LOBBY_START_GAME` y `LOBBY_RETURN_TO_LOBBY` en `@catan/protocol`, generación y persistencia autoritativa en `GameRoom`.
+  - Renderizador SVG interactivo `HexBoard` por 6 capas independientes (`ocean`, `terrain`, `ports`, `tokens`, `edges`, `vertices`), ilustraciones vectoriales originales, zoom/pan e inspector geométrico en `BoardScreen`.
+  - Pruebas unitarias (32/32) y E2E Playwright sincronizadas para tableros de 3–4 y 5–6 jugadores (5/5).
 
