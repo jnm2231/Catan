@@ -5,8 +5,11 @@ import {
   buildBoardTopology,
 } from "@catan/geometry";
 import type { BoardState, ResourceType, TerrainType } from "../board/types.js";
-import { createSeededRng } from "../core/prng.js";
+import { type DeterministicRng, createSeededRng } from "../core/prng.js";
+import { applyBuildAction, getLegalBuildPositions } from "./building.js";
+import { RESOURCE_TYPES, computeCanAfford } from "./costs.js";
 import type {
+  DiceRollRecord,
   GameAction,
   GameEvent,
   GamePhase,
@@ -15,6 +18,7 @@ import type {
   PieceSupply,
   PlayerPublicSummary,
   PlayerView,
+  ProductionRecord,
   ResourceHand,
 } from "./types.js";
 
@@ -82,6 +86,7 @@ export interface CreateInitialGameStateOptions {
   readonly randomTurnOrder: boolean;
   readonly seed: string;
   readonly nowIso: string;
+  readonly victoryPointsToWin?: number;
 }
 
 function getLandTopology(board: BoardState): BoardTopology {
@@ -153,6 +158,11 @@ export function createInitialGameState(
     lastPlacedSettlementVertexId: null,
     activePlayerId: firstPlayerId,
     turnNumber: 0,
+    victoryPointsToWin: options.victoryPointsToWin ?? 10,
+    lastRoll: null,
+    rollHistory: [],
+    lastProduction: [],
+    winnerPlayerId: null,
     events: [initialEvent],
   };
 }
@@ -196,11 +206,21 @@ export function getLegalSetupPositions(
   return { legalVertices: [], legalEdges: [] };
 }
 
+const MAX_EVENTS_LOG = 80;
+const MAX_ROLL_HISTORY = 20;
+
 export type ActionRejectionCode =
   | "NOT_YOUR_TURN"
   | "INVALID_PHASE"
   | "ILLEGAL_PLACEMENT"
-  | "OUT_OF_PIECES";
+  | "OUT_OF_PIECES"
+  | "INSUFFICIENT_RESOURCES"
+  | "MISSING_RNG";
+
+export interface ApplyActionOptions {
+  readonly diceRoll?: readonly [number, number];
+  readonly rng?: DeterministicRng;
+}
 
 export type ApplyActionResult =
   | {
@@ -214,28 +234,44 @@ export type ApplyActionResult =
       readonly message: string;
     };
 
+function appendCappedEvents(
+  existing: readonly GameEvent[],
+  added: readonly GameEvent[],
+): readonly GameEvent[] {
+  const merged = [...existing, ...added];
+  if (merged.length <= MAX_EVENTS_LOG) {
+    return merged;
+  }
+  return merged.slice(merged.length - MAX_EVENTS_LOG);
+}
+
+function isValidDieValue(value: number): boolean {
+  return Number.isInteger(value) && value >= 1 && value <= 6;
+}
+
 /**
- * Pure, immutable state transition for setup actions.
+ * Pure, immutable state transition for setup, turn, economy, and building actions.
  */
 export function applyGameAction(
   state: GameState,
   playerId: string,
   action: GameAction,
   nowIso: string,
+  options?: ApplyActionOptions,
 ): ApplyActionResult {
+  if (state.phase === "FINISHED") {
+    return {
+      ok: false,
+      code: "INVALID_PHASE",
+      message: "La partida ya ha finalizado.",
+    };
+  }
+
   if (playerId !== state.activePlayerId) {
     return {
       ok: false,
       code: "NOT_YOUR_TURN",
       message: "No es tu turno.",
-    };
-  }
-
-  if (state.phase !== "SETUP_FORWARD" && state.phase !== "SETUP_REVERSE") {
-    return {
-      ok: false,
-      code: "INVALID_PHASE",
-      message: "La colocación inicial ya ha finalizado.",
     };
   }
 
@@ -249,12 +285,314 @@ export function applyGameAction(
   }
 
   const topology = getLandTopology(state.board);
+  const nextRevision = state.revision + 1;
+
+  if (action.type === "ROLL_DICE") {
+    if (state.phase !== "PRE_ROLL") {
+      return {
+        ok: false,
+        code: "INVALID_PHASE",
+        message: "Solo puedes tirar los dados al comienzo de tu turno.",
+      };
+    }
+
+    let die1: number;
+    let die2: number;
+    if (options?.diceRoll) {
+      [die1, die2] = options.diceRoll;
+    } else if (options?.rng) {
+      die1 = options.rng.nextInt(1, 6);
+      die2 = options.rng.nextInt(1, 6);
+    } else {
+      return {
+        ok: false,
+        code: "MISSING_RNG",
+        message: "Falta la fuente aleatoria autorizada para tirar los dados.",
+      };
+    }
+
+    if (!isValidDieValue(die1) || !isValidDieValue(die2)) {
+      return {
+        ok: false,
+        code: "MISSING_RNG",
+        message: "Valores de dados no válidos.",
+      };
+    }
+
+    const total = die1 + die2;
+    const rollRecord: DiceRollRecord = {
+      die1,
+      die2,
+      total,
+      rolledBy: playerId,
+      turnNumber: state.turnNumber,
+    };
+
+    const newEvents: GameEvent[] = [
+      {
+        id: `evt-${nextRevision}-roll`,
+        revision: nextRevision,
+        type: "DICE_ROLLED",
+        playerId,
+        message: `${actor.name} sacó ${total} (${die1} + ${die2}).`,
+        timestamp: nowIso,
+      },
+    ];
+
+    const nextPlayers: Record<string, GamePlayerState> = {};
+    for (const [id, p] of Object.entries(state.players)) {
+      nextPlayers[id] = {
+        ...p,
+        resources: { ...p.resources },
+      };
+    }
+    const nextBank: ResourceHand = { ...state.bank };
+    const lastProduction: ProductionRecord[] = [];
+
+    if (total === 7) {
+      newEvents.push({
+        id: `evt-${nextRevision}-roll7`,
+        revision: nextRevision,
+        type: "RESOURCES_PRODUCED",
+        playerId,
+        message:
+          "Salió un 7: no hay producción este turno (el ladrón se activará en el Hito 9).",
+        timestamp: nowIso,
+      });
+    } else {
+      interface HexDemand {
+        readonly hexId: BoardState["hexes"][number]["id"];
+        readonly resource: ResourceType;
+        readonly payouts: Record<string, number>;
+      }
+
+      const hexDemands: HexDemand[] = [];
+      const demandByRes: Record<ResourceType, number> = createEmptyResourceHand();
+      const affectedPlayersByRes: Record<ResourceType, Set<string>> = {
+        lumber: new Set(),
+        brick: new Set(),
+        wool: new Set(),
+        grain: new Set(),
+        ore: new Set(),
+      };
+
+      for (const hex of state.board.hexes) {
+        if (
+          hex.terrain === "sea" ||
+          hex.numberToken !== total ||
+          hex.id === state.board.robberHexId
+        ) {
+          continue;
+        }
+        const res = TERRAIN_TO_RESOURCE[hex.terrain];
+        if (!res) {
+          continue;
+        }
+        const payouts: Record<string, number> = {};
+        for (const vId of topology.hexToVertices[hex.id] ?? []) {
+          const piece = state.vertexPieces[vId];
+          if (!piece) {
+            continue;
+          }
+          const qty = piece.kind === "city" ? 2 : 1;
+          payouts[piece.playerId] = (payouts[piece.playerId] ?? 0) + qty;
+          demandByRes[res] += qty;
+          affectedPlayersByRes[res].add(piece.playerId);
+        }
+        if (Object.keys(payouts).length > 0) {
+          hexDemands.push({ hexId: hex.id, resource: res, payouts });
+        }
+      }
+
+      const blockedResources: ResourceType[] = [];
+      const playerGains: Record<string, Partial<Record<ResourceType, number>>> =
+        {};
+
+      // Resolve official bank shortage rule per resource type
+      const grantedByRes: Record<ResourceType, boolean> = {
+        lumber: false,
+        brick: false,
+        wool: false,
+        grain: false,
+        ore: false,
+      };
+      const singleRecipientCap: Partial<Record<ResourceType, number>> = {};
+
+      for (const res of RESOURCE_TYPES) {
+        const demand = demandByRes[res];
+        if (demand <= 0) {
+          continue;
+        }
+        const bankAvail = nextBank[res];
+        if (demand <= bankAvail) {
+          grantedByRes[res] = true;
+        } else if (affectedPlayersByRes[res].size >= 2) {
+          // Multi-player shortage: nobody receives this resource
+          blockedResources.push(res);
+        } else if (bankAvail > 0) {
+          // Single-player shortage: player receives remaining bank supply
+          grantedByRes[res] = true;
+          singleRecipientCap[res] = bankAvail;
+          blockedResources.push(res);
+        } else {
+          blockedResources.push(res);
+        }
+      }
+
+      const remainingSingleCap: Partial<Record<ResourceType, number>> = {
+        ...singleRecipientCap,
+      };
+
+      for (const hd of hexDemands) {
+        if (!grantedByRes[hd.resource]) {
+          continue;
+        }
+        const actualPayouts: Record<string, number> = {};
+        for (const [pId, qty] of Object.entries(hd.payouts)) {
+          let granted = qty;
+          const cap = remainingSingleCap[hd.resource];
+          if (cap !== undefined) {
+            granted = Math.min(qty, cap);
+            remainingSingleCap[hd.resource] = cap - granted;
+          }
+          if (granted <= 0) {
+            continue;
+          }
+          actualPayouts[pId] = granted;
+          nextBank[hd.resource] -= granted;
+          const targetPlayer = nextPlayers[pId];
+          if (targetPlayer) {
+            (targetPlayer.resources as Record<ResourceType, number>)[
+              hd.resource
+            ] += granted;
+          }
+          const gains = playerGains[pId] ?? {};
+          gains[hd.resource] = (gains[hd.resource] ?? 0) + granted;
+          playerGains[pId] = gains;
+        }
+        if (Object.keys(actualPayouts).length > 0) {
+          lastProduction.push({
+            hexId: hd.hexId,
+            resource: hd.resource,
+            payouts: actualPayouts,
+          });
+        }
+      }
+
+      const gainDescriptions: string[] = [];
+      for (const pId of state.turnOrder) {
+        const gains = playerGains[pId];
+        const playerObj = state.players[pId];
+        if (!gains || !playerObj) {
+          continue;
+        }
+        const parts = (Object.entries(gains) as [ResourceType, number][]).map(
+          ([res, qty]) => `${qty} ${RESOURCE_LABELS_ES[res]}`,
+        );
+        if (parts.length > 0) {
+          gainDescriptions.push(`${playerObj.name} (${parts.join(", ")})`);
+        }
+      }
+
+      if (gainDescriptions.length > 0 || blockedResources.length > 0) {
+        const shortageNote =
+          blockedResources.length > 0
+            ? ` Escasez en el banco de: ${blockedResources
+                .map((r) => RESOURCE_LABELS_ES[r])
+                .join(", ")}.`
+            : "";
+        const prodMsg =
+          gainDescriptions.length > 0
+            ? `Producción: ${gainDescriptions.join(" · ")}.${shortageNote}`
+            : `Sin reparto por escasez en el banco (${blockedResources
+                .map((r) => RESOURCE_LABELS_ES[r])
+                .join(", ")}).`;
+        newEvents.push({
+          id: `evt-${nextRevision}-prod`,
+          revision: nextRevision,
+          type: "RESOURCES_PRODUCED",
+          playerId: null,
+          message: prodMsg,
+          timestamp: nowIso,
+        });
+      }
+    }
+
+    const nextRollHistory = [...state.rollHistory, rollRecord].slice(
+      -MAX_ROLL_HISTORY,
+    );
+
+    const nextState: GameState = {
+      ...state,
+      revision: nextRevision,
+      bank: nextBank,
+      players: nextPlayers,
+      phase: "MAIN",
+      lastRoll: rollRecord,
+      rollHistory: nextRollHistory,
+      lastProduction,
+      events: appendCappedEvents(state.events, newEvents),
+    };
+    return { ok: true, state: nextState, newEvents };
+  }
+
+  if (action.type === "END_TURN") {
+    if (state.phase !== "MAIN") {
+      return {
+        ok: false,
+        code: "INVALID_PHASE",
+        message: "Debes tirar los dados antes de terminar tu turno.",
+      };
+    }
+
+    const currentIdx = state.turnOrder.indexOf(playerId);
+    const nextIdx = (currentIdx + 1) % state.turnOrder.length;
+    const nextPlayerId = state.turnOrder[nextIdx]!;
+    const nextTurnNumber = state.turnNumber + 1;
+    const nextPlayerName = state.players[nextPlayerId]?.name ?? "";
+
+    const endEvent: GameEvent = {
+      id: `evt-${nextRevision}-end-turn`,
+      revision: nextRevision,
+      type: "TURN_ENDED",
+      playerId,
+      message: `${actor.name} terminó su turno. Turno ${nextTurnNumber} para ${nextPlayerName}.`,
+      timestamp: nowIso,
+    };
+
+    const nextState: GameState = {
+      ...state,
+      revision: nextRevision,
+      phase: "PRE_ROLL",
+      activePlayerId: nextPlayerId,
+      turnNumber: nextTurnNumber,
+      lastProduction: [],
+      events: appendCappedEvents(state.events, [endEvent]),
+    };
+    return { ok: true, state: nextState, newEvents: [endEvent] };
+  }
+
+  if (
+    action.type === "BUILD_ROAD" ||
+    action.type === "BUILD_SETTLEMENT" ||
+    action.type === "BUILD_CITY"
+  ) {
+    return applyBuildAction(state, playerId, action, nowIso, topology);
+  }
+
+  if (state.phase !== "SETUP_FORWARD" && state.phase !== "SETUP_REVERSE") {
+    return {
+      ok: false,
+      code: "INVALID_PHASE",
+      message: "La colocación inicial ya ha finalizado.",
+    };
+  }
+
   const { legalVertices, legalEdges } = getLegalSetupPositions(
     state,
     playerId,
     topology,
   );
-  const nextRevision = state.revision + 1;
 
   if (action.type === "PLACE_INITIAL_SETTLEMENT") {
     if (state.setupSubStep !== "PLACE_SETTLEMENT") {
@@ -348,7 +686,7 @@ export function applyGameAction(
       },
       setupSubStep: "PLACE_ROAD",
       lastPlacedSettlementVertexId: action.vertexId,
-      events: [...state.events, ...nextEvents],
+      events: appendCappedEvents(state.events, nextEvents),
     };
 
     return { ok: true, state: nextState, newEvents: nextEvents };
@@ -449,7 +787,7 @@ export function applyGameAction(
     lastPlacedSettlementVertexId: null,
     activePlayerId: nextActivePlayerId,
     turnNumber: nextTurnNumber,
-    events: [...state.events, ...newEvents],
+    events: appendCappedEvents(state.events, newEvents),
   };
 
   return { ok: true, state: nextState, newEvents };
@@ -481,10 +819,28 @@ export function projectStateForPlayer(
     ? { ...viewer.resources }
     : createEmptyResourceHand();
 
+  const canAfford = computeCanAfford(myResources);
+  const topology = getLandTopology(state.board);
+
   const { legalVertices, legalEdges } = getLegalSetupPositions(
     state,
     viewerPlayerId,
+    topology,
   );
+
+  const buildPositions = getLegalBuildPositions(state, viewerPlayerId, topology);
+  const legalRoadEdges =
+    viewer && canAfford.road && viewer.pieceSupply.roads > 0
+      ? buildPositions.legalRoadEdges
+      : [];
+  const legalSettlementVertices =
+    viewer && canAfford.settlement && viewer.pieceSupply.settlements > 0
+      ? buildPositions.legalSettlementVertices
+      : [];
+  const legalCityVertices =
+    viewer && canAfford.city && viewer.pieceSupply.cities > 0
+      ? buildPositions.legalCityVertices
+      : [];
 
   return {
     revision: state.revision,
@@ -500,8 +856,17 @@ export function projectStateForPlayer(
     setupSubStep: state.setupSubStep,
     activePlayerId: state.activePlayerId,
     turnNumber: state.turnNumber,
+    victoryPointsToWin: state.victoryPointsToWin,
+    lastRoll: state.lastRoll,
+    rollHistory: [...state.rollHistory],
+    lastProduction: [...state.lastProduction],
+    winnerPlayerId: state.winnerPlayerId,
     legalVertices,
     legalEdges,
+    legalRoadEdges,
+    legalSettlementVertices,
+    legalCityVertices,
+    canAfford,
     events: [...state.events],
   };
 }

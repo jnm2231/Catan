@@ -1,4 +1,4 @@
-import type { EdgeId, VertexId } from "@catan/geometry";
+import type { EdgeId, HexId, VertexId } from "@catan/geometry";
 import type { BoardState, ResourceType } from "../board/types.js";
 
 export type ResourceHand = Record<ResourceType, number>;
@@ -19,16 +19,30 @@ export interface EdgePiece {
   readonly playerId: string;
 }
 
-export type GamePhase = "SETUP_FORWARD" | "SETUP_REVERSE" | "PRE_ROLL";
+export type GamePhase =
+  | "SETUP_FORWARD"
+  | "SETUP_REVERSE"
+  | "PRE_ROLL"
+  | "MAIN"
+  | "FINISHED";
 
 export type SetupSubStep = "PLACE_SETTLEMENT" | "PLACE_ROAD" | null;
+
+export type BuildingType = "road" | "settlement" | "city";
+
+export type CanAffordSummary = Record<BuildingType, boolean>;
 
 export type GameEventType =
   | "GAME_STARTED"
   | "SETTLEMENT_PLACED"
   | "ROAD_PLACED"
+  | "CITY_BUILT"
   | "INITIAL_RESOURCES_GRANTED"
-  | "SETUP_COMPLETED";
+  | "SETUP_COMPLETED"
+  | "DICE_ROLLED"
+  | "RESOURCES_PRODUCED"
+  | "TURN_ENDED"
+  | "GAME_WON";
 
 export interface GameEvent {
   readonly id: string;
@@ -37,6 +51,20 @@ export interface GameEvent {
   readonly playerId: string | null;
   readonly message: string;
   readonly timestamp: string;
+}
+
+export interface DiceRollRecord {
+  readonly die1: number;
+  readonly die2: number;
+  readonly total: number;
+  readonly rolledBy: string;
+  readonly turnNumber: number;
+}
+
+export interface ProductionRecord {
+  readonly hexId: HexId;
+  readonly resource: ResourceType;
+  readonly payouts: Readonly<Record<string, number>>;
 }
 
 export interface GamePlayerState {
@@ -64,12 +92,22 @@ export interface GameState {
   readonly lastPlacedSettlementVertexId: VertexId | null;
   readonly activePlayerId: string;
   readonly turnNumber: number;
+  readonly victoryPointsToWin: number;
+  readonly lastRoll: DiceRollRecord | null;
+  readonly rollHistory: readonly DiceRollRecord[];
+  readonly lastProduction: readonly ProductionRecord[];
+  readonly winnerPlayerId: string | null;
   readonly events: readonly GameEvent[];
 }
 
 export type GameAction =
   | { readonly type: "PLACE_INITIAL_SETTLEMENT"; readonly vertexId: VertexId }
-  | { readonly type: "PLACE_INITIAL_ROAD"; readonly edgeId: EdgeId };
+  | { readonly type: "PLACE_INITIAL_ROAD"; readonly edgeId: EdgeId }
+  | { readonly type: "ROLL_DICE" }
+  | { readonly type: "END_TURN" }
+  | { readonly type: "BUILD_ROAD"; readonly edgeId: EdgeId }
+  | { readonly type: "BUILD_SETTLEMENT"; readonly vertexId: VertexId }
+  | { readonly type: "BUILD_CITY"; readonly vertexId: VertexId };
 
 export interface PlayerPublicSummary {
   readonly playerId: string;
@@ -95,7 +133,16 @@ export interface PlayerView {
   readonly setupSubStep: SetupSubStep;
   readonly activePlayerId: string;
   readonly turnNumber: number;
+  readonly victoryPointsToWin: number;
+  readonly lastRoll: DiceRollRecord | null;
+  readonly rollHistory: readonly DiceRollRecord[];
+  readonly lastProduction: readonly ProductionRecord[];
+  readonly winnerPlayerId: string | null;
   readonly legalVertices: readonly VertexId[];
   readonly legalEdges: readonly EdgeId[];
+  readonly legalRoadEdges: readonly EdgeId[];
+  readonly legalSettlementVertices: readonly VertexId[];
+  readonly legalCityVertices: readonly VertexId[];
+  readonly canAfford: CanAffordSummary;
   readonly events: readonly GameEvent[];
 }

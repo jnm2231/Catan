@@ -25,14 +25,35 @@ export {
   type EdgePiece,
   type GamePhase,
   type SetupSubStep,
+  type BuildingType,
+  type CanAffordSummary,
   type GameEventType,
   type GameEvent,
+  type DiceRollRecord,
+  type ProductionRecord,
   type GamePlayerState,
   type GameState,
   type GameAction,
   type PlayerPublicSummary,
   type PlayerView,
 } from "./game/types.js";
+export {
+  RESOURCE_TYPES,
+  BUILDING_COSTS,
+  hasResources,
+  subtractResources,
+  addResources,
+  canAffordBuilding,
+  computeCanAfford,
+} from "./game/costs.js";
+export {
+  getLegalBuildPositions,
+  applyBuildAction,
+  type LegalBuildPositions,
+  type BuildAction,
+  type BuildRejectionCode,
+  type BuildActionResult,
+} from "./game/building.js";
 export {
   TERRAIN_TO_RESOURCE,
   createEmptyResourceHand,
@@ -45,5 +66,6 @@ export {
   type InitialPlayerInput,
   type CreateInitialGameStateOptions,
   type ActionRejectionCode,
+  type ApplyActionOptions,
   type ApplyActionResult,
 } from "./game/setup.js";
