@@ -15,7 +15,8 @@
     "test:e2e": "playwright test",
     "lint": "eslint .",
     "typecheck": "pnpm -r typecheck",
-    "deploy": "pnpm --filter @catan/geometry build && pnpm --filter @catan/protocol build && pnpm --filter @catan/engine build && pnpm --filter @catan/web build && pnpm --filter @catan/worker deploy",
+    "deploy": "pnpm --filter @catan/geometry build && pnpm --filter @catan/protocol build && pnpm --filter @catan/engine build && pnpm --filter @catan/web build && pnpm --filter @catan/worker run deploy",
+    "cf:deploy": "pnpm run deploy",
     "cf:login": "pnpm --filter @catan/worker exec wrangler login",
     "cf:whoami": "pnpm --filter @catan/worker exec wrangler whoami",
     "cf:logs": "pnpm --filter @catan/worker exec wrangler tail"

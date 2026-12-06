@@ -146,7 +146,7 @@ Si quieres probar desde un móvil u otro ordenador conectado a la misma red loca
 | `pnpm typecheck` | Comprueba los tipos estrictos de TypeScript en todo el proyecto. |
 | `pnpm cf:login` | Abre el navegador para iniciar sesión en tu cuenta gratuita de Cloudflare. |
 | `pnpm cf:whoami` | Comprueba con qué cuenta de Cloudflare has iniciado sesión. |
-| `pnpm deploy` | Compila todo el proyecto y lo despliega en Cloudflare Workers. |
+| `pnpm run deploy` | Compila todo el proyecto y lo despliega en Cloudflare Workers (alias: `pnpm cf:deploy`). |
 | `pnpm cf:logs` | Muestra en directo los registros (*logs*) del servidor desplegado. |
 
 ---
@@ -194,8 +194,9 @@ Para un grupo de amigos, los límites diarios son muy amplios y nunca generan ca
    - La primera vez que despliegas, Cloudflare aplica automáticamente la migración `v1` para habilitar SQLite en `GameRoom` (no tienes que crear tablas manualmente).
 4. **Compila y despliega**:
    ```bash
-   pnpm deploy
+   pnpm run deploy
    ```
+   *(También puedes usar `pnpm cf:deploy`. Nota: no uses `pnpm deploy` sin `run`, porque `deploy` sin `run` es un comando interno de `pnpm`).*
 5. **Obtén tu URL pública y compártela**:
    - Al terminar, Wrangler imprimirá una dirección del tipo `https://hexia-catan.<tu-subdominio>.workers.dev`.
    - Comparte esa URL directamente con tus amigos (incluso desde móviles o redes distintas). Todas las comunicaciones usan **HTTPS** y **WSS** automáticos.
@@ -213,7 +214,7 @@ Para un grupo de amigos, los límites diarios son muy amplios y nunca generan ca
   ```bash
   git pull
   pnpm install
-  pnpm deploy
+  pnpm run deploy
   ```
 - **Recuperar una versión anterior (*rollback*)**:
   1. Lista las versiones recientes:
@@ -248,11 +249,11 @@ pnpm test:e2e
 
 ### Conservación y limpieza de salas
 - Las salas en lobby caducan y se eliminan automáticamente tras **120 minutos** sin actividad (configurable con `LOBBY_TTL_MINUTES` en `apps/worker/wrangler.jsonc`) mediante Cloudflare Durable Object Alarms.
-- Al actualizar el Worker con `pnpm deploy`, los datos SQLite de las salas activas se conservan salvo que cambie el esquema de forma incompatible o se borre el Worker.
+- **Al actualizar el Worker con `pnpm run deploy`**, los datos SQLite de las salas activas se conservan salvo que cambie el esquema de forma incompatible o se borre el Worker.
 
 ### Errores habituales
 - **«pnpm no se reconoce como comando»**: cierra y vuelve a abrir la terminal tras ejecutar `npm install -g pnpm`.
 - **«Error conectando con el servidor» en desarrollo**: asegúrate de haber iniciado el proyecto con `pnpm dev` (que arranca tanto el cliente como el Worker en el puerto `8787`) y no solo `vite`.
 - **Fallo en `pnpm test:e2e` por falta de navegador**: ejecuta `pnpm exec playwright install chromium` y compila primero con `pnpm build`.
-- **Error de autenticación al ejecutar `pnpm deploy`**: ejecuta `pnpm cf:login` y asegúrate de completar el permiso en el navegador.
+- **Error de autenticación al ejecutar `pnpm run deploy`**: ejecuta `pnpm cf:login` y asegúrate de completar el permiso en el navegador.
 - **Aviso de subdominio `workers.dev` en el primer despliegue**: si es tu primera vez usando Cloudflare Workers, Wrangler te pedirá elegir un subdominio gratuito `<nombre>.workers.dev` o activarlo en **Workers & Pages** del panel de Cloudflare.
