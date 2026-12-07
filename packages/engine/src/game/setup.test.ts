@@ -254,7 +254,7 @@ describe("@catan/engine initial setup state machine", () => {
       "p1",
       { type: "ROLL_DICE" },
       "2026-12-07T00:25:00.000Z",
-      { diceRoll: [2, 5] },
+      { diceRoll: [2, 4] },
     );
     expect(rolled.ok).toBe(true);
     if (rolled.ok) {

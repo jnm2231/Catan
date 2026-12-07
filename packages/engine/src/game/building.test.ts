@@ -39,12 +39,13 @@ function createMainPhaseState(victoryPointsToWin = 10): {
     base.board.hexes.filter((h) => h.terrain !== "sea").map((h) => h.coord),
   );
 
-  // Place 1 settlement + 1 road for p1 on center hex top vertex
+  // Place 2 initial settlements + 1 road for p1 matching pieceSupply (2 VP)
   const startVertex = topo.vertexIds.find(
     (v) => (topo.vertexToEdges[v]?.length ?? 0) === 3,
   )!;
   const startEdges = topo.vertexToEdges[startVertex]!;
   const startRoadEdge = startEdges[0]!;
+  const secondSettlementVertex = topo.vertexIds[topo.vertexIds.length - 1]!;
 
   // Give bank slightly reduced supply matching placed resources
   const state: GameState = {
@@ -55,6 +56,7 @@ function createMainPhaseState(victoryPointsToWin = 10): {
     activePlayerId: "p1",
     vertexPieces: {
       [startVertex]: { kind: "settlement", playerId: "p1" },
+      [secondSettlementVertex]: { kind: "settlement", playerId: "p1" },
     },
     edgePieces: {
       [startRoadEdge]: { kind: "road", playerId: "p1" },
@@ -99,7 +101,7 @@ describe("@catan/engine building and victory (Hito 7)", () => {
     // 1. Legal road must include edges touching startVertex or openEnd
     const pos1 = getLegalBuildPositions(state, "p1", topo);
     expect(pos1.legalSettlementVertices).toHaveLength(0); // openEnd is distance-1 from startVertex
-    expect(pos1.legalCityVertices).toEqual([startVertex]);
+    expect(pos1.legalCityVertices).toContain(startVertex);
 
     const secondEdge = topo.vertexToEdges[openEnd]!.find(
       (e) => e !== p1Edge && pos1.legalRoadEdges.includes(e),

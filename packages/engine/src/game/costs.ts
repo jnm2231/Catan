@@ -18,6 +18,17 @@ export const BUILDING_COSTS: Readonly<Record<BuildingType, ResourceHand>> = {
   city: { lumber: 0, brick: 0, wool: 0, grain: 2, ore: 3 },
 };
 
+/**
+ * Official cost of purchasing 1 development card.
+ */
+export const DEV_CARD_COST: ResourceHand = {
+  lumber: 0,
+  brick: 0,
+  wool: 1,
+  grain: 1,
+  ore: 1,
+};
+
 /** Returns true when `hand` contains at least every resource in `cost`. */
 export function hasResources(hand: ResourceHand, cost: ResourceHand): boolean {
   return RESOURCE_TYPES.every((res) => hand[res] >= cost[res]);

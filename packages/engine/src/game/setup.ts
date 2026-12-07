@@ -6,8 +6,25 @@ import {
 } from "@catan/geometry";
 import type { BoardState, ResourceType, TerrainType } from "../board/types.js";
 import { type DeterministicRng, createSeededRng } from "../core/prng.js";
+import {
+  computeLongestRoadLength,
+  computePlayerVictoryBreakdown,
+  evaluateActivePlayerVictory,
+} from "./awards.js";
 import { applyBuildAction, getLegalBuildPositions } from "./building.js";
-import { RESOURCE_TYPES, computeCanAfford } from "./costs.js";
+import {
+  DEV_CARD_COST,
+  RESOURCE_TYPES,
+  computeCanAfford,
+  hasResources,
+} from "./costs.js";
+import { applyDevCardAction, createShuffledDevCardDeck } from "./dev-cards.js";
+import {
+  applyDiscardAction,
+  applyMoveRobberAction,
+  applyStealAction,
+  getLegalRobberHexes,
+} from "./robber.js";
 import { applyTradeAction, getPlayerTradeRates } from "./trade.js";
 import type {
   DiceRollRecord,
@@ -88,6 +105,7 @@ export interface CreateInitialGameStateOptions {
   readonly seed: string;
   readonly nowIso: string;
   readonly victoryPointsToWin?: number;
+  readonly friendlyRobber?: boolean;
 }
 
 function getLandTopology(board: BoardState): BoardTopology {
@@ -125,6 +143,8 @@ export function createInitialGameState(
       seatIndex: p.seatIndex,
       resources: createEmptyResourceHand(),
       pieceSupply: { ...INITIAL_SUPPLY },
+      devCards: [],
+      knightsPlayed: 0,
       victoryPoints: 0,
     };
   }
@@ -160,9 +180,20 @@ export function createInitialGameState(
     activePlayerId: firstPlayerId,
     turnNumber: 0,
     victoryPointsToWin: options.victoryPointsToWin ?? 10,
+    friendlyRobber: options.friendlyRobber ?? false,
     lastRoll: null,
     rollHistory: [],
     lastProduction: [],
+    pendingDiscards: {},
+    robberReturnPhase: null,
+    robberVictimIds: [],
+    devCardDeck: createShuffledDevCardDeck(options.seed),
+    playedDevCardThisTurn: false,
+    freeRoadsRemaining: 0,
+    longestRoadHolderId: null,
+    longestRoadLength: 0,
+    largestArmyHolderId: null,
+    largestArmySize: 0,
     activeTradeOffer: null,
     winnerPlayerId: null,
     events: [initialEvent],
@@ -219,7 +250,8 @@ export type ActionRejectionCode =
   | "INSUFFICIENT_RESOURCES"
   | "MISSING_RNG"
   | "INVALID_TRADE"
-  | "BANK_EMPTY";
+  | "BANK_EMPTY"
+  | "DEV_CARD_RULE";
 
 export interface ApplyActionOptions {
   readonly diceRoll?: readonly [number, number];
@@ -271,9 +303,13 @@ export function applyGameAction(
     };
   }
 
-  // Opponent responses to open trades are allowed from non-active players
+  // Opponent responses to open trades and simultaneous 7-roll discards
+  // are permitted outside active-player turn ownership.
   if (action.type === "ACCEPT_TRADE" || action.type === "DECLINE_TRADE") {
     return applyTradeAction(state, playerId, action, nowIso);
+  }
+  if (action.type === "DISCARD_RESOURCES") {
+    return applyDiscardAction(state, playerId, action.resources, nowIso);
   }
 
   if (playerId !== state.activePlayerId) {
@@ -358,16 +394,44 @@ export function applyGameAction(
     const nextBank: ResourceHand = { ...state.bank };
     const lastProduction: ProductionRecord[] = [];
 
+    let nextPhaseAfterRoll: GamePhase = "MAIN";
+    const nextPendingDiscards: Record<string, number> = {};
+    let nextRobberReturnPhase: GameState["robberReturnPhase"] = null;
+
     if (total === 7) {
-      newEvents.push({
-        id: `evt-${nextRevision}-roll7`,
-        revision: nextRevision,
-        type: "RESOURCES_PRODUCED",
-        playerId,
-        message:
-          "Salió un 7: no hay producción este turno (el ladrón se activará en el Hito 9).",
-        timestamp: nowIso,
-      });
+      const discarders: string[] = [];
+      for (const pId of state.turnOrder) {
+        const p = state.players[pId];
+        if (!p) continue;
+        const totalCards = countResources(p.resources);
+        if (totalCards > 7) {
+          const dropCount = Math.floor(totalCards / 2);
+          nextPendingDiscards[pId] = dropCount;
+          discarders.push(`${p.name} (${dropCount})`);
+        }
+      }
+      nextRobberReturnPhase = "MAIN";
+      if (discarders.length > 0) {
+        nextPhaseAfterRoll = "DISCARD";
+        newEvents.push({
+          id: `evt-${nextRevision}-roll7-discard`,
+          revision: nextRevision,
+          type: "RESOURCES_PRODUCED",
+          playerId,
+          message: `¡Salió un 7! Deben descartar cartas: ${discarders.join(", ")}.`,
+          timestamp: nowIso,
+        });
+      } else {
+        nextPhaseAfterRoll = "MOVE_ROBBER";
+        newEvents.push({
+          id: `evt-${nextRevision}-roll7-move`,
+          revision: nextRevision,
+          type: "RESOURCES_PRODUCED",
+          playerId,
+          message: `¡Salió un 7! ${actor.name} debe mover al ladrón.`,
+          timestamp: nowIso,
+        });
+      }
     } else {
       interface HexDemand {
         readonly hexId: BoardState["hexes"][number]["id"];
@@ -536,10 +600,14 @@ export function applyGameAction(
       revision: nextRevision,
       bank: nextBank,
       players: nextPlayers,
-      phase: "MAIN",
+      phase: nextPhaseAfterRoll,
       lastRoll: rollRecord,
       rollHistory: nextRollHistory,
       lastProduction,
+      pendingDiscards: nextPendingDiscards,
+      robberReturnPhase: nextRobberReturnPhase,
+      robberVictimIds: [],
+      activeTradeOffer: total === 7 ? null : state.activeTradeOffer,
       events: appendCappedEvents(state.events, newEvents),
     };
     return { ok: true, state: nextState, newEvents };
@@ -576,10 +644,49 @@ export function applyGameAction(
       activePlayerId: nextPlayerId,
       turnNumber: nextTurnNumber,
       lastProduction: [],
+      pendingDiscards: {},
+      robberReturnPhase: null,
+      robberVictimIds: [],
+      playedDevCardThisTurn: false,
+      freeRoadsRemaining: 0,
       activeTradeOffer: null,
       events: appendCappedEvents(state.events, [endEvent]),
     };
-    return { ok: true, state: nextState, newEvents: [endEvent] };
+    const finalState = evaluateActivePlayerVictory(
+      nextState,
+      nowIso,
+      nextRevision,
+    );
+    return {
+      ok: true,
+      state: finalState,
+      newEvents: finalState.events.slice(state.events.length),
+    };
+  }
+
+  if (action.type === "MOVE_ROBBER") {
+    return applyMoveRobberAction(state, playerId, action.hexId, nowIso, topology);
+  }
+
+  if (action.type === "STEAL_RESOURCE") {
+    return applyStealAction(
+      state,
+      playerId,
+      action.targetPlayerId,
+      nowIso,
+      options?.rng,
+    );
+  }
+
+  if (
+    action.type === "BUY_DEV_CARD" ||
+    action.type === "PLAY_KNIGHT" ||
+    action.type === "PLAY_ROAD_BUILDING" ||
+    action.type === "PLACE_FREE_ROAD" ||
+    action.type === "PLAY_YEAR_OF_PLENTY" ||
+    action.type === "PLAY_MONOPOLY"
+  ) {
+    return applyDevCardAction(state, playerId, action, nowIso, topology);
   }
 
   if (
@@ -832,12 +939,21 @@ export function normalizeGameState(
   raw: LegacyGameStateInput,
   fallbackVictoryPoints = 10,
 ): GameState {
+  const normalizedPlayers: Record<string, GamePlayerState> = {};
+  for (const [id, p] of Object.entries(raw.players)) {
+    normalizedPlayers[id] = {
+      ...p,
+      devCards: Array.isArray(p.devCards) ? p.devCards : [],
+      knightsPlayed: p.knightsPlayed ?? 0,
+    };
+  }
+
   return {
     version: 1,
     revision: raw.revision ?? 1,
     board: raw.board,
     turnOrder: raw.turnOrder,
-    players: raw.players,
+    players: normalizedPlayers,
     bank: raw.bank,
     vertexPieces: raw.vertexPieces,
     edgePieces: raw.edgePieces,
@@ -848,9 +964,22 @@ export function normalizeGameState(
     activePlayerId: raw.activePlayerId,
     turnNumber: raw.turnNumber ?? 1,
     victoryPointsToWin: raw.victoryPointsToWin ?? fallbackVictoryPoints,
+    friendlyRobber: raw.friendlyRobber ?? false,
     lastRoll: raw.lastRoll ?? null,
     rollHistory: Array.isArray(raw.rollHistory) ? raw.rollHistory : [],
     lastProduction: Array.isArray(raw.lastProduction) ? raw.lastProduction : [],
+    pendingDiscards: raw.pendingDiscards ?? {},
+    robberReturnPhase: raw.robberReturnPhase ?? null,
+    robberVictimIds: Array.isArray(raw.robberVictimIds)
+      ? raw.robberVictimIds
+      : [],
+    devCardDeck: Array.isArray(raw.devCardDeck) ? raw.devCardDeck : [],
+    playedDevCardThisTurn: raw.playedDevCardThisTurn ?? false,
+    freeRoadsRemaining: raw.freeRoadsRemaining ?? 0,
+    longestRoadHolderId: raw.longestRoadHolderId ?? null,
+    longestRoadLength: raw.longestRoadLength ?? 0,
+    largestArmyHolderId: raw.largestArmyHolderId ?? null,
+    largestArmySize: raw.largestArmySize ?? 0,
     activeTradeOffer: raw.activeTradeOffer ?? null,
     winnerPlayerId: raw.winnerPlayerId ?? null,
     events: Array.isArray(raw.events) ? raw.events : [],
@@ -859,33 +988,57 @@ export function normalizeGameState(
 
 /**
  * Projects authoritative GameState into a player-safe PlayerView that hides
- * other players' individual resource cards.
+ * other players' individual resource cards, private development cards, and deck order.
  */
 export function projectStateForPlayer(
   rawState: GameState,
   viewerPlayerId: string,
 ): PlayerView {
   const state = normalizeGameState(rawState);
+  const topology = getLandTopology(state.board);
+  const isFinished = state.phase === "FINISHED";
+
   const orderedPlayers: PlayerPublicSummary[] = state.turnOrder
     .map((id) => state.players[id])
     .filter((p): p is GamePlayerState => p !== undefined)
-    .map((p) => ({
-      playerId: p.playerId,
-      name: p.name,
-      color: p.color,
-      seatIndex: p.seatIndex,
-      resourceCount: countResources(p.resources),
-      pieceSupply: { ...p.pieceSupply },
-      victoryPoints: p.victoryPoints,
-    }));
+    .map((p) => {
+      const breakdown = computePlayerVictoryBreakdown(state, p.playerId);
+      const roadLength = computeLongestRoadLength(state, p.playerId, topology);
+      return {
+        playerId: p.playerId,
+        name: p.name,
+        color: p.color,
+        seatIndex: p.seatIndex,
+        resourceCount: countResources(p.resources),
+        pieceSupply: { ...p.pieceSupply },
+        devCardCount: p.devCards.length,
+        knightsPlayed: p.knightsPlayed,
+        roadLength,
+        settlementCount: breakdown.settlements,
+        cityCount: breakdown.cities,
+        hasLongestRoad: state.longestRoadHolderId === p.playerId,
+        hasLargestArmy: state.largestArmyHolderId === p.playerId,
+        revealedVpCards: isFinished ? breakdown.secretVpCards : 0,
+        victoryPoints: isFinished
+          ? breakdown.totalVictoryPoints
+          : breakdown.publicVictoryPoints,
+      };
+    });
 
   const viewer = state.players[viewerPlayerId];
   const myResources: ResourceHand = viewer
     ? { ...viewer.resources }
     : createEmptyResourceHand();
+  const viewerBreakdown = computePlayerVictoryBreakdown(state, viewerPlayerId);
 
   const canAfford = computeCanAfford(myResources);
-  const topology = getLandTopology(state.board);
+  const canBuyDevCard = Boolean(
+    viewer &&
+      state.phase === "MAIN" &&
+      state.activePlayerId === viewerPlayerId &&
+      state.devCardDeck.length > 0 &&
+      hasResources(myResources, DEV_CARD_COST),
+  );
 
   const { legalVertices, legalEdges } = getLegalSetupPositions(
     state,
@@ -893,11 +1046,22 @@ export function projectStateForPlayer(
     topology,
   );
 
-  const buildPositions = getLegalBuildPositions(state, viewerPlayerId, topology);
+  const buildPositions =
+    state.phase === "ROAD_BUILDING" && viewerPlayerId === state.activePlayerId
+      ? getLegalBuildPositions({ ...state, phase: "MAIN" }, viewerPlayerId, topology)
+      : getLegalBuildPositions(state, viewerPlayerId, topology);
+
   const legalRoadEdges =
-    viewer && canAfford.road && viewer.pieceSupply.roads > 0
-      ? buildPositions.legalRoadEdges
-      : [];
+    state.phase === "ROAD_BUILDING"
+      ? viewer &&
+        viewerPlayerId === state.activePlayerId &&
+        state.freeRoadsRemaining > 0 &&
+        viewer.pieceSupply.roads > 0
+        ? buildPositions.legalRoadEdges
+        : []
+      : viewer && canAfford.road && viewer.pieceSupply.roads > 0
+        ? buildPositions.legalRoadEdges
+        : [];
   const legalSettlementVertices =
     viewer && canAfford.settlement && viewer.pieceSupply.settlements > 0
       ? buildPositions.legalSettlementVertices
@@ -905,6 +1069,11 @@ export function projectStateForPlayer(
   const legalCityVertices =
     viewer && canAfford.city && viewer.pieceSupply.cities > 0
       ? buildPositions.legalCityVertices
+      : [];
+
+  const legalRobberHexes =
+    state.phase === "MOVE_ROBBER" && viewerPlayerId === state.activePlayerId
+      ? getLegalRobberHexes(state, topology)
       : [];
 
   return {
@@ -922,9 +1091,23 @@ export function projectStateForPlayer(
     activePlayerId: state.activePlayerId,
     turnNumber: state.turnNumber,
     victoryPointsToWin: state.victoryPointsToWin,
+    friendlyRobber: state.friendlyRobber,
     lastRoll: state.lastRoll,
     rollHistory: [...state.rollHistory],
     lastProduction: [...state.lastProduction],
+    pendingDiscards: { ...state.pendingDiscards },
+    robberVictimIds: [...state.robberVictimIds],
+    legalRobberHexes,
+    myDevCards: viewer ? [...viewer.devCards] : [],
+    devCardDeckCount: state.devCardDeck.length,
+    playedDevCardThisTurn: state.playedDevCardThisTurn,
+    freeRoadsRemaining: state.freeRoadsRemaining,
+    longestRoadHolderId: state.longestRoadHolderId,
+    longestRoadLength: state.longestRoadLength,
+    largestArmyHolderId: state.largestArmyHolderId,
+    largestArmySize: state.largestArmySize,
+    myTotalVictoryPoints: viewerBreakdown.totalVictoryPoints,
+    canBuyDevCard,
     activeTradeOffer: state.activeTradeOffer
       ? {
           ...state.activeTradeOffer,

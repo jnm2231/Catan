@@ -29,6 +29,8 @@ export {
   type CanAffordSummary,
   type TradeRates,
   type TradeOffer,
+  type DevCardType,
+  type PlayerDevCard,
   type GameEventType,
   type GameEvent,
   type DiceRollRecord,
@@ -42,12 +44,37 @@ export {
 export {
   RESOURCE_TYPES,
   BUILDING_COSTS,
+  DEV_CARD_COST,
   hasResources,
   subtractResources,
   addResources,
   canAffordBuilding,
   computeCanAfford,
 } from "./game/costs.js";
+export {
+  computeLongestRoadLength,
+  computePlayerVictoryBreakdown,
+  recalculateLongestRoad,
+  recalculateLargestArmy,
+  evaluateActivePlayerVictory,
+  type PlayerVictoryBreakdown,
+} from "./game/awards.js";
+export {
+  getLegalRobberHexes,
+  applyDiscardAction,
+  applyMoveRobberAction,
+  applyStealAction,
+  type RobberAction,
+  type RobberRejectionCode,
+  type RobberActionResult,
+} from "./game/robber.js";
+export {
+  createShuffledDevCardDeck,
+  applyDevCardAction,
+  type DevCardAction,
+  type DevCardRejectionCode,
+  type DevCardActionResult,
+} from "./game/dev-cards.js";
 export {
   getLegalBuildPositions,
   applyBuildAction,

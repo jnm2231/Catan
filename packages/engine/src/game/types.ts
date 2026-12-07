@@ -23,6 +23,10 @@ export type GamePhase =
   | "SETUP_FORWARD"
   | "SETUP_REVERSE"
   | "PRE_ROLL"
+  | "DISCARD"
+  | "MOVE_ROBBER"
+  | "STEAL_ROBBER"
+  | "ROAD_BUILDING"
   | "MAIN"
   | "FINISHED";
 
@@ -33,6 +37,19 @@ export type BuildingType = "road" | "settlement" | "city";
 export type CanAffordSummary = Record<BuildingType, boolean>;
 
 export type TradeRates = Record<ResourceType, number>;
+
+export type DevCardType =
+  | "knight"
+  | "victory_point"
+  | "road_building"
+  | "year_of_plenty"
+  | "monopoly";
+
+export interface PlayerDevCard {
+  readonly id: string;
+  readonly kind: DevCardType;
+  readonly boughtTurn: number;
+}
 
 export interface TradeOffer {
   readonly id: string;
@@ -52,6 +69,13 @@ export type GameEventType =
   | "SETUP_COMPLETED"
   | "DICE_ROLLED"
   | "RESOURCES_PRODUCED"
+  | "RESOURCES_DISCARDED"
+  | "ROBBER_MOVED"
+  | "RESOURCE_STOLEN"
+  | "DEV_CARD_BOUGHT"
+  | "DEV_CARD_PLAYED"
+  | "LONGEST_ROAD_CHANGED"
+  | "LARGEST_ARMY_CHANGED"
   | "TRADE_PROPOSED"
   | "TRADE_COMPLETED"
   | "TRADE_CANCELLED"
@@ -88,6 +112,8 @@ export interface GamePlayerState {
   readonly seatIndex: number;
   readonly resources: ResourceHand;
   readonly pieceSupply: PieceSupply;
+  readonly devCards: readonly PlayerDevCard[];
+  readonly knightsPlayed: number;
   readonly victoryPoints: number;
 }
 
@@ -107,9 +133,20 @@ export interface GameState {
   readonly activePlayerId: string;
   readonly turnNumber: number;
   readonly victoryPointsToWin: number;
+  readonly friendlyRobber: boolean;
   readonly lastRoll: DiceRollRecord | null;
   readonly rollHistory: readonly DiceRollRecord[];
   readonly lastProduction: readonly ProductionRecord[];
+  readonly pendingDiscards: Readonly<Record<string, number>>;
+  readonly robberReturnPhase: "PRE_ROLL" | "MAIN" | null;
+  readonly robberVictimIds: readonly string[];
+  readonly devCardDeck: readonly DevCardType[];
+  readonly playedDevCardThisTurn: boolean;
+  readonly freeRoadsRemaining: number;
+  readonly longestRoadHolderId: string | null;
+  readonly longestRoadLength: number;
+  readonly largestArmyHolderId: string | null;
+  readonly largestArmySize: number;
   readonly activeTradeOffer: TradeOffer | null;
   readonly winnerPlayerId: string | null;
   readonly events: readonly GameEvent[];
@@ -123,6 +160,18 @@ export type GameAction =
   | { readonly type: "BUILD_ROAD"; readonly edgeId: EdgeId }
   | { readonly type: "BUILD_SETTLEMENT"; readonly vertexId: VertexId }
   | { readonly type: "BUILD_CITY"; readonly vertexId: VertexId }
+  | { readonly type: "DISCARD_RESOURCES"; readonly resources: ResourceHand }
+  | { readonly type: "MOVE_ROBBER"; readonly hexId: HexId }
+  | { readonly type: "STEAL_RESOURCE"; readonly targetPlayerId: string }
+  | { readonly type: "BUY_DEV_CARD" }
+  | { readonly type: "PLAY_KNIGHT" }
+  | { readonly type: "PLAY_ROAD_BUILDING" }
+  | { readonly type: "PLACE_FREE_ROAD"; readonly edgeId: EdgeId }
+  | {
+      readonly type: "PLAY_YEAR_OF_PLENTY";
+      readonly resources: readonly [ResourceType, ResourceType];
+    }
+  | { readonly type: "PLAY_MONOPOLY"; readonly resource: ResourceType }
   | {
       readonly type: "TRADE_BANK";
       readonly give: ResourceType;
@@ -145,6 +194,14 @@ export interface PlayerPublicSummary {
   readonly seatIndex: number;
   readonly resourceCount: number;
   readonly pieceSupply: PieceSupply;
+  readonly devCardCount: number;
+  readonly knightsPlayed: number;
+  readonly roadLength: number;
+  readonly settlementCount: number;
+  readonly cityCount: number;
+  readonly hasLongestRoad: boolean;
+  readonly hasLargestArmy: boolean;
+  readonly revealedVpCards: number;
   readonly victoryPoints: number;
 }
 
@@ -163,9 +220,23 @@ export interface PlayerView {
   readonly activePlayerId: string;
   readonly turnNumber: number;
   readonly victoryPointsToWin: number;
+  readonly friendlyRobber: boolean;
   readonly lastRoll: DiceRollRecord | null;
   readonly rollHistory: readonly DiceRollRecord[];
   readonly lastProduction: readonly ProductionRecord[];
+  readonly pendingDiscards: Readonly<Record<string, number>>;
+  readonly robberVictimIds: readonly string[];
+  readonly legalRobberHexes: readonly HexId[];
+  readonly myDevCards: readonly PlayerDevCard[];
+  readonly devCardDeckCount: number;
+  readonly playedDevCardThisTurn: boolean;
+  readonly freeRoadsRemaining: number;
+  readonly longestRoadHolderId: string | null;
+  readonly longestRoadLength: number;
+  readonly largestArmyHolderId: string | null;
+  readonly largestArmySize: number;
+  readonly myTotalVictoryPoints: number;
+  readonly canBuyDevCard: boolean;
   readonly activeTradeOffer: TradeOffer | null;
   readonly tradeRates: TradeRates;
   readonly winnerPlayerId: string | null;

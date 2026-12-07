@@ -91,16 +91,15 @@ describe("@catan/engine turns, dice rolls, and economy (Hito 6)", () => {
     expect(earlyEnd.ok).toBe(false);
     if (!earlyEnd.ok) expect(earlyEnd.code).toBe("INVALID_PHASE");
 
-    // Roll 7 produces nothing and enters MAIN
-    const rolled7 = applyGameAction(state, "p1", { type: "ROLL_DICE" }, NOW, {
-      diceRoll: [3, 4],
+    // Roll 2 enters MAIN (7 is tested in robber.test.ts)
+    const rolled2 = applyGameAction(state, "p1", { type: "ROLL_DICE" }, NOW, {
+      diceRoll: [1, 1],
     });
-    expect(rolled7.ok).toBe(true);
-    if (!rolled7.ok) return;
-    state = rolled7.state;
+    expect(rolled2.ok).toBe(true);
+    if (!rolled2.ok) return;
+    state = rolled2.state;
     expect(state.phase).toBe("MAIN");
-    expect(state.lastRoll?.total).toBe(7);
-    expect(state.lastProduction).toHaveLength(0);
+    expect(state.lastRoll?.total).toBe(2);
     expect(state.rollHistory).toHaveLength(1);
 
     // Double roll in MAIN rejected

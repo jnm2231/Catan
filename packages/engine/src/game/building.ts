@@ -5,6 +5,10 @@ import {
   buildBoardTopology,
 } from "@catan/geometry";
 import {
+  evaluateActivePlayerVictory,
+  recalculateLongestRoad,
+} from "./awards.js";
+import {
   BUILDING_COSTS,
   addResources,
   hasResources,
@@ -13,7 +17,6 @@ import {
 import type {
   GameAction,
   GameEvent,
-  GamePhase,
   GamePlayerState,
   GameState,
 } from "./types.js";
@@ -229,7 +232,18 @@ export function applyBuildAction(
       activeTradeOffer: keepOffer ? state.activeTradeOffer : null,
       events: appendCappedEvents(state.events, [buildEvent]),
     };
-    return { ok: true, state: nextState, newEvents: [buildEvent] };
+    const afterAward = recalculateLongestRoad(
+      nextState,
+      topology,
+      nowIso,
+      nextRevision,
+    );
+    const finalState = evaluateActivePlayerVictory(
+      afterAward,
+      nowIso,
+      nextRevision,
+    );
+    return { ok: true, state: finalState, newEvents: [buildEvent] };
   }
 
   if (action.type === "BUILD_SETTLEMENT") {
@@ -258,9 +272,6 @@ export function applyBuildAction(
       };
     }
 
-    const nextVp = actor.victoryPoints + 1;
-    const hasWon = nextVp >= state.victoryPointsToWin;
-    const nextPhase: GamePhase = hasWon ? "FINISHED" : state.phase;
     const updatedPlayer: GamePlayerState = {
       ...actor,
       resources: subtractResources(actor.resources, cost),
@@ -268,33 +279,19 @@ export function applyBuildAction(
         ...actor.pieceSupply,
         settlements: actor.pieceSupply.settlements - 1,
       },
-      victoryPoints: nextVp,
     };
     const keepOffer =
-      !hasWon &&
       state.activeTradeOffer !== null &&
       hasResources(updatedPlayer.resources, state.activeTradeOffer.offering);
 
-    const newEvents: GameEvent[] = [
-      {
-        id: `evt-${nextRevision}-settlement-built`,
-        revision: nextRevision,
-        type: "SETTLEMENT_PLACED",
-        playerId,
-        message: `${actor.name} construyó un poblado (${nextVp} PV).`,
-        timestamp: nowIso,
-      },
-    ];
-    if (hasWon) {
-      newEvents.push({
-        id: `evt-${nextRevision}-won`,
-        revision: nextRevision,
-        type: "GAME_WON",
-        playerId,
-        message: `¡${actor.name} alcanza ${nextVp} PV y gana la partida!`,
-        timestamp: nowIso,
-      });
-    }
+    const buildEvent: GameEvent = {
+      id: `evt-${nextRevision}-settlement-built`,
+      revision: nextRevision,
+      type: "SETTLEMENT_PLACED",
+      playerId,
+      message: `${actor.name} construyó un poblado.`,
+      timestamp: nowIso,
+    };
 
     const nextState: GameState = {
       ...state,
@@ -308,12 +305,21 @@ export function applyBuildAction(
         ...state.players,
         [playerId]: updatedPlayer,
       },
-      phase: nextPhase,
       activeTradeOffer: keepOffer ? state.activeTradeOffer : null,
-      winnerPlayerId: hasWon ? playerId : state.winnerPlayerId,
-      events: appendCappedEvents(state.events, newEvents),
+      events: appendCappedEvents(state.events, [buildEvent]),
     };
-    return { ok: true, state: nextState, newEvents };
+    const afterAward = recalculateLongestRoad(
+      nextState,
+      topology,
+      nowIso,
+      nextRevision,
+    );
+    const finalState = evaluateActivePlayerVictory(
+      afterAward,
+      nowIso,
+      nextRevision,
+    );
+    return { ok: true, state: finalState, newEvents: finalState.events.slice(state.events.length) };
   }
 
   // BUILD_CITY
@@ -341,9 +347,6 @@ export function applyBuildAction(
     };
   }
 
-  const nextVp = actor.victoryPoints + 1;
-  const hasWon = nextVp >= state.victoryPointsToWin;
-  const nextPhase: GamePhase = hasWon ? "FINISHED" : state.phase;
   const updatedPlayer: GamePlayerState = {
     ...actor,
     resources: subtractResources(actor.resources, cost),
@@ -352,33 +355,19 @@ export function applyBuildAction(
       settlements: actor.pieceSupply.settlements + 1,
       cities: actor.pieceSupply.cities - 1,
     },
-    victoryPoints: nextVp,
   };
   const keepOffer =
-    !hasWon &&
     state.activeTradeOffer !== null &&
     hasResources(updatedPlayer.resources, state.activeTradeOffer.offering);
 
-  const newEvents: GameEvent[] = [
-    {
-      id: `evt-${nextRevision}-city-built`,
-      revision: nextRevision,
-      type: "CITY_BUILT",
-      playerId,
-      message: `${actor.name} amplió un poblado a ciudad (${nextVp} PV).`,
-      timestamp: nowIso,
-    },
-  ];
-  if (hasWon) {
-    newEvents.push({
-      id: `evt-${nextRevision}-won`,
-      revision: nextRevision,
-      type: "GAME_WON",
-      playerId,
-      message: `¡${actor.name} alcanza ${nextVp} PV y gana la partida!`,
-      timestamp: nowIso,
-    });
-  }
+  const buildEvent: GameEvent = {
+    id: `evt-${nextRevision}-city-built`,
+    revision: nextRevision,
+    type: "CITY_BUILT",
+    playerId,
+    message: `${actor.name} amplió un poblado a ciudad.`,
+    timestamp: nowIso,
+  };
 
   const nextState: GameState = {
     ...state,
@@ -392,10 +381,13 @@ export function applyBuildAction(
       ...state.players,
       [playerId]: updatedPlayer,
     },
-    phase: nextPhase,
     activeTradeOffer: keepOffer ? state.activeTradeOffer : null,
-    winnerPlayerId: hasWon ? playerId : state.winnerPlayerId,
-    events: appendCappedEvents(state.events, newEvents),
+    events: appendCappedEvents(state.events, [buildEvent]),
   };
-  return { ok: true, state: nextState, newEvents };
+  const finalState = evaluateActivePlayerVictory(
+    nextState,
+    nowIso,
+    nextRevision,
+  );
+  return { ok: true, state: finalState, newEvents: finalState.events.slice(state.events.length) };
 }
