@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  createCryptoRng,
   generateSessionToken,
   hashSessionToken,
   normalizePlayerNameKey,
@@ -40,6 +41,19 @@ describe("@catan/worker crypto utilities", () => {
       const [d1, d2] = rollCryptoDicePair();
       expect(d1 + d2).toBeGreaterThanOrEqual(2);
       expect(d1 + d2).toBeLessThanOrEqual(12);
+    }
+  });
+
+  it("provides unbiased createCryptoRng within requested bounds", () => {
+    const rng = createCryptoRng();
+    for (let i = 0; i < 60; i += 1) {
+      const f = rng.next();
+      expect(f).toBeGreaterThanOrEqual(0);
+      expect(f).toBeLessThan(1);
+      const n = rng.nextInt(3, 9);
+      expect(Number.isInteger(n)).toBe(true);
+      expect(n).toBeGreaterThanOrEqual(3);
+      expect(n).toBeLessThanOrEqual(9);
     }
   });
 });

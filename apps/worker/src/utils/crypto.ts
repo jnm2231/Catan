@@ -1,3 +1,5 @@
+import type { DeterministicRng } from "@catan/engine";
+
 /** Generates a URL-safe random 256-bit session token. */
 export function generateSessionToken(): string {
   const bytes = new Uint8Array(32);
@@ -44,4 +46,31 @@ export function rollCryptoDie(): number {
 /** Generates a cryptographically unbiased pair of 6-sided dice. */
 export function rollCryptoDicePair(): readonly [number, number] {
   return [rollCryptoDie(), rollCryptoDie()];
+}
+
+/**
+ * Unbiased cryptographic RNG compatible with `@catan/engine` `DeterministicRng`.
+ */
+export function createCryptoRng(): DeterministicRng {
+  const buf = new Uint32Array(1);
+  return {
+    next: () => {
+      crypto.getRandomValues(buf);
+      return buf[0]! / 4294967296;
+    },
+    nextInt: (min: number, max: number) => {
+      if (!Number.isInteger(min) || !Number.isInteger(max) || max < min) {
+        throw new RangeError(`Invalid integer range [${min}, ${max}]`);
+      }
+      const span = max - min + 1;
+      const maxValid = Math.floor(0x100000000 / span) * span;
+      while (true) {
+        crypto.getRandomValues(buf);
+        const val = buf[0]!;
+        if (val < maxValid) {
+          return min + (val % span);
+        }
+      }
+    },
+  };
 }

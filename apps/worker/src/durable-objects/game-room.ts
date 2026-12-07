@@ -33,6 +33,7 @@ import {
 } from "@catan/protocol";
 import { z } from "zod";
 import {
+  createCryptoRng,
   generateSessionToken,
   hashSessionToken,
   normalizePlayerNameKey,
@@ -979,6 +980,7 @@ export class GameRoom extends DurableObject<Env> {
       seed,
       nowIso,
       victoryPointsToWin: config.victoryPointsToWin,
+      friendlyRobber: config.friendlyRobber,
     });
     const nextRevision = meta.revision + 1;
     const syncedGameState: GameState = {
@@ -1088,7 +1090,9 @@ export class GameRoom extends DurableObject<Env> {
     const actionOptions =
       actionDto.type === "ROLL_DICE"
         ? { diceRoll: rollCryptoDicePair() }
-        : undefined;
+        : actionDto.type === "STEAL_RESOURCE"
+          ? { rng: createCryptoRng() }
+          : undefined;
     const result = applyGameAction(
       currentState,
       actor.player_id,
