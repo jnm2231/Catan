@@ -12,6 +12,7 @@ import type {
   RoomInfo,
 } from "@catan/protocol";
 import { AnimationManager } from "../animations/AnimationManager.js";
+import { CounterAnimation } from "../animations/CounterAnimation.js";
 import { DiceAnimation } from "../animations/DiceAnimation.js";
 import type { HexScreenBridge } from "../animations/animation-types.js";
 import { useAnimationManager } from "../animations/useAnimationManager.js";
@@ -708,24 +709,38 @@ export function BoardScreen({
             <section
               className="lobby-card compact-card resource-bar-panel"
               data-testid="my-hand-panel"
+              data-animating-resources={
+                anim.isAnimatingResources ? "true" : "false"
+              }
             >
               <div className="resource-bar-grid">
-                {RESOURCE_ORDER.map((res) => (
-                  <div
-                    key={res.key}
-                    className={`resource-chip resource-bar-card res-${res.key}`}
-                    data-testid={`my-resource-${res.key}`}
-                    title={res.label}
-                  >
-                    <ResourceIcon kind={res.key} size={32} />
-                    <div className="resource-bar-info">
-                      <span className="resource-bar-name">{res.label}</span>
-                      <span className="resource-qty">
-                        {gameView.myResources[res.key]}
-                      </span>
+                {RESOURCE_ORDER.map((res) => {
+                  const resBadges = anim.spendBadges.filter(
+                    (b) => b.resource === res.key,
+                  );
+                  const pulseKey = anim.resourcePulses[res.key];
+                  const hasSpend = resBadges.some((b) => b.delta < 0);
+                  return (
+                    <div
+                      key={res.key}
+                      className={`resource-chip resource-bar-card res-${res.key} ${
+                        hasSpend ? "is-spending" : ""
+                      }`}
+                      data-testid={`my-resource-${res.key}`}
+                      title={res.label}
+                    >
+                      <ResourceIcon kind={res.key} size={32} />
+                      <div className="resource-bar-info">
+                        <span className="resource-bar-name">{res.label}</span>
+                        <CounterAnimation
+                          value={anim.displayedResources[res.key]}
+                          pulseKey={pulseKey ?? 0}
+                          badges={resBadges}
+                        />
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <div className="resource-bar-meta">
