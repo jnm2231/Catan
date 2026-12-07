@@ -152,7 +152,7 @@ export function App() {
           room.board ? (
           <BoardScreen
             room={room}
-            board={room.board}
+            board={gameView?.board ?? room.board}
             gameView={gameView}
             session={session}
             onLeaveRoom={navigateHome}

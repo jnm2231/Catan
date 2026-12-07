@@ -438,7 +438,9 @@ export function HexBoard({
           <g data-layer="tokens">
             {landHexes.map((hex) => {
               const center = hexCenterById.get(hex.id)!;
-              const isRobber = board.robberHexId === hex.id;
+              const activeRobberHexId =
+                gameView?.board.robberHexId ?? board.robberHexId;
+              const isRobber = activeRobberHexId === hex.id;
               const isProducing = producingHexIds?.has(hex.id) ?? false;
               const isHot = hex.numberToken === 6 || hex.numberToken === 8;
               const pips =
