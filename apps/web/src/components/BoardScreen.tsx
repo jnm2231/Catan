@@ -11,6 +11,7 @@ import type {
   PlayerViewDto,
   RoomInfo,
 } from "@catan/protocol";
+import { DiceAnimation } from "../animations/DiceAnimation.js";
 import type { HexScreenBridge } from "../animations/animation-types.js";
 import { useAnimationManager } from "../animations/useAnimationManager.js";
 import {
@@ -33,7 +34,7 @@ import {
   HexBoard,
 } from "./board/HexBoard.js";
 import { PORT_LABELS_ES, TERRAIN_LABELS_ES } from "./board/TerrainArt.js";
-import { PipDieFace, ResourceIcon, SectionIcon } from "./icons/GameIcons.js";
+import { ResourceIcon, SectionIcon } from "./icons/GameIcons.js";
 
 interface BoardScreenProps {
   room: RoomInfo;
@@ -807,20 +808,10 @@ export function BoardScreen({
               </div>
 
               <div className="dice-stage">
-                <div className="dice-readout" data-testid="dice-readout">
-                  {gameView.lastRoll ? (
-                    <>
-                      <PipDieFace value={gameView.lastRoll.die1} />
-                      <PipDieFace value={gameView.lastRoll.die2} />
-                      <span className="dice-equals">=</span>
-                      <span className="dice-total-box">
-                        {gameView.lastRoll.total}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="field-hint">Sin tirada aún (--)</span>
-                  )}
-                </div>
+                <DiceAnimation
+                  lastRoll={gameView.lastRoll}
+                  diceAnim={anim.diceAnim}
+                />
               </div>
 
               {gameView.phase === "PRE_ROLL" && (

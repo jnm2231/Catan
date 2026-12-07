@@ -1446,11 +1446,79 @@
   width: 100%;
 }
 
+@keyframes diceTumbleA {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  25% {
+    transform: translate3d(-4px, -9px, 0) rotate(-18deg) scale(1.08);
+  }
+  55% {
+    transform: translate3d(3px, 3px, 0) rotate(14deg) scale(0.95);
+  }
+  80% {
+    transform: translate3d(-2px, -4px, 0) rotate(-7deg) scale(1.04);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes diceTumbleB {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  25% {
+    transform: translate3d(4px, -11px, 0) rotate(20deg) scale(1.08);
+  }
+  55% {
+    transform: translate3d(-3px, 2px, 0) rotate(-15deg) scale(0.95);
+  }
+  80% {
+    transform: translate3d(2px, -3px, 0) rotate(8deg) scale(1.04);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes diceTotalPop {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.4;
+  }
+  60% {
+    transform: scale(1.16);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
 .dice-readout {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
+}
+
+.die-anim-slot {
+  display: inline-flex;
+  will-change: transform;
+}
+
+.dice-readout.is-rolling .die-slot-a {
+  animation: diceTumbleA 0.28s ease-in-out infinite;
+}
+
+.dice-readout.is-rolling .die-slot-b {
+  animation: diceTumbleB 0.31s ease-in-out infinite;
+}
+
+.dice-readout.is-settled .die-anim-slot {
+  animation: diceTotalPop 0.22s ease-out;
 }
 
 .die-pip-tile {
@@ -1481,6 +1549,24 @@
   font-weight: 800;
   color: var(--accent-terracotta);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.dice-total-box.is-concealed {
+  opacity: 0.55;
+  color: var(--ink-secondary);
+}
+
+.dice-total-box.is-pop {
+  animation: diceTotalPop 0.26s ease-out;
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 0 4px rgba(207, 142, 36, 0.25);
+}
+
+.dice-total-box.is-seven.is-pop {
+  border-color: #b8291d;
+  color: #b8291d;
+  box-shadow: 0 0 0 4px rgba(184, 41, 29, 0.25);
 }
 
 .dice-footer-row {

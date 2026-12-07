@@ -487,7 +487,13 @@ function getDiePips(value: number): readonly PipPoint[] {
 /**
  * Tactile ivory die with real pips (1-6) and screen-reader/test-accessible digit text.
  */
-export function PipDieFace({ value }: { value: number }) {
+export function PipDieFace({
+  value,
+  hideSrText = false,
+}: {
+  value: number;
+  hideSrText?: boolean;
+}) {
   const pips = getDiePips(value);
   return (
     <span className="die-pip-tile" title={`Dado: ${value}`}>
@@ -522,7 +528,7 @@ export function PipDieFace({ value }: { value: number }) {
           <circle key={idx} cx={p.cx} cy={p.cy} r="4.1" fill="#1e242b" />
         ))}
       </svg>
-      <span className="sr-only">{value}</span>
+      {!hideSrText && <span className="sr-only">{value}</span>}
     </span>
   );
 }
