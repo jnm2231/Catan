@@ -1,3 +1,4 @@
+import { CardDrawAnimation } from "./CardDrawAnimation.js";
 import { ResourceFlightAnimation } from "./ResourceFlightAnimation.js";
 import type {
   ActiveResourceFlight,
@@ -18,10 +19,12 @@ interface AnimationManagerProps {
  */
 export function AnimationManager({
   flights,
+  cardDraws,
   onFlightArrive,
   onFlightDone,
+  onCardDrawDone,
 }: AnimationManagerProps) {
-  if (flights.length === 0) {
+  if (flights.length === 0 && cardDraws.length === 0) {
     return null;
   }
 
@@ -36,6 +39,7 @@ export function AnimationManager({
         onArrive={onFlightArrive}
         onDone={onFlightDone}
       />
+      <CardDrawAnimation cards={cardDraws} onDone={onCardDrawDone} />
     </div>
   );
 }
