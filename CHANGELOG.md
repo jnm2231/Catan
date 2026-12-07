@@ -5,6 +5,11 @@ Todos los cambios relevantes del proyecto se documentan en este archivo siguiend
 ## [Unreleased]
 
 ### Added
+- **Rediseño visual V3 y sistema de animaciones en cliente**:
+  - Nueva distribución **V3** en `BoardScreen`: franja horizontal superior de jugadores, panel interactivo de construcción desde costes (`BuildingCostsPanel`), mano física de cartas de desarrollo con modal ampliado (`DevCardsPanel`) e historial desplegable flotante (`ActionLogDrawer`).
+  - Iconografía ilustrada original estilo clásico (`GameIcons`) y carteles `3:1` limpios sin icono de brújula en `PortAsset`.
+  - Corrección de sincronización visual del ladrón con `gameView.board.robberHexId` y preservación del zoom/scroll del tablero.
+  - Sistema independiente de animaciones en `@catan/web` (`useAnimationManager`, `DiceAnimation`, `TileHighlight`, `ResourceFlightAnimation`, `CounterAnimation`, `CardDrawAnimation`, `AnimationManager`): dados rodantes con síntesis acústica multi-golpe, brillo de losetas productoras, vuelo en curva Bézier con puente SVG→HTML (`getScreenCTM`) hacia inventario local y rivales (1 por poblado, 2 escalonados por ciudad), colocación 2.5D animada, robo de carta, desplazamiento del ladrón, indicadores `+PV` y menú **Ajustes** (`Completas` / `Reducidas` / `Desactivadas` + sonido).
 - **Hito 0 — Inicialización del proyecto**:
   - Monorepo `pnpm workspaces` con TypeScript en modo estricto (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`).
   - Documentación obligatoria: `AGENTS.md`, `README.md`, `docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md`, `docs/GAME_RULES.md`, `docs/PROTOCOL.md`, `docs/ROADMAP.md`, `docs/TESTING.md` y `docs/adr/0001`–`0003`.

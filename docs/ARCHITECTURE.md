@@ -50,3 +50,10 @@ El motor compila un `CompiledRuleSet` a partir de módulos declarativos (`GameMo
 - **WebSocket Hibernation API** (Hito 2–3): `ctx.acceptWebSocket` y `setWebSocketAutoResponse` para reducir a cero el coste de duración cuando la sala está en espera.
 - **Alarms**: multiplexan la caducidad de salas abandonadas (y temporizadores de turno opcionales en hitos posteriores).
 - **Static Assets**: servidos directamente por Cloudflare Workers sin invocar al Worker en cada recurso estático, manteniendo el proyecto dentro de las cuotas gratuitas.
+
+## 6. Capa de animaciones y feedback visual en `@catan/web`
+
+El sistema de animaciones es 100 % visual y reactivo a diferencias entre instantáneas autoritativas (`PlayerViewDto`), sin introducir lógica temporal ni mutaciones dentro de `@catan/engine`:
+- **`diffGameSnapshots` y `useAnimationManager`** (`apps/web/src/animations/`): comparan revisiones incrementales del servidor (`revision > lastRevision`), suprimiendo repeticiones en reconexiones o mensajes duplicados y separando deltas visuales temporales (`pendingViewerDelta`, `pendingPlayerDelta`) de `gameView` para actualizar los contadores al impacto.
+- **Puente SVG → HTML**: `HexBoard` expone un bridge basado en `getScreenCTM()` para convertir centros de loseta al viewport independientemente de zoom, pan o tamaño de ventana.
+- **Rendimiento y accesibilidad**: animaciones compuestas sobre `transform` y `opacity` mediante CSS y bucles `requestAnimationFrame` bajo demanda (inactivos cuando no hay vuelos), más selector de preferencias en cliente (`Completas`, `Reducidas`, `Desactivadas`) respetando `prefers-reduced-motion`.

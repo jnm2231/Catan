@@ -1560,7 +1560,18 @@
 }
 
 .dice-total-box.is-concealed {
-  opacity: 0.55;
+  position: relative;
+  color: transparent;
+  background: #f8f2e4;
+}
+
+.dice-total-box.is-concealed::after {
+  content: "?";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: var(--ink-secondary);
 }
 

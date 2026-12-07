@@ -110,21 +110,20 @@ Este comando arranca automáticamente:
 
 ## Cómo probar lo nuevo
 
-> *Esta sección se actualiza en cada hito para probar funcionalmente las novedades de la versión más reciente.*
+> *Esta sección se actualiza en cada iteración para probar funcionalmente las novedades de la versión más reciente.*
 
-### Hitos 9, 10 y 11 — Ladrón, cartas de desarrollo y bonificaciones (Juego base completo)
+### Rediseño V3, iconos clásicos y sistema de animaciones fluidas
 
-1. Arranca en local con `pnpm dev` (o despliega con `pnpm run deploy`) y abre [http://localhost:5173](http://localhost:5173) en **3 ventanas independientes** (`Alicia`, `Bruno` y `Clara`, usando normal, incógnito y otro perfil).
-2. **Opciones de partida en el lobby**: si quieres probar el **ladrón amigable** (impide colocar el ladrón sobre jugadores con `<= 2` PV públicos cuando hay alternativa), activa la casilla antes de pulsar **Iniciar partida**.
-3. **Ladrón y descartes simultáneos (tirada 7)**:
-   - Al sacar un `7` en los dados, cualquier jugador con **más de 7 cartas** ve automáticamente el selector **Ladrón activo** para descartar la mitad de su mano simultáneamente.
-   - Una vez completados los descartes, el jugador activo hace clic en otra loseta terrestre resaltada para mover al ladrón y, si hay rivales con cartas junto a esa loseta, elige a cuál robar **1 carta aleatoria**.
-4. **Cartas de desarrollo (`Cartas de desarrollo`)**:
-   - Con `1 Lan · 1 Tri · 1 Min` en fase principal pulsa **Comprar carta de desarrollo** (el mazo arranca en `25` y los rivales nunca ven qué carta has robado ni tus cartas de PV ocultos).
-   - A partir del turno siguiente (máximo 1 por turno) podrás jugar **Caballero** (incluso antes de tirar los dados), **Construcción de Carreteras** (coloca hasta 2 caminos gratis directamente en el tablero), **Año de la Abundancia** (elige 2 recursos del banco) o **Monopolio** (recoge todas las cartas de un tipo de los rivales).
-5. **Gran Ruta Comercial, Gran Ejército y victoria reglamentaria**:
-   - En el panel **Jugadores** verás tus caballeros jugados (`C`) y longitud actual de ruta (`R`), así como las insignias **Ruta +2** (desde 5 caminos continuos; se recalcula si un rival corta tu ruta con un poblado) y **Ejército +2** (desde 3 caballeros).
-   - Tu mano muestra tu puntuación secreta real (`PV ocultos` incluidos); al alcanzar el objetivo en tu turno activo, se revelan todas las cartas de PV y aparece la tabla final detallada con el desglose de puntos. *(Para publicar estos hitos en Cloudflare ejecuta `pnpm run deploy`).*
+1. Arranca en local con `pnpm dev` (o abre el despliegue público en `https://hexia-catan.juannicolasmiro.workers.dev`) y entra en [http://localhost:5173](http://localhost:5173) con **3 ventanas independientes** (`Alicia`, `Bruno` y `Clara`).
+2. **Distribución V3 y nueva iconografía**:
+   - Arriba verás la franja horizontal con los jugadores, sus PV, cartas y bonificaciones (**Ruta +2** / **Ejército +2**).
+   - Debajo del tablero aparecen tu **barra horizontal de recursos** (con iconos ilustrados de troncos, ladrillo 3D, lana, trigo y mineral) y el **panel interactivo de costes**, desde el que puedes pulsar directamente para construir **Camino**, **Poblado**, **Ciudad** o comprar una **Carta de desarrollo**.
+   - En la columna derecha dispones de **Dados**, tu mano física horizontal de **Mis cartas de desarrollo** (púlsalas para ampliarlas y jugarlas), **Comercio** y la franja **Historial** desplegable hacia arriba (`Ampliar ↗`) sin mover el tablero.
+3. **Animaciones sincronizadas en tiempo real**:
+   - Al pulsar **Tirar dados**, todos los jugadores ven rodar los dados con sonido de mesa; al detenerse, las losetas productoras se iluminan y los recursos producidos (**1** por poblado, **2** escalonados por ciudad) vuelan siguiendo trayectorias curvas Bézier hacia tu barra de recursos o hacia las tarjetas superiores de los rivales.
+   - Al construir, las piezas rebotan con un pulso en el tablero; al comprar cartas de desarrollo vuelan a tu mano; y el ladrón se desliza de la loseta de origen a la nueva tanto con `7` como con **Caballero**.
+4. **Ajustes de rendimiento y accesibilidad**:
+   - Pulsa **Ajustes** en la barra superior de la partida para cambiar en vivo entre animaciones **Completas**, **Reducidas** o **Desactivadas** y activar o silenciar los efectos de sonido.
 
 ### 3.3. Acceder desde otros dispositivos de la misma red Wi-Fi
 Si quieres probar desde un móvil u otro ordenador conectado a la misma red local:

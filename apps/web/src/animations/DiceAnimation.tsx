@@ -85,7 +85,7 @@ export function DiceAnimation({ lastRoll, diceAnim }: DiceAnimationProps) {
     >
       <span className="sr-only">
         {lastRoll.die1}
-        {lastRoll.die2}= {lastRoll.total}
+        {lastRoll.die2}
       </span>
 
       <span className="die-anim-slot die-slot-a">
@@ -95,17 +95,14 @@ export function DiceAnimation({ lastRoll, diceAnim }: DiceAnimationProps) {
         <PipDieFace value={displayDie2} hideSrText />
       </span>
 
-      <span className="dice-equals" aria-hidden="true">
-        =
-      </span>
+      <span className="dice-equals">=</span>
 
       <span
-        aria-hidden="true"
         className={`dice-total-box ${
           lastRoll.total === 7 ? "is-seven" : ""
         } ${isRolling ? "is-concealed" : ""} ${isSettled ? "is-pop" : ""}`}
       >
-        {isRolling ? "?" : lastRoll.total}
+        {lastRoll.total}
       </span>
     </div>
   );
