@@ -28,11 +28,11 @@ Listado maestro de todas las fases e hitos planificados para **Hexia** (juego de
 
 - [x] **Hito 8 — Sistema de comercio** *(completado el 2026-12-07)*
   - Comercio con el banco `4:1`, puertos `3:1` y `2:1` calculados por topología costera y ofertas atómicas entre jugadores con aceptación, rechazo parcial/total y cancelación.
-- [ ] **Hito 9 — Ladrón y descarte de recursos**
+- [x] **Hito 9 — Ladrón y descarte de recursos** *(completado el 2026-12-07)*
   - Tirada `7`, descartes simultáneos a la mitad para jugadores con más de 7 cartas, movimiento obligatorio del ladrón (respetando la opción «ladrón amigable») y robo aleatorio de una carta a un rival adyacente.
-- [ ] **Hito 10 — Cartas de desarrollo**
+- [x] **Hito 10 — Cartas de desarrollo** *(completado el 2026-12-07)*
   - Mazo de 25 cartas barajado y oculto en el servidor (14 Caballeros, 5 PV ocultos, 2 Carreteras, 2 Abundancia, 2 Monopolio), restricción de 1 carta por turno y prohibición de jugar cartas no-PV recién compradas.
-- [ ] **Hito 11 — Bonificaciones y finalización reglamentaria**
+- [x] **Hito 11 — Bonificaciones y finalización reglamentaria** *(completado el 2026-12-07)*
   - Gran Ruta Comercial (cálculo exacto en grafos con ciclos/ramificaciones y cortes por poblados rivales), Gran Ejército, victoria reglamentaria en turno activo contando PV ocultos y pantalla final detallada de resultados.
 
 ## Fase IV — Ampliación de 5–6 jugadores

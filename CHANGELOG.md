@@ -51,4 +51,11 @@ Todos los cambios relevantes del proyecto se documentan en este archivo siguiend
   - Nuevos esquemas Zod en `@catan/protocol` (`TradeRatesSchema`, `TradeOfferSchema`, acciones y eventos de comercio).
   - Nuevo panel `TradePanel` en `@catan/web` con pestañas **Banco / Puertos** y **Jugadores**, tarjeta en vivo para aceptar/rechazar/cancelar ofertas y efecto sonoro de comercio.
   - Pruebas unitarias en `trade.test.ts` y prueba E2E multijugador en `tests/e2e/hito8-trade.spec.ts`.
+- **Hitos 9, 10 y 11 — Ladrón, cartas de desarrollo, bonificaciones y victoria reglamentaria**:
+  - Ladrón completo en `@catan/engine`: descartes simultáneos a la mitad al sacar `7` con >7 cartas (`DISCARD_RESOURCES`), modo «ladrón amigable» (`friendlyRobber`), desplazamiento a otra loseta (`MOVE_ROBBER`) y robo aleatorio sin sesgo mediante `createCryptoRng` en `GameRoom` (`STEAL_RESOURCE`) sin filtrar qué carta fue robada.
+  - Cartas de desarrollo en `@catan/engine`: mazo oficial de 25 cartas barajado y oculto en servidor (`devCardDeck`), compra (`BUY_DEV_CARD`), Caballero (`PLAY_KNIGHT`, utilizable antes o después de tirar), Construcción de Carreteras (`PLAY_ROAD_BUILDING` + `PLACE_FREE_ROAD`), Año de la Abundancia (`PLAY_YEAR_OF_PLENTY`), Monopolio (`PLAY_MONOPOLY`) y cartas de PV ocultas hasta el final de la partida.
+  - Bonificaciones y finalización reglamentaria en `@catan/engine`: cálculo exacto por DFS de **Gran Ruta Comercial** (`computeLongestRoadLength` con ciclos, ramificaciones y cortes por poblados rivales), **Gran Ejército** (`>= 3` caballeros con relevo estricto), victoria exclusiva del jugador en turno activo y desglose completo en `PlayerPublicSummary`.
+  - Nuevos esquemas Zod en `@catan/protocol` (`DevCardTypeSchema`, `PlayerDevCardSchema`, acciones y campos de `PlayerViewSchema`).
+  - Nuevos paneles y visuales en `@catan/web`: `RobberPanel`, `DevCardsPanel`, objetivos de ladrón clicables en `HexBoard`, insignias **Ruta +2** / **Ejército +2**, contadores `(C · R)` y tabla final reglamentaria en `victory-banner`.
+  - Pruebas unitarias en `robber.test.ts`, `dev-cards.test.ts` y `awards.test.ts`, más prueba E2E multijugador en `tests/e2e/hito9-11-base-complete.spec.ts`.
 

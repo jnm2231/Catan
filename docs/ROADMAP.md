@@ -23,9 +23,9 @@ Seguimiento oficial de fases e hitos. Un hito solo se marca como completado (`[x
 ## Fase III — Juego base completo
 
 - [x] **Hito 8 — Sistema de comercio** *(completado el 2026-12-07)* (comercio banco 4:1, puertos 3:1/2:1 calculados por topología costera y ofertas atómicas entre jugadores con aceptación/rechazo/cancelación).
-- [ ] **Hito 9 — Ladrón y descarte de recursos** (tirada 7, descartes simultáneos, movimiento de ladrón y robo).
-- [ ] **Hito 10 — Cartas de desarrollo** (mazo barajado en servidor, caballero, monopolio, abundancia, carreteras, PV).
-- [ ] **Hito 11 — Bonificaciones y finalización reglamentaria** (gran ruta comercial con ciclos/cortes, gran ejército, victoria reglamentaria, pantalla de resultados).
+- [x] **Hito 9 — Ladrón y descarte de recursos** *(completado el 2026-12-07)* (tirada 7, descartes simultáneos >7 cartas, movimiento obligatorio del ladrón con modo amigable opcional y robo aleatorio autorizado).
+- [x] **Hito 10 — Cartas de desarrollo** *(completado el 2026-12-07)* (mazo oficial de 25 cartas oculto en servidor, Caballero, Monopolio, Año de la Abundancia, Construcción de Carreteras, PV ocultos y restricción 1/turno).
+- [x] **Hito 11 — Bonificaciones y finalización reglamentaria** *(completado el 2026-12-07)* (Gran Ruta Comercial con ciclos/cortes, Gran Ejército ≥3, victoria reglamentaria en turno activo con revelación de PV y desglose final).
 
 ## Fase IV — Ampliación de 5–6 jugadores
 

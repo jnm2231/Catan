@@ -19,14 +19,16 @@ Aplicación web multijugador por turnos inspirada en el juego de mesa Catán, di
 - **Hito 6 (Turnos, dados y economía)**: gestión completa de turnos (`PRE_ROLL` → `MAIN` → siguiente jugador), tiradas autoritativas de 2d6 mediante RNG criptográfico en servidor, producción por losetas con poblados (1) y ciudades (2) respetando la regla oficial de escasez del banco, reserva finita del banco visible, privacidad de manos, historial de tiradas y resaltado temporal de hexágonos productores.
 - **Hito 7 (Construcción y progresión)**: construcción ordinaria en fase `MAIN` de caminos (`1 Mad · 1 Arc`), poblados (`1 Mad · 1 Arc · 1 Lan · 1 Tri`) y ampliación a ciudad (`2 Tri · 3 Min`) con piezas 2.5D (`CityPiece25D`), validación estricta de conectividad (incluyendo bloqueo por poblados rivales), distancia y suministros (`15/5/4` devolviendo el poblado al ampliar a ciudad), puntos de victoria básicos, victoria al alcanzar el objetivo configurado (`FINISHED`) con banner de resultados y efectos de sonido Web Audio opcionales con control de silencio.
 - **Hito 8 (Sistema de comercio)**: cálculo automático de ratios marítimos (`4:1` por defecto, `3:1` en puertos genéricos y `2:1` en puertos especializados conectados por poblado o ciudad), comercio instantáneo con el banco/puertos y ofertas atómicas entre jugadores (abiertas a todos o dirigidas, con aceptación, rechazo parcial o total y cancelación).
+- **Hito 9 (Ladrón y descarte de recursos)**: activación completa al sacar `7`, descartes simultáneos a la mitad (redondeando abajo) para manos de más de 7 cartas, desplazamiento obligatorio del ladrón (respetando la regla opcional «ladrón amigable» del lobby) y robo aleatorio criptográfico de 1 carta a un rival adyacente.
+- **Hito 10 (Cartas de desarrollo)**: mazo oficial de 25 cartas barajado y oculto en servidor (`14` Caballeros, `5` PV ocultos, `2` Construcción de Carreteras, `2` Año de la Abundancia, `2` Monopolio), compra (`1 Lan · 1 Tri · 1 Min`), restricción de 1 carta por turno y de no jugar cartas no-PV recién compradas.
+- **Hito 11 (Bonificaciones y finalización reglamentaria)**: cálculo exacto de **Gran Ruta Comercial** (+2 PV, incluyendo ciclos, ramificaciones y cortes por poblados rivales), **Gran Ejército** (+2 PV desde 3 caballeros con relevo estricto), victoria reglamentaria exclusiva del jugador activo contando PV ocultos y tabla final detallada de puntuación.
 
 ### Expansiones implementadas
 - Ninguna por el momento (el proyecto se construye de forma incremental; las futuras expansiones aparecen marcadas como «Próximamente» y deshabilitadas).
 
 ### Funcionalidades todavía no disponibles
-- Ladrón con tirada 7, descartes simultáneos y robo de cartas (Hito 9).
-- Cartas de desarrollo, gran ruta comercial, gran ejército y victoria reglamentaria con bonificaciones (Hitos 10–11).
-- Reglas jugables de 5–6 jugadores y expansiones Navegantes y Ciudades y Caballeros (Hitos 12–27).
+- Reglas jugables específicas de 5–6 jugadores (Jugadores Emparejados 6.ª ed. / Fase Especial 5.ª ed., Hito 12).
+- Pulido final y robustez avanzada v1.0 (Hitos 13–15) y expansiones Navegantes y Ciudades y Caballeros (Hitos 16–27).
 
 ---
 
@@ -110,17 +112,19 @@ Este comando arranca automáticamente:
 
 > *Esta sección se actualiza en cada hito para probar funcionalmente las novedades de la versión más reciente.*
 
-### Hito 8 — Sistema de comercio (banco, puertos y jugadores)
+### Hitos 9, 10 y 11 — Ladrón, cartas de desarrollo y bonificaciones (Juego base completo)
 
-1. Arranca en local con `pnpm dev` y abre [http://localhost:5173](http://localhost:5173) en **3 ventanas independientes** (`Alicia`, `Bruno` y `Clara`).
-2. **Colocación y acceso a puertos**: al colocar los poblados iniciales (prueba a situar al menos uno junto a un puerto `3:1` o `2:1` de la costa) y entrar en turno, tira los dados para entrar en fase principal (`MAIN`).
-3. **Comercio con el banco y puertos (`4:1` / `3:1` / `2:1`)**:
-   - En el panel **Comercio** (pestaña **Banco / Puertos**), verás tus ratios activos por recurso; si tienes un poblado o ciudad conectado a un puerto, su etiqueta aparecerá destacada en verde (`3:1` o `2:1`).
-   - Selecciona el recurso que entregas y el que deseas recibir y pulsa **Intercambiar** para ejecutar la transacción con la reserva del banco.
-4. **Comercio atómico entre jugadores**:
-   - Cambia a la pestaña **Jugadores**, elige **Cualquier jugador** o un destinatario concreto, selecciona con `−`/`+` lo que ofreces (según tu mano) y lo que pides, y pulsa **Enviar oferta**.
-   - Todos los jugadores ven la tarjeta de oferta activa en tiempo real: quien propuso puede **Cancelar oferta**, y los destinatarios con cartas suficientes pueden pulsar **Aceptar** (intercambio atómico instantáneo) o **Rechazar** (si todos los posibles destinatarios rechazan, la oferta se cierra sola; si terminas el turno o gastas los recursos ofrecidos, también se limpia automáticamente).
-5. **Persistencia**: recarga (`F5`) cualquiera de las ventanas; se mantienen exactamente las manos actualizadas, el banco y el historial de acciones. *(Para actualizar tu despliegue en Cloudflare ejecuta `pnpm run deploy`).*
+1. Arranca en local con `pnpm dev` (o despliega con `pnpm run deploy`) y abre [http://localhost:5173](http://localhost:5173) en **3 ventanas independientes** (`Alicia`, `Bruno` y `Clara`, usando normal, incógnito y otro perfil).
+2. **Opciones de partida en el lobby**: si quieres probar el **ladrón amigable** (impide colocar el ladrón sobre jugadores con `<= 2` PV públicos cuando hay alternativa), activa la casilla antes de pulsar **Iniciar partida**.
+3. **Ladrón y descartes simultáneos (tirada 7)**:
+   - Al sacar un `7` en los dados, cualquier jugador con **más de 7 cartas** ve automáticamente el selector **Ladrón activo** para descartar la mitad de su mano simultáneamente.
+   - Una vez completados los descartes, el jugador activo hace clic en otra loseta terrestre resaltada para mover al ladrón y, si hay rivales con cartas junto a esa loseta, elige a cuál robar **1 carta aleatoria**.
+4. **Cartas de desarrollo (`Cartas de desarrollo`)**:
+   - Con `1 Lan · 1 Tri · 1 Min` en fase principal pulsa **Comprar carta de desarrollo** (el mazo arranca en `25` y los rivales nunca ven qué carta has robado ni tus cartas de PV ocultos).
+   - A partir del turno siguiente (máximo 1 por turno) podrás jugar **Caballero** (incluso antes de tirar los dados), **Construcción de Carreteras** (coloca hasta 2 caminos gratis directamente en el tablero), **Año de la Abundancia** (elige 2 recursos del banco) o **Monopolio** (recoge todas las cartas de un tipo de los rivales).
+5. **Gran Ruta Comercial, Gran Ejército y victoria reglamentaria**:
+   - En el panel **Jugadores** verás tus caballeros jugados (`C`) y longitud actual de ruta (`R`), así como las insignias **Ruta +2** (desde 5 caminos continuos; se recalcula si un rival corta tu ruta con un poblado) y **Ejército +2** (desde 3 caballeros).
+   - Tu mano muestra tu puntuación secreta real (`PV ocultos` incluidos); al alcanzar el objetivo en tu turno activo, se revelan todas las cartas de PV y aparece la tabla final detallada con el desglose de puntos. *(Para publicar estos hitos en Cloudflare ejecuta `pnpm run deploy`).*
 
 ### 3.3. Acceder desde otros dispositivos de la misma red Wi-Fi
 Si quieres probar desde un móvil u otro ordenador conectado a la misma red local:
