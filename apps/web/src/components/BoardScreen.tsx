@@ -11,6 +11,7 @@ import type {
   PlayerViewDto,
   RoomInfo,
 } from "@catan/protocol";
+import { AnimationManager } from "../animations/AnimationManager.js";
 import { DiceAnimation } from "../animations/DiceAnimation.js";
 import type { HexScreenBridge } from "../animations/animation-types.js";
 import { useAnimationManager } from "../animations/useAnimationManager.js";
@@ -942,6 +943,14 @@ export function BoardScreen({
           </p>
         )}
       </footer>
+
+      <AnimationManager
+        flights={anim.flights}
+        cardDraws={anim.cardDraws}
+        onFlightArrive={anim.onFlightArrive}
+        onFlightDone={anim.onFlightDone}
+        onCardDrawDone={anim.onCardDrawDone}
+      />
     </div>
   );
 }

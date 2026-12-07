@@ -88,6 +88,7 @@ export function HexBoard({
   onBuildCity,
   onMoveRobber,
   onPlaceFreeRoad,
+  onRegisterBridge,
 }: HexBoardProps) {
   const landHexes = useMemo(
     () => board.hexes.filter((h) => h.terrain !== "sea"),
@@ -158,6 +159,35 @@ export function HexBoard({
   } | null>(null);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const worldGroupRef = useRef<SVGGElement | null>(null);
+
+  useEffect(() => {
+    if (!onRegisterBridge) {
+      return undefined;
+    }
+    onRegisterBridge({
+      hexToScreen: (hexId: string) => {
+        const svg = svgRef.current;
+        const world = worldGroupRef.current;
+        const center = hexCenterById.get(hexId);
+        if (!svg || !world || !center) {
+          return null;
+        }
+        const ctm = world.getScreenCTM();
+        if (!ctm) {
+          return null;
+        }
+        const pt = svg.createSVGPoint();
+        pt.x = center.x;
+        pt.y = center.y;
+        const screenPt = pt.matrixTransform(ctm);
+        return { x: screenPt.x, y: screenPt.y };
+      },
+    });
+    return () => {
+      onRegisterBridge(null);
+    };
+  }, [onRegisterBridge, hexCenterById]);
 
   const zoomByFactor = useCallback(
     (factor: number, pivotX: number, pivotY: number) => {
@@ -370,6 +400,7 @@ export function HexBoard({
         />
 
         <g
+          ref={worldGroupRef}
           transform={`translate(${camera.x.toFixed(2)}, ${camera.y.toFixed(2)}) scale(${camera.scale.toFixed(4)})`}
         >
           {/* Capa 1: Océano */}
