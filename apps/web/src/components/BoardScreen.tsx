@@ -22,6 +22,7 @@ import {
   setSoundEnabled,
 } from "../lib/sound.js";
 import { useRoomStore } from "../store/useRoomStore.js";
+import { ActionLogDrawer } from "./ActionLogDrawer.js";
 import { BuildingCostsPanel } from "./BuildingCostsPanel.js";
 import { DevCardsPanel } from "./DevCardsPanel.js";
 import { PlayerColorSymbol } from "./PlayerColorSymbol.js";
@@ -33,12 +34,7 @@ import {
   HexBoard,
 } from "./board/HexBoard.js";
 import { PORT_LABELS_ES, TERRAIN_LABELS_ES } from "./board/TerrainArt.js";
-import {
-  BuildingIcon,
-  PipDieFace,
-  ResourceIcon,
-  SectionIcon,
-} from "./icons/GameIcons.js";
+import { PipDieFace, ResourceIcon, SectionIcon } from "./icons/GameIcons.js";
 
 interface BoardScreenProps {
   room: RoomInfo;
@@ -86,6 +82,7 @@ export function BoardScreen({
   const [selection, setSelection] = useState<BoardSelection>(null);
   const [buildMode, setBuildMode] = useState<BuildMode>("none");
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
+  const [showInfoHelp, setShowInfoHelp] = useState(false);
   const [producingHexIds, setProducingHexIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -246,6 +243,15 @@ export function BoardScreen({
     sendGameAction({ type: "PLACE_FREE_ROAD", edgeId });
   };
 
+  const handleToggleBuildMode = (mode: Exclude<BuildMode, "none">) => {
+    setBuildMode((curr) => (curr === mode ? "none" : mode));
+  };
+
+  const handleBuyDevCard = () => {
+    setBuildMode("none");
+    sendGameAction({ type: "BUY_DEV_CARD" });
+  };
+
   const handleLeave = () => {
     leaveRoomPermanently();
     onLeaveRoom();
@@ -296,7 +302,7 @@ export function BoardScreen({
           turnHeadline =
             "Modo construcción: elige uno de tus poblados resaltados para ampliar a ciudad";
         } else {
-          turnHeadline = "Tu turno: construye piezas o termina tu turno";
+          turnHeadline = "Tu turno: construye o comercia";
         }
       } else {
         turnHeadline = `Turno de ${activePlayer?.name ?? ""} — fase principal`;
@@ -364,8 +370,160 @@ export function BoardScreen({
     });
   }, [gameView]);
 
+  const playerCards =
+    gameView?.players ??
+    room.players.map((p) => ({
+      playerId: p.playerId,
+      name: p.name,
+      color: p.color,
+      seatIndex: p.seatIndex,
+      resourceCount: 0,
+      pieceSupply: { roads: 15, settlements: 5, cities: 4 },
+      devCardCount: 0,
+      knightsPlayed: 0,
+      roadLength: 0,
+      settlementCount: 0,
+      cityCount: 0,
+      hasLongestRoad: false,
+      hasLargestArmy: false,
+      revealedVpCards: 0,
+      victoryPoints: 0,
+    }));
+
   return (
     <div className="board-page" data-testid="board-screen">
+      {/* 1. Compact utility bar (room code, WS status, audio, info, lobby/leave) */}
+      <div className="board-utility-bar">
+        <div className="board-utility-left">
+          <span className="utility-room-pill">
+            Sala <strong>{room.roomCode}</strong>
+          </span>
+          <span className={`ws-pill ws-${wsState}`} data-testid="ws-status">
+            <span className="status-dot" aria-hidden="true" />
+            {wsState === "connected" ? "En vivo" : "Reconectando..."}
+          </span>
+        </div>
+
+        <div className="board-utility-right">
+          <button
+            type="button"
+            className="btn btn-outline btn-xs"
+            data-testid="sound-toggle-btn"
+            onClick={handleToggleSound}
+            aria-pressed={soundOn}
+          >
+            {soundOn ? "Sonido: Sí" : "Sonido: No"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline btn-xs"
+            aria-expanded={showInfoHelp}
+            onClick={() => setShowInfoHelp((prev) => !prev)}
+          >
+            Información
+          </button>
+          {isHost && (
+            <button
+              type="button"
+              className="btn btn-outline btn-xs"
+              onClick={returnToLobby}
+            >
+              Volver al lobby
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-danger-outline btn-xs"
+            onClick={handleLeave}
+          >
+            Salir
+          </button>
+        </div>
+      </div>
+
+      {/* 2. Top horizontal players strip */}
+      <section
+        className={`players-strip-grid players-count-${Math.min(Math.max(playerCards.length, 3), 6)}`}
+        data-testid="game-players-panel"
+        aria-label="Jugadores de la partida"
+      >
+        {playerCards.map((p) => {
+          const isActive = gameView?.activePlayerId === p.playerId;
+          const isSelf = p.playerId === session.playerId;
+          const isConnected = connectedById.get(p.playerId) ?? true;
+          return (
+            <article
+              key={p.playerId}
+              data-testid={`game-player-${p.name}`}
+              className={`player-strip-card ${isSelf ? "is-self" : ""} ${
+                isActive && gameView?.phase !== "FINISHED"
+                  ? "is-active-turn"
+                  : ""
+              }`}
+            >
+              <div className="player-strip-head">
+                <span className="player-strip-identity">
+                  <PlayerColorSymbol color={asPlayerColor(p.color)} size={20} />
+                  <strong className="player-strip-name">{p.name}</strong>
+                  {isSelf && <span className="badge badge-self">Tú</span>}
+                  {isActive && gameView?.phase !== "FINISHED" && (
+                    <span className="badge badge-host">Turno</span>
+                  )}
+                </span>
+                <span
+                  className={`presence-tag ${isConnected ? "online" : "offline"}`}
+                  title={isConnected ? "Conectado" : "Desconectado"}
+                >
+                  {isConnected ? "●" : "○"}
+                </span>
+              </div>
+
+              <div className="player-strip-stats">
+                <span>
+                  <strong>{p.victoryPoints} PV</strong>
+                </span>
+                <span>·</span>
+                <span>{p.resourceCount} cartas</span>
+                <span>·</span>
+                <span title="Caballeros jugados / Ruta máxima">
+                  ({p.knightsPlayed}C · {p.roadLength}R)
+                </span>
+                {p.devCardCount > 0 && (
+                  <>
+                    <span>·</span>
+                    <span title="Cartas de desarrollo en mano">
+                      {p.devCardCount} des.
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {(p.hasLongestRoad || p.hasLargestArmy) && (
+                <div className="player-strip-awards">
+                  {p.hasLongestRoad && (
+                    <span
+                      className="award-badge award-road"
+                      title="Gran Ruta Comercial"
+                    >
+                      Ruta +2
+                    </span>
+                  )}
+                  {p.hasLargestArmy && (
+                    <span
+                      className="award-badge award-army"
+                      title="Gran Ejército"
+                    >
+                      Ejército +2
+                    </span>
+                  )}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </section>
+
+      {/* 3. Turn status banner */}
       {gameView && (
         <div
           className={`turn-banner ${isMyTurn && gameView.phase !== "FINISHED" ? "is-my-turn" : ""}`}
@@ -375,26 +533,18 @@ export function BoardScreen({
             {activePlayer && (
               <PlayerColorSymbol
                 color={asPlayerColor(activePlayer.color)}
-                size={26}
+                size={24}
               />
             )}
             <span className="turn-banner-text">{turnHeadline}</span>
           </div>
           <div className="turn-banner-right">
-            <button
-              type="button"
-              className="btn btn-outline btn-xs"
-              data-testid="sound-toggle-btn"
-              onClick={handleToggleSound}
-              aria-pressed={soundOn}
-            >
-              {soundOn ? "Sonido: Sí" : "Sonido: No"}
-            </button>
             <span className="turn-phase-pill">{phasePillText}</span>
           </div>
         </div>
       )}
 
+      {/* 4. Regulatory victory banner */}
       {gameView?.phase === "FINISHED" && (
         <section className="victory-banner" data-testid="victory-banner">
           <div className="victory-banner-top">
@@ -410,7 +560,8 @@ export function BoardScreen({
                   ¡{winnerPlayer?.name ?? "Ganador"} gana la partida!
                 </h2>
                 <p className="field-hint" style={{ margin: "0.2rem 0 0" }}>
-                  Alcanzó {winnerPlayer?.victoryPoints ?? gameView.victoryPointsToWin}{" "}
+                  Alcanzó{" "}
+                  {winnerPlayer?.victoryPoints ?? gameView.victoryPointsToWin}{" "}
                   de {gameView.victoryPointsToWin} PV reglamentarios en el turno{" "}
                   {gameView.turnNumber}.
                 </p>
@@ -466,6 +617,7 @@ export function BoardScreen({
         </section>
       )}
 
+      {/* 5. Main V3 2-column workspace */}
       <div className="board-workspace">
         <div className="board-main-column">
           <div className="board-stage-wrapper">
@@ -499,7 +651,7 @@ export function BoardScreen({
                     data-testid={`my-resource-${res.key}`}
                     title={res.label}
                   >
-                    <ResourceIcon kind={res.key} size={34} />
+                    <ResourceIcon kind={res.key} size={32} />
                     <div className="resource-bar-info">
                       <span className="resource-bar-name">{res.label}</span>
                       <span className="resource-qty">
@@ -535,7 +687,16 @@ export function BoardScreen({
             </section>
           )}
 
-          <BuildingCostsPanel />
+          <BuildingCostsPanel
+            gameView={gameView}
+            isMyTurn={isMyTurn}
+            buildMode={buildMode}
+            canBuildRoad={canBuildRoad}
+            canBuildSettlement={canBuildSettlement}
+            canBuildCity={canBuildCity}
+            onToggleBuildMode={handleToggleBuildMode}
+            onBuyDevCard={handleBuyDevCard}
+          />
         </div>
 
         <aside className="board-sidebar">
@@ -549,12 +710,37 @@ export function BoardScreen({
 
           {gameView && isPlayPhase && (
             <section
-              className="lobby-card compact-card"
+              className="lobby-card compact-card dice-card"
               data-testid="turn-controls"
             >
-              <div className="panel-heading-row" style={{ marginBottom: "0.55rem" }}>
-                <SectionIcon kind="dice" size={18} />
-                <h3 className="panel-section-title">Tirada de dados</h3>
+              <div
+                className="room-title-row"
+                style={{
+                  justifyContent: "space-between",
+                  marginBottom: "0.45rem",
+                }}
+              >
+                <span className="panel-heading-row">
+                  <SectionIcon kind="dice" size={18} />
+                  <h3 className="panel-section-title">Dados</h3>
+                </span>
+                <div className="roll-history" data-testid="roll-history">
+                  {gameView.rollHistory.length > 0 && (
+                    <div className="roll-history-pills">
+                      {[...gameView.rollHistory]
+                        .slice(-3)
+                        .reverse()
+                        .map((r) => (
+                          <span
+                            key={`${r.turnNumber}-${r.rolledBy}-${r.die1}-${r.die2}`}
+                            className={`roll-pill ${r.total === 7 ? "is-seven" : ""}`}
+                          >
+                            T{r.turnNumber}:{r.total}
+                          </span>
+                        ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="dice-stage">
@@ -574,155 +760,30 @@ export function BoardScreen({
                 </div>
               </div>
 
-              <div className="dice-footer-row">
-                <div className="roll-history" data-testid="roll-history">
-                  {gameView.rollHistory.length > 0 && (
-                    <>
-                      <span className="roll-history-label">Últimas tiradas:</span>
-                      <div className="roll-history-pills">
-                        {[...gameView.rollHistory]
-                          .slice(-4)
-                          .reverse()
-                          .map((r) => (
-                            <span
-                              key={`${r.turnNumber}-${r.rolledBy}-${r.die1}-${r.die2}`}
-                              className={`roll-pill ${r.total === 7 ? "is-seven" : ""}`}
-                            >
-                              T{r.turnNumber}: {r.total}
-                            </span>
-                          ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                <div className="turn-action-btns">
-                  {gameView.phase === "PRE_ROLL" && (
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      data-testid="roll-dice-btn"
-                      disabled={!canRoll}
-                      onClick={handleRollDice}
-                    >
-                      Tirar dados
-                    </button>
-                  )}
-                  {gameView.phase === "MAIN" && (
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      data-testid="end-turn-btn"
-                      disabled={!canEndTurn}
-                      onClick={handleEndTurn}
-                    >
-                      Terminar turno
-                    </button>
-                  )}
-                </div>
-              </div>
+              {gameView.phase === "PRE_ROLL" && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm dice-cta-btn"
+                  data-testid="roll-dice-btn"
+                  disabled={!canRoll}
+                  onClick={handleRollDice}
+                >
+                  Tirar dados
+                </button>
+              )}
+              {gameView.phase === "MAIN" && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm dice-cta-btn"
+                  data-testid="end-turn-btn"
+                  disabled={!canEndTurn}
+                  onClick={handleEndTurn}
+                >
+                  Terminar turno
+                </button>
+              )}
             </section>
           )}
-
-          {gameView &&
-            meInGame &&
-            (gameView.phase === "PRE_ROLL" || gameView.phase === "MAIN") && (
-              <section
-                className="lobby-card compact-card"
-                data-testid="build-panel"
-              >
-                <div
-                  className="room-title-row"
-                  style={{
-                    justifyContent: "space-between",
-                    marginBottom: "0.5rem",
-                  }}
-                >
-                  <span className="panel-heading-row">
-                    <SectionIcon kind="build" size={18} />
-                    <h3 className="panel-section-title">Construcción</h3>
-                  </span>
-                  {buildMode !== "none" && (
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-xs"
-                      onClick={() => setBuildMode("none")}
-                    >
-                      Cancelar
-                    </button>
-                  )}
-                </div>
-
-                <div className="build-buttons-grid">
-                  <button
-                    type="button"
-                    className={`build-option-btn build-option-row ${buildMode === "road" ? "is-active" : ""}`}
-                    data-testid="build-road-btn"
-                    disabled={!canBuildRoad}
-                    onClick={() =>
-                      setBuildMode((curr) => (curr === "road" ? "none" : "road"))
-                    }
-                  >
-                    <span className="build-option-icon">
-                      <BuildingIcon kind="road" size={22} />
-                    </span>
-                    <span className="build-option-meta">
-                      <strong>Camino</strong>
-                      <span className="build-option-cost">1 Madera + 1 Arcilla</span>
-                    </span>
-                    <span className="build-option-rest">
-                      {meInGame.pieceSupply.roads} rest.
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`build-option-btn build-option-row ${buildMode === "settlement" ? "is-active" : ""}`}
-                    data-testid="build-settlement-btn"
-                    disabled={!canBuildSettlement}
-                    onClick={() =>
-                      setBuildMode((curr) =>
-                        curr === "settlement" ? "none" : "settlement",
-                      )
-                    }
-                  >
-                    <span className="build-option-icon">
-                      <BuildingIcon kind="settlement" size={22} />
-                    </span>
-                    <span className="build-option-meta">
-                      <strong>Poblado (+1 PV)</strong>
-                      <span className="build-option-cost">
-                        1 Madera + 1 Arcilla + 1 Lana + 1 Trigo
-                      </span>
-                    </span>
-                    <span className="build-option-rest">
-                      {meInGame.pieceSupply.settlements} rest.
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`build-option-btn build-option-row ${buildMode === "city" ? "is-active" : ""}`}
-                    data-testid="build-city-btn"
-                    disabled={!canBuildCity}
-                    onClick={() =>
-                      setBuildMode((curr) => (curr === "city" ? "none" : "city"))
-                    }
-                  >
-                    <span className="build-option-icon">
-                      <BuildingIcon kind="city" size={22} />
-                    </span>
-                    <span className="build-option-meta">
-                      <strong>Ciudad (+1 PV)</strong>
-                      <span className="build-option-cost">2 Trigo + 3 Mineral</span>
-                    </span>
-                    <span className="build-option-rest">
-                      {meInGame.pieceSupply.cities} rest.
-                    </span>
-                  </button>
-                </div>
-              </section>
-            )}
 
           {gameView && (
             <DevCardsPanel
@@ -739,192 +800,93 @@ export function BoardScreen({
               onSendAction={sendGameAction}
             />
           )}
+
+          {gameView && <ActionLogDrawer events={gameView.events} />}
         </aside>
       </div>
 
-      <div className="board-lower-grid">
-        <section
-          className="lobby-card compact-card"
-          data-testid="game-players-panel"
-        >
-          <div
-            className="room-title-row"
-            style={{ justifyContent: "space-between", marginBottom: "0.45rem" }}
-          >
-            <h3 className="panel-section-title">
-              Jugadores ({room.players.length})
-            </h3>
-            <span className={`ws-pill ws-${wsState}`} data-testid="ws-status">
-              <span className="status-dot" aria-hidden="true" />
-              {wsState === "connected" ? "En vivo" : "Reconectando..."}
-            </span>
-          </div>
-
-          <ul className="compact-players-list">
-            {(gameView?.players ??
-              room.players.map((p) => ({
-                playerId: p.playerId,
-                name: p.name,
-                color: p.color,
-                seatIndex: p.seatIndex,
-                resourceCount: 0,
-                pieceSupply: { roads: 15, settlements: 5, cities: 4 },
-                devCardCount: 0,
-                knightsPlayed: 0,
-                roadLength: 0,
-                settlementCount: 0,
-                cityCount: 0,
-                hasLongestRoad: false,
-                hasLargestArmy: false,
-                revealedVpCards: 0,
-                victoryPoints: 0,
-              }))).map((p) => {
-              const isActive = gameView?.activePlayerId === p.playerId;
-              const isConnected = connectedById.get(p.playerId) ?? true;
-              return (
-                <li
-                  key={p.playerId}
-                  data-testid={`game-player-${p.name}`}
-                  className={`compact-player-item ${isActive ? "is-active-turn" : ""}`}
-                >
-                  <span className="compact-player-left">
-                    <PlayerColorSymbol
-                      color={asPlayerColor(p.color)}
-                      size={20}
-                    />
-                    <span>{p.name}</span>
-                    {isActive && gameView?.phase !== "FINISHED" && (
-                      <span className="badge badge-host">Turno</span>
-                    )}
-                    {p.hasLongestRoad && (
-                      <span className="award-badge award-road" title="Gran Ruta Comercial">
-                        Ruta +2
-                      </span>
-                    )}
-                    {p.hasLargestArmy && (
-                      <span className="award-badge award-army" title="Gran Ejército">
-                        Ejército +2
-                      </span>
-                    )}
-                  </span>
-                  <span className="compact-player-stats">
-                    <span>{p.victoryPoints} PV</span>
-                    <span>{p.resourceCount} cartas</span>
-                    <span title="Caballeros jugados / Ruta máxima">
-                      ({p.knightsPlayed}C · {p.roadLength}R)
-                    </span>
-                    <span
-                      className={`presence-tag ${isConnected ? "online" : "offline"}`}
-                    >
-                      {isConnected ? "●" : "○"}
-                    </span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        {gameView && (
-          <section
-            className="lobby-card compact-card"
-            data-testid="action-log"
-          >
-            <h3 className="panel-section-title" style={{ marginBottom: "0.4rem" }}>
-              Historial de acciones
-            </h3>
-            <ul className="action-log-list">
-              {[...gameView.events].reverse().map((ev) => (
-                <li key={ev.id}>{ev.message}</li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <section
-          className="lobby-card compact-card"
-          data-testid="selection-inspector"
-        >
-          <h3 className="panel-section-title" style={{ marginBottom: "0.4rem" }}>
-            Sala {room.roomCode} · Inspector
-          </h3>
-          <dl className="board-meta-list" style={{ marginBottom: "0.55rem" }}>
-            <div>
-              <dt>Tablero</dt>
-              <dd data-testid="board-layout-label">
+      {/* 6. Slim footer inspector bar */}
+      <footer
+        className={`lobby-card compact-card board-info-footer ${
+          showInfoHelp ? "is-expanded" : ""
+        }`}
+        data-testid="selection-inspector"
+      >
+        <div className="board-info-row">
+          <div className="board-info-meta">
+            <span>
+              <strong>Tablero:</strong>{" "}
+              <span data-testid="board-layout-label">
                 {board.layoutId === "extended_5_6"
                   ? "Ampliado 5–6 jugadores"
                   : "Estándar 3–4 jugadores"}
-              </dd>
-            </div>
-            <div>
-              <dt>Modo</dt>
-              <dd>{MODE_LABELS[board.generationMode]}</dd>
-            </div>
-            <div>
-              <dt>Semilla</dt>
-              <dd className="mono-value" data-testid="board-seed">
+              </span>
+            </span>
+            <span>·</span>
+            <span>
+              <strong>Modo:</strong> {MODE_LABELS[board.generationMode]}
+            </span>
+            <span>·</span>
+            <span>
+              <strong>Semilla:</strong>{" "}
+              <code className="mono-value" data-testid="board-seed">
                 {board.seed}
-              </dd>
-            </div>
-            <div>
-              <dt>Topología</dt>
-              <dd data-testid="board-stats">
-                {topology.hexIds.length} losetas · {topology.vertexIds.length}{" "}
-                vértices · {topology.edgeIds.length} aristas ·{" "}
-                {board.ports.length} puertos
-              </dd>
-            </div>
-          </dl>
+              </code>
+            </span>
+            <span>·</span>
+            <span data-testid="board-stats">
+              {topology.hexIds.length} losetas · {topology.vertexIds.length}{" "}
+              vértices · {topology.edgeIds.length} aristas ·{" "}
+              {board.ports.length} puertos
+            </span>
+          </div>
 
-          {selection ? (
-            <div className="inspector-body" style={{ marginBottom: "0.6rem" }}>
-              <p className="inspector-id">
+          <div className="board-info-selection">
+            {selection ? (
+              <>
                 <strong>
                   {selection.kind === "vertex" ? "Vértice" : "Arista"}:
                 </strong>{" "}
                 <code>{selection.id}</code>
-              </p>
-              <ul className="inspector-hexes">
-                {selectedHexes.map((hex) => (
-                  <li key={hex.id}>
-                    {TERRAIN_LABELS_ES[hex.terrain]}
-                    {hex.numberToken !== null ? ` · ${hex.numberToken}` : ""}
-                  </li>
-                ))}
-              </ul>
-              {selectedPort && (
-                <p className="inspector-port">
-                  Acceso a <strong>{PORT_LABELS_ES[selectedPort.kind]}</strong>
-                </p>
-              )}
-            </div>
-          ) : (
-            <p className="field-hint" style={{ margin: "0 0 0.6rem" }}>
-              Haz clic en un vértice o arista para inspeccionarlo.
-            </p>
-          )}
-
-          <div className="board-sidebar-actions">
-            {isHost && (
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                onClick={returnToLobby}
-              >
-                Volver al lobby
-              </button>
+                {selectedHexes.length > 0 && (
+                  <span>
+                    {" "}
+                    ·{" "}
+                    {selectedHexes
+                      .map(
+                        (hex) =>
+                          `${TERRAIN_LABELS_ES[hex.terrain]}${
+                            hex.numberToken !== null
+                              ? ` (${hex.numberToken})`
+                              : ""
+                          }`,
+                      )
+                      .join(" / ")}
+                  </span>
+                )}
+                {selectedPort && (
+                  <span className="inspector-port">
+                    {" "}
+                    · <strong>{PORT_LABELS_ES[selectedPort.kind]}</strong>
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className="field-hint">
+                Haz clic en un vértice o arista para inspeccionarlo.
+              </span>
             )}
-            <button
-              type="button"
-              className="btn btn-danger-outline btn-sm"
-              onClick={handleLeave}
-            >
-              Abandonar sala
-            </button>
           </div>
-        </section>
-      </div>
+        </div>
+
+        {showInfoHelp && (
+          <p className="board-info-help">
+            Usa los 4 botones bajo tu mano para construir caminos, poblados,
+            ciudades o comprar cartas de desarrollo. Arrastra o usa la rueda
+            sobre el tablero para hacer zoom sin mover la página.
+          </p>
+        )}
+      </footer>
     </div>
   );
 }
