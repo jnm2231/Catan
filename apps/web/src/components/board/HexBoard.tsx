@@ -18,6 +18,7 @@ import type {
   PlayerColor,
   PlayerViewDto,
 } from "@catan/protocol";
+import type { HexScreenBridge } from "../../animations/animation-types.js";
 import {
   HEX_SIZE,
   axialToPixel,
@@ -52,6 +53,7 @@ interface HexBoardProps {
   onBuildCity?: (vertexId: VertexId) => void;
   onMoveRobber?: (hexId: HexId) => void;
   onPlaceFreeRoad?: (edgeId: EdgeId) => void;
+  onRegisterBridge?: (bridge: HexScreenBridge | null) => void;
 }
 
 const MIN_ZOOM = 0.55;

@@ -23,6 +23,9 @@ function getAudioContext(): AudioContext | null {
 }
 
 export function isSoundEnabled(): boolean {
+  if (typeof window === "undefined") {
+    return true;
+  }
   try {
     const raw = window.localStorage.getItem(SOUND_PREF_KEY);
     return raw === null ? true : raw === "true";
@@ -32,6 +35,9 @@ export function isSoundEnabled(): boolean {
 }
 
 export function setSoundEnabled(enabled: boolean): void {
+  if (typeof window === "undefined") {
+    return;
+  }
   try {
     window.localStorage.setItem(SOUND_PREF_KEY, enabled ? "true" : "false");
   } catch {
@@ -60,7 +66,7 @@ function playTone(
     osc.type = type;
     osc.frequency.setValueAtTime(frequency, now);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -71,10 +77,74 @@ function playTone(
   }
 }
 
+function playWoodKnock(delaySec: number, pitchHz: number, peak: number): void {
+  if (!isSoundEnabled()) {
+    return;
+  }
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) {
+      return;
+    }
+    const start = ctx.currentTime + delaySec;
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(pitchHz, start);
+    osc.frequency.exponentialRampToValueAtTime(pitchHz * 0.58, start + 0.045);
+
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(pitchHz * 1.4, start);
+    filter.Q.setValueAtTime(2.5, start);
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(peak, start + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.055);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(start);
+    osc.stop(start + 0.065);
+  } catch {
+    // Ignore audio errors when blocked by autoplay policy
+  }
+}
+
+/**
+ * Decelerating multi-knock dice tumble resembling wooden dice landing on a table.
+ */
 export function playDiceSound(): void {
-  playTone(280, 0.06, "triangle", 0.07, 0);
-  playTone(390, 0.07, "triangle", 0.07, 0.055);
-  playTone(520, 0.09, "sine", 0.06, 0.11);
+  const hits: readonly { delay: number; pitch: number; peak: number }[] = [
+    { delay: 0.0, pitch: 260, peak: 0.08 },
+    { delay: 0.055, pitch: 310, peak: 0.085 },
+    { delay: 0.115, pitch: 245, peak: 0.07 },
+    { delay: 0.19, pitch: 335, peak: 0.075 },
+    { delay: 0.285, pitch: 280, peak: 0.06 },
+    { delay: 0.4, pitch: 375, peak: 0.055 },
+  ];
+  for (const hit of hits) {
+    playWoodKnock(hit.delay, hit.pitch, hit.peak);
+  }
+  playTone(540, 0.09, "sine", 0.045, 0.52);
+}
+
+export function playResourceTickSound(): void {
+  playTone(620, 0.065, "sine", 0.045, 0);
+  playTone(780, 0.07, "sine", 0.035, 0.03);
+}
+
+export function playCardDrawSound(): void {
+  playTone(380, 0.07, "triangle", 0.05, 0);
+  playTone(570, 0.09, "sine", 0.05, 0.045);
+}
+
+export function playRobberSound(): void {
+  playTone(210, 0.12, "triangle", 0.075, 0);
+  playTone(155, 0.16, "sine", 0.07, 0.08);
 }
 
 export function playBuildSound(): void {

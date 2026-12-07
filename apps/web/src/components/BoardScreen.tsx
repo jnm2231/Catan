@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type EdgeId,
   type HexId,
@@ -11,16 +11,15 @@ import type {
   PlayerViewDto,
   RoomInfo,
 } from "@catan/protocol";
-import type { StoredRoomSession } from "../lib/session-storage.js";
+import type { HexScreenBridge } from "../animations/animation-types.js";
+import { useAnimationManager } from "../animations/useAnimationManager.js";
 import {
-  isSoundEnabled,
-  playBuildSound,
-  playDiceSound,
-  playTradeSound,
-  playTurnSound,
-  playVictorySound,
-  setSoundEnabled,
-} from "../lib/sound.js";
+  type AnimationMode,
+  getAnimationMode,
+  setAnimationMode,
+} from "../lib/animation-prefs.js";
+import type { StoredRoomSession } from "../lib/session-storage.js";
+import { isSoundEnabled, setSoundEnabled } from "../lib/sound.js";
 import { useRoomStore } from "../store/useRoomStore.js";
 import { ActionLogDrawer } from "./ActionLogDrawer.js";
 import { BuildingCostsPanel } from "./BuildingCostsPanel.js";
@@ -82,10 +81,26 @@ export function BoardScreen({
   const [selection, setSelection] = useState<BoardSelection>(null);
   const [buildMode, setBuildMode] = useState<BuildMode>("none");
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
-  const [showInfoHelp, setShowInfoHelp] = useState(false);
-  const [producingHexIds, setProducingHexIds] = useState<ReadonlySet<string>>(
-    () => new Set(),
+  const [animMode, setAnimMode] = useState<AnimationMode>(() =>
+    getAnimationMode(),
   );
+  const [showSettings, setShowSettings] = useState(false);
+  const [showInfoHelp, setShowInfoHelp] = useState(false);
+  const settingsWrapRef = useRef<HTMLDivElement | null>(null);
+  const hexBridgeRef = useRef<HexScreenBridge | null>(null);
+
+  const registerHexBridge = useCallback((bridge: HexScreenBridge | null) => {
+    hexBridgeRef.current = bridge;
+  }, []);
+
+  const anim = useAnimationManager(gameView, animMode, hexBridgeRef);
+
+  const producingHexIds = useMemo(() => {
+    if (anim.tileHighlight) {
+      return new Set<string>(anim.tileHighlight.producingHexIds);
+    }
+    return new Set<string>();
+  }, [anim.tileHighlight]);
 
   const wsState = useRoomStore((s) => s.wsState);
   const sendGameAction = useRoomStore((s) => s.sendGameAction);
@@ -154,53 +169,41 @@ export function BoardScreen({
     }
   }, [isMyTurn, gameView?.phase, gameView?.activePlayerId]);
 
-  // Brief production highlight & optional sound feedback on state transitions
-  const lastRevisionRef = useRef<number | null>(null);
+  // Close settings popover on outside click or Escape
   useEffect(() => {
-    if (!gameView) {
+    if (!showSettings) {
       return;
     }
-    const prevRev = lastRevisionRef.current;
-    lastRevisionRef.current = gameView.revision;
-    if (prevRev === null || prevRev === gameView.revision) {
-      return;
-    }
-
-    const latestEvent = gameView.events[gameView.events.length - 1];
-    if (gameView.phase === "FINISHED") {
-      playVictorySound();
-    } else if (
-      latestEvent?.type === "DICE_ROLLED" ||
-      latestEvent?.type === "RESOURCES_PRODUCED"
-    ) {
-      playDiceSound();
-    } else if (
-      latestEvent?.type === "ROAD_PLACED" ||
-      latestEvent?.type === "SETTLEMENT_PLACED" ||
-      latestEvent?.type === "CITY_BUILT"
-    ) {
-      playBuildSound();
-    } else if (latestEvent?.type === "TRADE_COMPLETED") {
-      playTradeSound();
-    } else if (latestEvent?.type === "TURN_ENDED") {
-      playTurnSound();
-    }
-
-    if (gameView.lastProduction.length > 0 && gameView.phase === "MAIN") {
-      const ids = new Set(gameView.lastProduction.map((p) => p.hexId));
-      setProducingHexIds(ids);
-      const timer = window.setTimeout(() => {
-        setProducingHexIds(new Set());
-      }, 1800);
-      return () => window.clearTimeout(timer);
-    }
-    return undefined;
-  }, [gameView]);
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        settingsWrapRef.current &&
+        !settingsWrapRef.current.contains(event.target as Node)
+      ) {
+        setShowSettings(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShowSettings(false);
+      }
+    };
+    window.addEventListener("mousedown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showSettings]);
 
   const handleToggleSound = () => {
     const next = !soundOn;
     setSoundOn(next);
     setSoundEnabled(next);
+  };
+
+  const handleSelectAnimMode = (nextMode: AnimationMode) => {
+    setAnimMode(nextMode);
+    setAnimationMode(nextMode);
   };
 
   const handlePlaceSettlement = (vertexId: VertexId) => {
@@ -414,6 +417,65 @@ export function BoardScreen({
           >
             {soundOn ? "Sonido: Sí" : "Sonido: No"}
           </button>
+
+          <div className="settings-popover-wrap" ref={settingsWrapRef}>
+            <button
+              type="button"
+              className="btn btn-outline btn-xs"
+              data-testid="settings-toggle-btn"
+              aria-expanded={showSettings}
+              onClick={() => setShowSettings((prev) => !prev)}
+            >
+              Ajustes
+            </button>
+            {showSettings && (
+              <div
+                className="settings-popover"
+                role="dialog"
+                aria-label="Ajustes de interfaz"
+                data-testid="settings-popover"
+              >
+                <div className="settings-section">
+                  <span className="settings-label">Animaciones</span>
+                  <div className="settings-mode-group">
+                    <button
+                      type="button"
+                      data-testid="anim-mode-full"
+                      className={`settings-mode-btn ${animMode === "full" ? "is-active" : ""}`}
+                      onClick={() => handleSelectAnimMode("full")}
+                    >
+                      Completas
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="anim-mode-reduced"
+                      className={`settings-mode-btn ${animMode === "reduced" ? "is-active" : ""}`}
+                      onClick={() => handleSelectAnimMode("reduced")}
+                    >
+                      Reducidas
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="anim-mode-off"
+                      className={`settings-mode-btn ${animMode === "off" ? "is-active" : ""}`}
+                      onClick={() => handleSelectAnimMode("off")}
+                    >
+                      Desactivadas
+                    </button>
+                  </div>
+                </div>
+                <label className="settings-sound-row">
+                  <input
+                    type="checkbox"
+                    checked={soundOn}
+                    onChange={handleToggleSound}
+                  />
+                  <span>Efectos de sonido</span>
+                </label>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             className="btn btn-outline btn-xs"
@@ -635,6 +697,7 @@ export function BoardScreen({
               onBuildCity={handleBuildCity}
               onMoveRobber={handleMoveRobber}
               onPlaceFreeRoad={handlePlaceFreeRoad}
+              onRegisterBridge={registerHexBridge}
             />
           </div>
 
