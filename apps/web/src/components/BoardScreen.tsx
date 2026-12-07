@@ -324,9 +324,9 @@ export function BoardScreen({
   }
 
   const isPlayPhase =
-    gameView?.phase === "PRE_ROLL" ||
-    gameView?.phase === "MAIN" ||
-    gameView?.phase === "FINISHED";
+    gameView !== null &&
+    gameView.phase !== "SETUP_FORWARD" &&
+    gameView.phase !== "SETUP_REVERSE";
   const canRoll = Boolean(isMyTurn && gameView?.phase === "PRE_ROLL");
   const canEndTurn = Boolean(isMyTurn && gameView?.phase === "MAIN");
   const canBuildRoad = Boolean(
