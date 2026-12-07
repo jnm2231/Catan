@@ -37,6 +37,10 @@ export const GamePhaseSchema = z.enum([
   "SETUP_FORWARD",
   "SETUP_REVERSE",
   "PRE_ROLL",
+  "DISCARD",
+  "MOVE_ROBBER",
+  "STEAL_ROBBER",
+  "ROAD_BUILDING",
   "MAIN",
   "FINISHED",
 ]);
@@ -44,6 +48,24 @@ export const GamePhaseSchema = z.enum([
 export const SetupSubStepSchema = z
   .enum(["PLACE_SETTLEMENT", "PLACE_ROAD"])
   .nullable();
+
+export const DevCardTypeSchema = z.enum([
+  "knight",
+  "victory_point",
+  "road_building",
+  "year_of_plenty",
+  "monopoly",
+]);
+
+export type DevCardTypeDto = z.infer<typeof DevCardTypeSchema>;
+
+export const PlayerDevCardSchema = z.object({
+  id: z.string().min(1),
+  kind: DevCardTypeSchema,
+  boughtTurn: z.number().int().nonnegative(),
+});
+
+export type PlayerDevCardDto = z.infer<typeof PlayerDevCardSchema>;
 
 export const GameEventTypeSchema = z.enum([
   "GAME_STARTED",
@@ -54,6 +76,13 @@ export const GameEventTypeSchema = z.enum([
   "SETUP_COMPLETED",
   "DICE_ROLLED",
   "RESOURCES_PRODUCED",
+  "RESOURCES_DISCARDED",
+  "ROBBER_MOVED",
+  "RESOURCE_STOLEN",
+  "DEV_CARD_BOUGHT",
+  "DEV_CARD_PLAYED",
+  "LONGEST_ROAD_CHANGED",
+  "LARGEST_ARMY_CHANGED",
   "TRADE_PROPOSED",
   "TRADE_COMPLETED",
   "TRADE_CANCELLED",
@@ -124,6 +153,14 @@ export const PlayerPublicSummarySchema = z.object({
   seatIndex: z.number().int().nonnegative(),
   resourceCount: z.number().int().nonnegative(),
   pieceSupply: PieceSupplySchema,
+  devCardCount: z.number().int().nonnegative(),
+  knightsPlayed: z.number().int().nonnegative(),
+  roadLength: z.number().int().nonnegative(),
+  settlementCount: z.number().int().nonnegative(),
+  cityCount: z.number().int().nonnegative(),
+  hasLongestRoad: z.boolean(),
+  hasLargestArmy: z.boolean(),
+  revealedVpCards: z.number().int().nonnegative(),
   victoryPoints: z.number().int().nonnegative(),
 });
 
@@ -142,9 +179,23 @@ export const PlayerViewSchema = z.object({
   activePlayerId: z.string().min(1),
   turnNumber: z.number().int().nonnegative(),
   victoryPointsToWin: z.number().int().positive(),
+  friendlyRobber: z.boolean(),
   lastRoll: DiceRollRecordSchema.nullable(),
   rollHistory: z.array(DiceRollRecordSchema),
   lastProduction: z.array(ProductionRecordSchema),
+  pendingDiscards: z.record(z.string().min(1), z.number().int().positive()),
+  robberVictimIds: z.array(z.string().min(1)),
+  legalRobberHexes: z.array(HexIdSchema),
+  myDevCards: z.array(PlayerDevCardSchema),
+  devCardDeckCount: z.number().int().nonnegative(),
+  playedDevCardThisTurn: z.boolean(),
+  freeRoadsRemaining: z.number().int().nonnegative(),
+  longestRoadHolderId: z.string().min(1).nullable(),
+  longestRoadLength: z.number().int().nonnegative(),
+  largestArmyHolderId: z.string().min(1).nullable(),
+  largestArmySize: z.number().int().nonnegative(),
+  myTotalVictoryPoints: z.number().int().nonnegative(),
+  canBuyDevCard: z.boolean(),
   activeTradeOffer: TradeOfferSchema.nullable(),
   tradeRates: TradeRatesSchema,
   winnerPlayerId: z.string().min(1).nullable(),
@@ -185,6 +236,39 @@ export const GameActionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("BUILD_CITY"),
     vertexId: VertexIdSchema,
+  }),
+  z.object({
+    type: z.literal("DISCARD_RESOURCES"),
+    resources: ResourceHandSchema,
+  }),
+  z.object({
+    type: z.literal("MOVE_ROBBER"),
+    hexId: HexIdSchema,
+  }),
+  z.object({
+    type: z.literal("STEAL_RESOURCE"),
+    targetPlayerId: z.string().min(1),
+  }),
+  z.object({
+    type: z.literal("BUY_DEV_CARD"),
+  }),
+  z.object({
+    type: z.literal("PLAY_KNIGHT"),
+  }),
+  z.object({
+    type: z.literal("PLAY_ROAD_BUILDING"),
+  }),
+  z.object({
+    type: z.literal("PLACE_FREE_ROAD"),
+    edgeId: EdgeIdSchema,
+  }),
+  z.object({
+    type: z.literal("PLAY_YEAR_OF_PLENTY"),
+    resources: z.tuple([ResourceTypeSchema, ResourceTypeSchema]),
+  }),
+  z.object({
+    type: z.literal("PLAY_MONOPOLY"),
+    resource: ResourceTypeSchema,
   }),
   z.object({
     type: z.literal("TRADE_BANK"),

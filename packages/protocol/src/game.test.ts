@@ -85,6 +85,51 @@ describe("@catan/protocol game schemas", () => {
     ).toBe(true);
     expect(
       GameActionSchema.safeParse({
+        type: "DISCARD_RESOURCES",
+        resources: { lumber: 2, brick: 1, wool: 1, grain: 0, ore: 0 },
+      }).success,
+    ).toBe(true);
+    expect(
+      GameActionSchema.safeParse({
+        type: "MOVE_ROBBER",
+        hexId: "H:0,0",
+      }).success,
+    ).toBe(true);
+    expect(
+      GameActionSchema.safeParse({
+        type: "STEAL_RESOURCE",
+        targetPlayerId: "p2",
+      }).success,
+    ).toBe(true);
+    expect(GameActionSchema.safeParse({ type: "BUY_DEV_CARD" }).success).toBe(
+      true,
+    );
+    expect(GameActionSchema.safeParse({ type: "PLAY_KNIGHT" }).success).toBe(
+      true,
+    );
+    expect(
+      GameActionSchema.safeParse({ type: "PLAY_ROAD_BUILDING" }).success,
+    ).toBe(true);
+    expect(
+      GameActionSchema.safeParse({
+        type: "PLACE_FREE_ROAD",
+        edgeId: "E:0,0:E",
+      }).success,
+    ).toBe(true);
+    expect(
+      GameActionSchema.safeParse({
+        type: "PLAY_YEAR_OF_PLENTY",
+        resources: ["ore", "grain"],
+      }).success,
+    ).toBe(true);
+    expect(
+      GameActionSchema.safeParse({
+        type: "PLAY_MONOPOLY",
+        resource: "wool",
+      }).success,
+    ).toBe(true);
+    expect(
+      GameActionSchema.safeParse({
         type: "BUILD_ROAD",
         edgeId: "bad-edge",
       }).success,
@@ -139,6 +184,14 @@ describe("@catan/protocol game schemas", () => {
           seatIndex: 0,
           resourceCount: 0,
           pieceSupply: { roads: 15, settlements: 5, cities: 4 },
+          devCardCount: 0,
+          knightsPlayed: 0,
+          roadLength: 1,
+          settlementCount: 1,
+          cityCount: 0,
+          hasLongestRoad: false,
+          hasLargestArmy: false,
+          revealedVpCards: 0,
           victoryPoints: 0,
         },
       ],
@@ -151,9 +204,23 @@ describe("@catan/protocol game schemas", () => {
       activePlayerId: "p1",
       turnNumber: 0,
       victoryPointsToWin: 10,
+      friendlyRobber: false,
       lastRoll: null,
       rollHistory: [],
       lastProduction: [],
+      pendingDiscards: {},
+      robberVictimIds: [],
+      legalRobberHexes: [],
+      myDevCards: [],
+      devCardDeckCount: 25,
+      playedDevCardThisTurn: false,
+      freeRoadsRemaining: 0,
+      longestRoadHolderId: null,
+      longestRoadLength: 0,
+      largestArmyHolderId: null,
+      largestArmySize: 0,
+      myTotalVictoryPoints: 0,
+      canBuyDevCard: false,
       activeTradeOffer: null,
       tradeRates: { lumber: 4, brick: 4, wool: 4, grain: 4, ore: 4 },
       winnerPlayerId: null,
