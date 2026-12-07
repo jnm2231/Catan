@@ -2353,6 +2353,61 @@
   color: #ffffff;
 }
 
+@keyframes piecePlacePop {
+  0% {
+    opacity: 0;
+    transform: translateY(-9px) scale(0.6);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(1px) scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes roadPlacePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pieceRippleOut {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+.piece-place-pop {
+  transform-box: fill-box;
+  transform-origin: 50% 80%;
+  animation: piecePlacePop 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.road-place-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: roadPlacePop 0.28s ease-out forwards;
+}
+
+.piece-place-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pieceRippleOut 0.42s ease-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hex-producing-ring,
   .dev-physical-card {

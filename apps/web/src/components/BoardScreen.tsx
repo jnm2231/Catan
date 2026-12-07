@@ -706,6 +706,7 @@ export function BoardScreen({
               buildMode={buildMode}
               producingHexIds={producingHexIds}
               tileHighlight={anim.tileHighlight}
+              placedPieces={anim.placedPieces}
               onSelect={setSelection}
               onPlaceSettlement={handlePlaceSettlement}
               onPlaceRoad={handlePlaceRoad}

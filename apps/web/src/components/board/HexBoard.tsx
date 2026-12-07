@@ -21,6 +21,7 @@ import type {
 import { TileHighlight } from "../../animations/TileHighlight.js";
 import type {
   HexScreenBridge,
+  PlacedPiecesAnimState,
   TileHighlightState,
 } from "../../animations/animation-types.js";
 import {
@@ -50,6 +51,7 @@ interface HexBoardProps {
   buildMode?: BuildMode;
   producingHexIds?: ReadonlySet<string>;
   tileHighlight?: TileHighlightState | null;
+  placedPieces?: PlacedPiecesAnimState | null;
   onSelect: (selection: BoardSelection) => void;
   onPlaceSettlement?: (vertexId: VertexId) => void;
   onPlaceRoad?: (edgeId: EdgeId) => void;
@@ -80,6 +82,7 @@ export function HexBoard({
   buildMode = "none",
   producingHexIds,
   tileHighlight = null,
+  placedPieces = null,
   onSelect,
   onPlaceSettlement,
   onPlaceRoad,
@@ -772,8 +775,14 @@ export function HexBoard({
                 if (!pA || !pB) {
                   return null;
                 }
+                const isNewRoad =
+                  placedPieces?.roadEdgeIds.includes(eId) ?? false;
                 return (
-                  <g key={eId} data-piece-road={eId}>
+                  <g
+                    key={eId}
+                    data-piece-road={eId}
+                    className={isNewRoad ? "road-place-pop" : undefined}
+                  >
                     <RoadPiece25D
                       pA={pA}
                       pB={pB}
@@ -792,15 +801,49 @@ export function HexBoard({
                 }
                 const colorHex = playerColorById.get(piece.playerId) ?? "#c2442c";
                 if (piece.kind === "city") {
+                  const isNewCity =
+                    placedPieces?.cityVertexIds.includes(vId) ?? false;
                   return (
                     <g key={vId} data-piece-city={vId}>
-                      <CityPiece25D center={pos} colorHex={colorHex} />
+                      {isNewCity && (
+                        <circle
+                          cx={pos.x}
+                          cy={pos.y}
+                          r="16"
+                          className="piece-place-ripple"
+                          fill="none"
+                          stroke="#ffd166"
+                          strokeWidth="2.8"
+                          pointerEvents="none"
+                        />
+                      )}
+                      <g className={isNewCity ? "piece-place-pop" : undefined}>
+                        <CityPiece25D center={pos} colorHex={colorHex} />
+                      </g>
                     </g>
                   );
                 }
+                const isNewSettlement =
+                  placedPieces?.settlementVertexIds.includes(vId) ?? false;
                 return (
                   <g key={vId} data-piece-settlement={vId}>
-                    <SettlementPiece25D center={pos} colorHex={colorHex} />
+                    {isNewSettlement && (
+                      <circle
+                        cx={pos.x}
+                        cy={pos.y}
+                        r="14"
+                        className="piece-place-ripple"
+                        fill="none"
+                        stroke="#ffd166"
+                        strokeWidth="2.4"
+                        pointerEvents="none"
+                      />
+                    )}
+                    <g
+                      className={isNewSettlement ? "piece-place-pop" : undefined}
+                    >
+                      <SettlementPiece25D center={pos} colorHex={colorHex} />
+                    </g>
                   </g>
                 );
               })}
