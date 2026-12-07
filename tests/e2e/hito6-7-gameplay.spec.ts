@@ -6,6 +6,48 @@ async function placeNextSetupTurn(page: Page) {
   await page.locator('[data-legal-edge="true"]').first().click({ force: true });
 }
 
+async function rollToMain(activePage: Page, allPages: Page[]) {
+  await expect(activePage.getByTestId("roll-dice-btn")).toBeEnabled();
+  await activePage.getByTestId("roll-dice-btn").click();
+  await expect(activePage.getByTestId("roll-dice-btn")).toBeHidden();
+  await expect(activePage.getByTestId("dice-readout")).toContainText("=");
+
+  if (await activePage.getByTestId("robber-panel").isVisible().catch(() => false)) {
+    for (const p of allPages) {
+      const btn = p.getByTestId("confirm-discard-btn");
+      if (await btn.isVisible().catch(() => false)) {
+        const resKeys = ["lumber", "brick", "wool", "grain", "ore"] as const;
+        for (let step = 0; step < 12; step += 1) {
+          if (await btn.isEnabled().catch(() => false)) break;
+          for (const k of resKeys) {
+            const plus = p.getByTestId(`discard-plus-${k}`);
+            if (await plus.isEnabled().catch(() => false)) {
+              await plus.click();
+              break;
+            }
+          }
+        }
+        await btn.click();
+      }
+    }
+    if ((await activePage.locator("[data-legal-robber-hex]").count()) > 0) {
+      await activePage
+        .locator("[data-legal-robber-hex]")
+        .first()
+        .click({ force: true });
+      await expect(
+        activePage.locator("[data-legal-robber-hex]"),
+      ).toHaveCount(0);
+    }
+    const stealBtn = activePage
+      .locator('[data-testid^="steal-victim-"]')
+      .first();
+    if (await stealBtn.isVisible().catch(() => false)) {
+      await stealBtn.click();
+    }
+  }
+}
+
 test.describe("Hitos 6 y 7 — Turnos, dados, economía y construcción", () => {
   test("gestiona tiradas autoritativas, rotación de turnos, privacidad de manos, construcción en fase principal y recarga", async ({
     browser,
@@ -121,7 +163,7 @@ test.describe("Hitos 6 y 7 — Turnos, dados, economía y construcción", () => 
       await expect(pageB.getByTestId("ws-status")).toHaveText("En vivo");
 
       // 4. Alicia tira los dados -> transición a MAIN, lectura sincronizada y prohibida doble tirada
-      await pageA.getByTestId("roll-dice-btn").click();
+      await rollToMain(pageA, [pageA, pageB, pageC]);
       await expect(pageA.getByTestId("end-turn-btn")).toBeEnabled();
       await expect(pageA.getByTestId("build-panel")).toBeVisible();
       await expect(pageA.getByTestId("bank-summary")).toBeVisible();
@@ -152,8 +194,7 @@ test.describe("Hitos 6 y 7 — Turnos, dados, economía y construcción", () => 
       for (let round = 0; round < 6; round += 1) {
         const activePage = pagesByTurn[round % 3]!;
         if (round > 0) {
-          await expect(activePage.getByTestId("roll-dice-btn")).toBeEnabled();
-          await activePage.getByTestId("roll-dice-btn").click();
+          await rollToMain(activePage, pagesByTurn);
         }
         await expect(activePage.getByTestId("end-turn-btn")).toBeEnabled();
 

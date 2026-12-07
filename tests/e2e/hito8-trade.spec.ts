@@ -12,6 +12,48 @@ async function placeSetupStep(page: Page, vertexPickIndex = 0) {
   await page.locator('[data-legal-edge="true"]').first().click({ force: true });
 }
 
+async function rollToMain(activePage: Page, allPages: Page[]) {
+  await expect(activePage.getByTestId("roll-dice-btn")).toBeEnabled();
+  await activePage.getByTestId("roll-dice-btn").click();
+  await expect(activePage.getByTestId("roll-dice-btn")).toBeHidden();
+  await expect(activePage.getByTestId("dice-readout")).toContainText("=");
+
+  if (await activePage.getByTestId("robber-panel").isVisible().catch(() => false)) {
+    for (const p of allPages) {
+      const btn = p.getByTestId("confirm-discard-btn");
+      if (await btn.isVisible().catch(() => false)) {
+        const resKeys = ["lumber", "brick", "wool", "grain", "ore"] as const;
+        for (let step = 0; step < 12; step += 1) {
+          if (await btn.isEnabled().catch(() => false)) break;
+          for (const k of resKeys) {
+            const plus = p.getByTestId(`discard-plus-${k}`);
+            if (await plus.isEnabled().catch(() => false)) {
+              await plus.click();
+              break;
+            }
+          }
+        }
+        await btn.click();
+      }
+    }
+    if ((await activePage.locator("[data-legal-robber-hex]").count()) > 0) {
+      await activePage
+        .locator("[data-legal-robber-hex]")
+        .first()
+        .click({ force: true });
+      await expect(
+        activePage.locator("[data-legal-robber-hex]"),
+      ).toHaveCount(0);
+    }
+    const stealBtn = activePage
+      .locator('[data-testid^="steal-victim-"]')
+      .first();
+    if (await stealBtn.isVisible().catch(() => false)) {
+      await stealBtn.click();
+    }
+  }
+}
+
 async function readHand(page: Page): Promise<Record<ResourceKey, number>> {
   return await page.evaluate(() => {
     const keys = ["lumber", "brick", "wool", "grain", "ore"] as const;
@@ -82,8 +124,7 @@ test.describe("Hito 8 — Sistema de comercio", () => {
       await placeSetupStep(pageA, 2);
 
       // 3. Turno 1: Alicia tira los dados -> MAIN, aparece el panel Comercio con ratios
-      await expect(pageA.getByTestId("roll-dice-btn")).toBeEnabled();
-      await pageA.getByTestId("roll-dice-btn").click();
+      await rollToMain(pageA, [pageA, pageB, pageC]);
       await expect(pageA.getByTestId("trade-panel")).toBeVisible();
       await expect(pageA.getByTestId("trade-rate-lumber")).toBeVisible();
 
@@ -183,10 +224,10 @@ test.describe("Hito 8 — Sistema de comercio", () => {
         // Pasar turno y tirar en el siguiente si aún no hay par distinto
         await players[proposerIdx]!.page.getByTestId("end-turn-btn").click();
         proposerIdx = (proposerIdx + 1) % 3;
-        await expect(
-          players[proposerIdx]!.page.getByTestId("roll-dice-btn"),
-        ).toBeEnabled();
-        await players[proposerIdx]!.page.getByTestId("roll-dice-btn").click();
+        await rollToMain(
+          players[proposerIdx]!.page,
+          players.map((p) => p.page),
+        );
       }
 
       expect(giveRes).not.toBeNull();
