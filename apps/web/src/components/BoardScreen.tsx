@@ -521,6 +521,9 @@ export function BoardScreen({
             p.playerId,
             p.resourceCount,
           );
+          const playerVpPopups = anim.vpPopups.filter(
+            (vp) => !vp.isLocalHidden && vp.playerId === p.playerId,
+          );
           return (
             <article
               key={p.playerId}
@@ -532,6 +535,15 @@ export function BoardScreen({
                   : ""
               }`}
             >
+              {playerVpPopups.map((vp) => (
+                <span
+                  key={vp.id}
+                  className="vp-popup-badge"
+                  aria-hidden="true"
+                >
+                  +{vp.delta} PV
+                </span>
+              ))}
               <div className="player-strip-head">
                 <span className="player-strip-identity">
                   <PlayerColorSymbol color={asPlayerColor(p.color)} size={20} />
@@ -707,6 +719,7 @@ export function BoardScreen({
               producingHexIds={producingHexIds}
               tileHighlight={anim.tileHighlight}
               placedPieces={anim.placedPieces}
+              robberAnim={anim.robberAnim}
               onSelect={setSelection}
               onPlaceSettlement={handlePlaceSettlement}
               onPlaceRoad={handlePlaceRoad}
@@ -764,6 +777,17 @@ export function BoardScreen({
                     {gameView.myTotalVictoryPoints}/
                     {gameView.victoryPointsToWin}
                   </strong>
+                  {anim.vpPopups
+                    .filter((vp) => vp.isLocalHidden)
+                    .map((vp) => (
+                      <span
+                        key={vp.id}
+                        className="vp-popup-badge"
+                        aria-hidden="true"
+                      >
+                        +{vp.delta} PV
+                      </span>
+                    ))}
                 </span>
                 <span className="supply-row-inline">
                   <span>Poblados: {meInGame.pieceSupply.settlements}</span>

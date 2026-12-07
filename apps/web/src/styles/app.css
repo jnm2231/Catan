@@ -961,6 +961,7 @@
 }
 
 .player-strip-card {
+  position: relative;
   background: var(--surface-parchment);
   border: 1.5px solid var(--surface-border);
   border-radius: var(--radius-md);
@@ -969,6 +970,11 @@
   flex-direction: column;
   gap: 0.22rem;
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16);
+  transition:
+    border-color 0.24s ease,
+    background-color 0.24s ease,
+    box-shadow 0.24s ease,
+    transform 0.2s ease;
 }
 
 .player-strip-card.is-self {
@@ -979,6 +985,7 @@
   border-color: var(--accent-forest);
   background: #f3fbf5;
   box-shadow: 0 0 0 2px rgba(43, 106, 76, 0.22);
+  transform: translateY(-1px);
 }
 
 .player-strip-head {
@@ -2430,9 +2437,82 @@
   animation: pieceRippleOut 0.42s ease-out forwards;
 }
 
+@keyframes vpFloatUp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.75);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -26px) scale(1);
+  }
+}
+
+.resource-meta-pv {
+  position: relative;
+}
+
+.vp-popup-badge {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #cf8e24, #eab349);
+  border: 1px solid #8a5607;
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 4px 10px rgba(138, 86, 7, 0.35);
+  pointer-events: none;
+  animation: vpFloatUp 1.05s ease-out forwards;
+}
+
+.turn-banner {
+  transition:
+    border-color 0.24s ease,
+    background-color 0.24s ease;
+}
+
+.btn:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+.trade-tab-btn {
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    transform 0.12s ease;
+}
+
+.trade-tab-btn:hover:not(.is-active) {
+  border-color: var(--accent-terracotta);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hex-producing-ring,
-  .dev-physical-card {
+  .hex-producer-glow,
+  .token-rolled-pulse,
+  .dev-physical-card,
+  .dice-readout.is-rolling .die-anim-slot,
+  .dice-readout.is-settled .die-anim-slot,
+  .dice-total-box.is-pop,
+  .resource-qty.is-counter-pop,
+  .player-card-count.is-counter-pop,
+  .resource-bar-card.is-spending,
+  .counter-delta-badge,
+  .piece-place-pop,
+  .road-place-pop,
+  .piece-place-ripple,
+  .vp-popup-badge {
     animation: none;
   }
 }

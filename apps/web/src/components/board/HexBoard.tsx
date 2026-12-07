@@ -22,8 +22,14 @@ import { TileHighlight } from "../../animations/TileHighlight.js";
 import type {
   HexScreenBridge,
   PlacedPiecesAnimState,
+  RobberGlideState,
   TileHighlightState,
 } from "../../animations/animation-types.js";
+import {
+  computeArcControlPoint,
+  easeInOutCubic,
+  evalQuadraticBezier,
+} from "../../animations/animation-utils.js";
 import {
   HEX_SIZE,
   axialToPixel,
@@ -52,6 +58,7 @@ interface HexBoardProps {
   producingHexIds?: ReadonlySet<string>;
   tileHighlight?: TileHighlightState | null;
   placedPieces?: PlacedPiecesAnimState | null;
+  robberAnim?: RobberGlideState | null;
   onSelect: (selection: BoardSelection) => void;
   onPlaceSettlement?: (vertexId: VertexId) => void;
   onPlaceRoad?: (edgeId: EdgeId) => void;
@@ -83,6 +90,7 @@ export function HexBoard({
   producingHexIds,
   tileHighlight = null,
   placedPieces = null,
+  robberAnim = null,
   onSelect,
   onPlaceSettlement,
   onPlaceRoad,
@@ -163,6 +171,7 @@ export function HexBoard({
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const worldGroupRef = useRef<SVGGElement | null>(null);
+  const robberGroupRef = useRef<SVGGElement | null>(null);
 
   useEffect(() => {
     if (!onRegisterBridge) {
@@ -294,6 +303,73 @@ export function HexBoard({
     }
     return map;
   }, [gameView?.players]);
+
+  const activeRobberHexId = gameView?.board.robberHexId ?? board.robberHexId;
+  const activeRobberCenter = activeRobberHexId
+    ? hexCenterById.get(activeRobberHexId) ?? null
+    : null;
+
+  useEffect(() => {
+    const group = robberGroupRef.current;
+    if (!group || !activeRobberCenter) {
+      return;
+    }
+
+    if (!robberAnim || robberAnim.durationMs <= 0) {
+      group.setAttribute(
+        "transform",
+        `translate(${activeRobberCenter.x.toFixed(2)}, ${(activeRobberCenter.y - 1).toFixed(2)})`,
+      );
+      return;
+    }
+
+    const fromCenter = hexCenterById.get(robberAnim.fromHexId);
+    const toCenter = hexCenterById.get(robberAnim.toHexId);
+    if (!fromCenter || !toCenter) {
+      group.setAttribute(
+        "transform",
+        `translate(${activeRobberCenter.x.toFixed(2)}, ${(activeRobberCenter.y - 1).toFixed(2)})`,
+      );
+      return;
+    }
+
+    const startTime = performance.now();
+    const ctrl = computeArcControlPoint(fromCenter, toCenter, 0);
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      const rawT = Math.min(
+        1,
+        Math.max(0, (now - startTime) / Math.max(1, robberAnim.durationMs)),
+      );
+      const eased = easeInOutCubic(rawT);
+      const pos = evalQuadraticBezier(fromCenter, ctrl, toCenter, eased);
+      const scale = 1 + Math.sin(rawT * Math.PI) * 0.22;
+      group.setAttribute(
+        "transform",
+        `translate(${pos.x.toFixed(2)}, ${(pos.y - 1).toFixed(2)}) scale(${scale.toFixed(3)})`,
+      );
+      if (rawT < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        group.setAttribute(
+          "transform",
+          `translate(${toCenter.x.toFixed(2)}, ${(toCenter.y - 1).toFixed(2)})`,
+        );
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+      }
+      group.setAttribute(
+        "transform",
+        `translate(${activeRobberCenter.x.toFixed(2)}, ${(activeRobberCenter.y - 1).toFixed(2)})`,
+      );
+    };
+  }, [robberAnim, activeRobberCenter, hexCenterById]);
 
   const viewerColorHex = gameView
     ? (playerColorById.get(gameView.viewerPlayerId) ?? "#c2442c")
@@ -538,26 +614,6 @@ export function HexBoard({
                     </>
                   )}
 
-                  {isRobber && (
-                    <g transform="translate(0, -1)" aria-label="Ladrón" data-robber-hex={hex.id}>
-                      <ellipse cx="0" cy="14" rx="9" ry="4" fill="#2c2a29" />
-                      <path
-                        d="M-6,13 L-4,-3 L4,-3 L6,13 Z"
-                        fill="#3b3836"
-                        stroke="#f8f2e4"
-                        strokeWidth="1.2"
-                      />
-                      <circle
-                        cx="0"
-                        cy="-7"
-                        r="5.5"
-                        fill="#3b3836"
-                        stroke="#f8f2e4"
-                        strokeWidth="1.2"
-                      />
-                    </g>
-                  )}
-
                   {isMoveRobberPhase && legalRobberHexSet.has(hex.id) && (
                     <circle
                       cx="0"
@@ -578,6 +634,32 @@ export function HexBoard({
                 </g>
               );
             })}
+
+            {activeRobberHexId && activeRobberCenter && (
+              <g
+                ref={robberGroupRef}
+                transform={`translate(${activeRobberCenter.x.toFixed(2)}, ${(activeRobberCenter.y - 1).toFixed(2)})`}
+                aria-label="Ladrón"
+                data-robber-hex={activeRobberHexId}
+                pointerEvents="none"
+              >
+                <ellipse cx="0" cy="14" rx="9" ry="4" fill="#2c2a29" />
+                <path
+                  d="M-6,13 L-4,-3 L4,-3 L6,13 Z"
+                  fill="#3b3836"
+                  stroke="#f8f2e4"
+                  strokeWidth="1.2"
+                />
+                <circle
+                  cx="0"
+                  cy="-7"
+                  r="5.5"
+                  fill="#3b3836"
+                  stroke="#f8f2e4"
+                  strokeWidth="1.2"
+                />
+              </g>
+            )}
           </g>
 
           {/* Capa 5: Aristas interactivas y resaltado legal */}
