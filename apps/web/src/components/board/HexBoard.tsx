@@ -18,7 +18,11 @@ import type {
   PlayerColor,
   PlayerViewDto,
 } from "@catan/protocol";
-import type { HexScreenBridge } from "../../animations/animation-types.js";
+import { TileHighlight } from "../../animations/TileHighlight.js";
+import type {
+  HexScreenBridge,
+  TileHighlightState,
+} from "../../animations/animation-types.js";
 import {
   HEX_SIZE,
   axialToPixel,
@@ -45,6 +49,7 @@ interface HexBoardProps {
   selection: BoardSelection;
   buildMode?: BuildMode;
   producingHexIds?: ReadonlySet<string>;
+  tileHighlight?: TileHighlightState | null;
   onSelect: (selection: BoardSelection) => void;
   onPlaceSettlement?: (vertexId: VertexId) => void;
   onPlaceRoad?: (edgeId: EdgeId) => void;
@@ -74,6 +79,7 @@ export function HexBoard({
   selection,
   buildMode = "none",
   producingHexIds,
+  tileHighlight = null,
   onSelect,
   onPlaceSettlement,
   onPlaceRoad,
@@ -444,6 +450,11 @@ export function HexBoard({
                 gameView?.board.robberHexId ?? board.robberHexId;
               const isRobber = activeRobberHexId === hex.id;
               const isProducing = producingHexIds?.has(hex.id) ?? false;
+              const isRolledNumber =
+                !isRobber &&
+                tileHighlight !== null &&
+                hex.numberToken !== null &&
+                hex.numberToken === tileHighlight.rolledNumber;
               const isHot = hex.numberToken === 6 || hex.numberToken === 8;
               const pips =
                 hex.numberToken !== null
@@ -455,17 +466,10 @@ export function HexBoard({
                   key={hex.id}
                   transform={`translate(${center.x.toFixed(2)}, ${center.y.toFixed(2)})`}
                 >
-                  {isProducing && (
-                    <circle
-                      className="hex-producing-ring"
-                      cx="0"
-                      cy="0"
-                      r="29"
-                      fill="rgba(255, 214, 98, 0.22)"
-                      stroke="#ffd166"
-                      strokeWidth="3.5"
-                    />
-                  )}
+                  <TileHighlight
+                    isRolledNumber={isRolledNumber}
+                    isProducing={isProducing}
+                  />
                   {hex.numberToken !== null && (
                     <>
                       <circle
