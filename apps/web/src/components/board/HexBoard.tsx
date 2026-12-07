@@ -10,6 +10,7 @@ import {
 import { NUMBER_PIPS } from "@catan/engine";
 import {
   type EdgeId,
+  type HexId,
   type VertexId,
   buildBoardTopology,
 } from "@catan/geometry";
@@ -50,6 +51,8 @@ interface HexBoardProps {
   onBuildRoad?: (edgeId: EdgeId) => void;
   onBuildSettlement?: (vertexId: VertexId) => void;
   onBuildCity?: (vertexId: VertexId) => void;
+  onMoveRobber?: (hexId: HexId) => void;
+  onPlaceFreeRoad?: (edgeId: EdgeId) => void;
 }
 
 const MIN_ZOOM = 0.55;
@@ -76,6 +79,8 @@ export function HexBoard({
   onBuildRoad,
   onBuildSettlement,
   onBuildCity,
+  onMoveRobber,
+  onPlaceFreeRoad,
 }: HexBoardProps) {
   const landHexes = useMemo(
     () => board.hexes.filter((h) => h.terrain !== "sea"),
@@ -239,6 +244,15 @@ export function HexBoard({
   const isSetupPhase =
     gameView?.phase === "SETUP_FORWARD" || gameView?.phase === "SETUP_REVERSE";
   const isMainPhase = gameView?.phase === "MAIN";
+  const isRoadBuildingPhase = gameView?.phase === "ROAD_BUILDING";
+  const isMoveRobberPhase = gameView?.phase === "MOVE_ROBBER";
+
+  const legalRobberHexSet = useMemo(() => {
+    if (isMoveRobberPhase) {
+      return new Set<HexId>(gameView?.legalRobberHexes ?? []);
+    }
+    return new Set<HexId>();
+  }, [isMoveRobberPhase, gameView?.legalRobberHexes]);
 
   const legalVertexSet = useMemo(() => {
     if (isSetupPhase) {
@@ -267,11 +281,18 @@ export function HexBoard({
     if (isSetupPhase) {
       return new Set<EdgeId>(gameView?.legalEdges ?? []);
     }
-    if (isMainPhase && buildMode === "road") {
+    if ((isMainPhase && buildMode === "road") || isRoadBuildingPhase) {
       return new Set<EdgeId>(gameView?.legalRoadEdges ?? []);
     }
     return new Set<EdgeId>();
-  }, [isSetupPhase, isMainPhase, buildMode, gameView?.legalEdges, gameView?.legalRoadEdges]);
+  }, [
+    isSetupPhase,
+    isMainPhase,
+    isRoadBuildingPhase,
+    buildMode,
+    gameView?.legalEdges,
+    gameView?.legalRoadEdges,
+  ]);
 
   return (
     <div className="board-stage" data-testid="hex-board-stage">
@@ -464,7 +485,7 @@ export function HexBoard({
                   )}
 
                   {isRobber && (
-                    <g transform="translate(0, -1)" aria-label="Ladrón">
+                    <g transform="translate(0, -1)" aria-label="Ladrón" data-robber-hex={hex.id}>
                       <ellipse cx="0" cy="14" rx="9" ry="4" fill="#2c2a29" />
                       <path
                         d="M-6,13 L-4,-3 L4,-3 L6,13 Z"
@@ -481,6 +502,24 @@ export function HexBoard({
                         strokeWidth="1.2"
                       />
                     </g>
+                  )}
+
+                  {isMoveRobberPhase && legalRobberHexSet.has(hex.id) && (
+                    <circle
+                      cx="0"
+                      cy="0"
+                      r="25"
+                      fill="rgba(184, 41, 29, 0.2)"
+                      stroke="#ffd166"
+                      strokeWidth="2.8"
+                      strokeDasharray="5 3"
+                      style={{ cursor: "pointer" }}
+                      data-legal-robber-hex={hex.id}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onMoveRobber?.(hex.id);
+                      }}
+                    />
                   )}
                 </g>
               );
@@ -551,6 +590,8 @@ export function HexBoard({
                       }
                       if (isSetupPhase && onPlaceRoad) {
                         onPlaceRoad(eId);
+                      } else if (isRoadBuildingPhase && onPlaceFreeRoad) {
+                        onPlaceFreeRoad(eId);
                       } else if (isMainPhase && buildMode === "road" && onBuildRoad) {
                         onBuildRoad(eId);
                       }

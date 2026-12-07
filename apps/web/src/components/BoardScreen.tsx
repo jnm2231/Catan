@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type EdgeId, type VertexId, buildBoardTopology } from "@catan/geometry";
+import {
+  type EdgeId,
+  type HexId,
+  type VertexId,
+  buildBoardTopology,
+} from "@catan/geometry";
 import type {
   BoardStateDto,
   PlayerColor,
@@ -17,7 +22,9 @@ import {
   setSoundEnabled,
 } from "../lib/sound.js";
 import { useRoomStore } from "../store/useRoomStore.js";
+import { DevCardsPanel } from "./DevCardsPanel.js";
 import { PlayerColorSymbol } from "./PlayerColorSymbol.js";
+import { RobberPanel } from "./RobberPanel.js";
 import { TradePanel } from "./TradePanel.js";
 import {
   type BoardSelection,
@@ -224,6 +231,14 @@ export function BoardScreen({
     setBuildMode("none");
   };
 
+  const handleMoveRobber = (hexId: HexId) => {
+    sendGameAction({ type: "MOVE_ROBBER", hexId });
+  };
+
+  const handlePlaceFreeRoad = (edgeId: EdgeId) => {
+    sendGameAction({ type: "PLACE_FREE_ROAD", edgeId });
+  };
+
   const handleLeave = () => {
     leaveRoomPermanently();
     onLeaveRoom();
@@ -235,6 +250,28 @@ export function BoardScreen({
     if (gameView.phase === "FINISHED") {
       turnHeadline = `¡Victoria de ${winnerPlayer?.name ?? "jugador"} con ${winnerPlayer?.victoryPoints ?? gameView.victoryPointsToWin} PV!`;
       phasePillText = `Finalizada · Turno ${gameView.turnNumber}`;
+    } else if (gameView.phase === "DISCARD") {
+      const myDiscard = gameView.pendingDiscards[session.playerId];
+      turnHeadline =
+        myDiscard !== undefined
+          ? `¡Salió un 7! Descarta ${myDiscard} cartas en el panel lateral`
+          : "¡Salió un 7! Esperando a que los jugadores con >7 cartas descarten";
+      phasePillText = `Turno ${gameView.turnNumber} · Descartes`;
+    } else if (gameView.phase === "MOVE_ROBBER") {
+      turnHeadline = isMyTurn
+        ? "Mueve al ladrón haciendo clic en otra loseta terrestre resaltada"
+        : `Turno de ${activePlayer?.name ?? ""} — moviendo al ladrón...`;
+      phasePillText = `Turno ${gameView.turnNumber} · Ladrón`;
+    } else if (gameView.phase === "STEAL_ROBBER") {
+      turnHeadline = isMyTurn
+        ? "Elige a un rival adyacente al ladrón para robarle 1 carta"
+        : `Turno de ${activePlayer?.name ?? ""} — eligiendo víctima del ladrón...`;
+      phasePillText = `Turno ${gameView.turnNumber} · Robo`;
+    } else if (gameView.phase === "ROAD_BUILDING") {
+      turnHeadline = isMyTurn
+        ? `Construcción de Carreteras: coloca ${gameView.freeRoadsRemaining} camino(s) gratis en el tablero`
+        : `Turno de ${activePlayer?.name ?? ""} — colocando caminos gratis...`;
+      phasePillText = `Turno ${gameView.turnNumber} · Carreteras`;
     } else if (gameView.phase === "PRE_ROLL") {
       turnHeadline = isMyTurn
         ? "Tu turno: tira los dados para producir recursos"
@@ -353,40 +390,72 @@ export function BoardScreen({
 
       {gameView?.phase === "FINISHED" && (
         <section className="victory-banner" data-testid="victory-banner">
-          <div className="victory-banner-main">
-            {winnerPlayer && (
-              <PlayerColorSymbol
-                color={asPlayerColor(winnerPlayer.color)}
-                size={36}
-              />
-            )}
-            <div>
-              <h2 style={{ margin: 0, fontSize: "1.2rem" }}>
-                ¡{winnerPlayer?.name ?? "Ganador"} gana la partida!
-              </h2>
-              <p className="field-hint" style={{ margin: "0.2rem 0 0" }}>
-                Alcanzó {winnerPlayer?.victoryPoints ?? gameView.victoryPointsToWin}{" "}
-                de {gameView.victoryPointsToWin} PV objetivo en el turno{" "}
-                {gameView.turnNumber}.
-              </p>
+          <div className="victory-banner-top">
+            <div className="victory-banner-main">
+              {winnerPlayer && (
+                <PlayerColorSymbol
+                  color={asPlayerColor(winnerPlayer.color)}
+                  size={36}
+                />
+              )}
+              <div>
+                <h2 style={{ margin: 0, fontSize: "1.2rem" }}>
+                  ¡{winnerPlayer?.name ?? "Ganador"} gana la partida!
+                </h2>
+                <p className="field-hint" style={{ margin: "0.2rem 0 0" }}>
+                  Alcanzó {winnerPlayer?.victoryPoints ?? gameView.victoryPointsToWin}{" "}
+                  de {gameView.victoryPointsToWin} PV reglamentarios en el turno{" "}
+                  {gameView.turnNumber}.
+                </p>
+              </div>
             </div>
+            {isHost && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={returnToLobby}
+              >
+                Volver al lobby
+              </button>
+            )}
           </div>
-          <div className="victory-standings">
-            {standings.map((p, idx) => (
-              <span key={p.playerId} className="victory-rank-pill">
-                #{idx + 1} {p.name}: {p.victoryPoints} PV
-              </span>
-            ))}
+          <div className="victory-table-wrap">
+            <table className="victory-table" data-testid="victory-breakdown-table">
+              <thead>
+                <tr>
+                  <th>Jugador</th>
+                  <th>Poblados</th>
+                  <th>Ciudades</th>
+                  <th>Gran Ruta</th>
+                  <th>Gran Ejército</th>
+                  <th>Cartas PV</th>
+                  <th>Total PV</th>
+                </tr>
+              </thead>
+              <tbody>
+                {standings.map((p, idx) => (
+                  <tr
+                    key={p.playerId}
+                    className={
+                      p.playerId === gameView.winnerPlayerId ? "is-winner" : ""
+                    }
+                  >
+                    <td>
+                      #{idx + 1} {p.name}
+                    </td>
+                    <td>{p.settlementCount}</td>
+                    <td>{p.cityCount * 2}</td>
+                    <td>{p.hasLongestRoad ? "+2" : "0"}</td>
+                    <td>{p.hasLargestArmy ? "+2" : "0"}</td>
+                    <td>{p.revealedVpCards}</td>
+                    <td>
+                      <strong>{p.victoryPoints} PV</strong>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          {isHost && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={returnToLobby}
-            >
-              Volver al lobby
-            </button>
-          )}
         </section>
       )}
 
@@ -404,10 +473,19 @@ export function BoardScreen({
             onBuildRoad={handleBuildRoad}
             onBuildSettlement={handleBuildSettlement}
             onBuildCity={handleBuildCity}
+            onMoveRobber={handleMoveRobber}
+            onPlaceFreeRoad={handlePlaceFreeRoad}
           />
         </div>
 
         <aside className="board-sidebar">
+          {gameView && (
+            <RobberPanel
+              gameView={gameView}
+              isMyTurn={isMyTurn}
+              onSendAction={sendGameAction}
+            />
+          )}
           {gameView && isPlayPhase && (
             <section
               className="lobby-card compact-card"
@@ -555,7 +633,7 @@ export function BoardScreen({
               data-testid="my-hand-panel"
             >
               <h3 style={{ margin: "0 0 0.45rem", fontSize: "1rem" }}>
-                Tu mano y banco ({meInGame.victoryPoints}/
+                Tu mano y banco ({gameView.myTotalVictoryPoints}/
                 {gameView.victoryPointsToWin} PV)
               </h3>
               <div className="resources-grid">
@@ -587,6 +665,14 @@ export function BoardScreen({
                 <span>Ciudades: {meInGame.pieceSupply.cities}</span>
               </div>
             </section>
+          )}
+
+          {gameView && (
+            <DevCardsPanel
+              gameView={gameView}
+              isMyTurn={isMyTurn}
+              onSendAction={sendGameAction}
+            />
           )}
 
           {gameView && (
@@ -623,6 +709,14 @@ export function BoardScreen({
                   seatIndex: p.seatIndex,
                   resourceCount: 0,
                   pieceSupply: { roads: 15, settlements: 5, cities: 4 },
+                  devCardCount: 0,
+                  knightsPlayed: 0,
+                  roadLength: 0,
+                  settlementCount: 0,
+                  cityCount: 0,
+                  hasLongestRoad: false,
+                  hasLargestArmy: false,
+                  revealedVpCards: 0,
                   victoryPoints: 0,
                 }))).map((p) => {
                 const isActive = gameView?.activePlayerId === p.playerId;
@@ -642,10 +736,23 @@ export function BoardScreen({
                       {isActive && gameView?.phase !== "FINISHED" && (
                         <span className="badge badge-host">Turno</span>
                       )}
+                      {p.hasLongestRoad && (
+                        <span className="award-badge award-road" title="Gran Ruta Comercial">
+                          Ruta +2
+                        </span>
+                      )}
+                      {p.hasLargestArmy && (
+                        <span className="award-badge award-army" title="Gran Ejército">
+                          Ejército +2
+                        </span>
+                      )}
                     </span>
                     <span className="compact-player-stats">
                       <span>{p.victoryPoints} PV</span>
                       <span>{p.resourceCount} cartas</span>
+                      <span title="Caballeros jugados / Ruta máxima">
+                        ({p.knightsPlayed}C · {p.roadLength}R)
+                      </span>
                       <span
                         className={`presence-tag ${isConnected ? "online" : "offline"}`}
                       >
