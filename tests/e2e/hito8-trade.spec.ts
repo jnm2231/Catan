@@ -55,6 +55,10 @@ async function rollToMain(activePage: Page, allPages: Page[]) {
 }
 
 async function readHand(page: Page): Promise<Record<ResourceKey, number>> {
+  await expect(page.getByTestId("my-hand-panel")).toHaveAttribute(
+    "data-animating-resources",
+    "false",
+  );
   return await page.evaluate(() => {
     const keys = ["lumber", "brick", "wool", "grain", "ore"] as const;
     const out = { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 0 };

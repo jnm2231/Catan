@@ -516,10 +516,16 @@ export function BoardScreen({
           const isActive = gameView?.activePlayerId === p.playerId;
           const isSelf = p.playerId === session.playerId;
           const isConnected = connectedById.get(p.playerId) ?? true;
+          const cardPulse = anim.playerCardPulses[p.playerId] ?? 0;
+          const displayedCards = anim.getDisplayedPlayerCardCount(
+            p.playerId,
+            p.resourceCount,
+          );
           return (
             <article
               key={p.playerId}
               data-testid={`game-player-${p.name}`}
+              data-player-id={p.playerId}
               className={`player-strip-card ${isSelf ? "is-self" : ""} ${
                 isActive && gameView?.phase !== "FINISHED"
                   ? "is-active-turn"
@@ -548,7 +554,14 @@ export function BoardScreen({
                   <strong>{p.victoryPoints} PV</strong>
                 </span>
                 <span>·</span>
-                <span>{p.resourceCount} cartas</span>
+                <span
+                  key={cardPulse}
+                  className={`player-card-count ${
+                    cardPulse > 0 ? "is-counter-pop" : ""
+                  }`}
+                >
+                  {displayedCards} cartas
+                </span>
                 <span>·</span>
                 <span title="Caballeros jugados / Ruta máxima">
                   ({p.knightsPlayed}C · {p.roadLength}R)

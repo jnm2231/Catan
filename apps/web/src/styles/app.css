@@ -2319,7 +2319,9 @@
   justify-content: center;
 }
 
-.resource-qty.is-counter-pop {
+.resource-qty.is-counter-pop,
+.player-card-count.is-counter-pop {
+  display: inline-block;
   animation: counterPop 0.34s ease-out;
 }
 
