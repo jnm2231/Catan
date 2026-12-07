@@ -18,52 +18,113 @@ const PORT_RATIO: Record<PortKind, string> = {
   ore: "2:1",
 };
 
-function PortResourceIcon({ kind }: { kind: PortKind }) {
+function PortResourceIcon({ kind }: { kind: Exclude<PortKind, "generic"> }) {
   switch (kind) {
     case "lumber":
       return (
-        <g transform="translate(8, 0)">
-          <polygon points="0,-5 -4.5,2.5 4.5,2.5" fill="#276e49" />
-          <rect x="-1" y="2.5" width="2" height="2.5" fill="#5c3d28" />
+        <g transform="translate(9.5, 0)">
+          {/* Stacked wooden logs */}
+          <path
+            d="M-3,-4 L4,-2.5 A1.6,1.8 0 0 1 3.6,1 L-3.4,-0.5 Z"
+            fill="#8b5529"
+            stroke="#42250e"
+            strokeWidth="0.7"
+            strokeLinejoin="round"
+          />
+          <ellipse cx="-3.2" cy="-2.2" rx="1.6" ry="1.8" fill="#e4c391" stroke="#42250e" strokeWidth="0.7" />
+          <path
+            d="M-4,0.5 L3,2 A1.7,1.9 0 0 1 2.6,5.5 L-4.4,4 Z"
+            fill="#9b6130"
+            stroke="#42250e"
+            strokeWidth="0.7"
+            strokeLinejoin="round"
+          />
+          <ellipse cx="-4.2" cy="2.2" rx="1.7" ry="1.9" fill="#edd0a3" stroke="#42250e" strokeWidth="0.7" />
         </g>
       );
     case "brick":
       return (
-        <g transform="translate(8, 0)">
-          <rect x="-5" y="-3.5" width="10" height="7" rx="1" fill="#b85a3a" />
-          <line x1="-5" y1="0" x2="5" y2="0" stroke="#f8f2e4" strokeWidth="0.9" />
-          <line x1="0" y1="-3.5" x2="0" y2="0" stroke="#f8f2e4" strokeWidth="0.9" />
-          <line x1="-2.5" y1="0" x2="-2.5" y2="3.5" stroke="#f8f2e4" strokeWidth="0.9" />
-          <line x1="2.5" y1="0" x2="2.5" y2="3.5" stroke="#f8f2e4" strokeWidth="0.9" />
+        <g transform="translate(9.5, 0)">
+          {/* 3D isometric terracotta brick */}
+          <polygon
+            points="-5,-0.5 0,-3.5 5,-1 0,2"
+            fill="#de7854"
+            stroke="#5a2414"
+            strokeWidth="0.7"
+            strokeLinejoin="round"
+          />
+          <polygon
+            points="-5,-0.5 0,2 0,5.2 -5,2.7"
+            fill="#c25232"
+            stroke="#5a2414"
+            strokeWidth="0.7"
+            strokeLinejoin="round"
+          />
+          <polygon
+            points="0,2 5,-1 5,2.2 0,5.2"
+            fill="#98391e"
+            stroke="#5a2414"
+            strokeWidth="0.7"
+            strokeLinejoin="round"
+          />
         </g>
       );
     case "wool":
       return (
-        <g transform="translate(8, 0)">
-          <circle cx="-2.2" cy="0.5" r="2.6" fill="#79ac54" />
-          <circle cx="2" cy="0.5" r="2.6" fill="#79ac54" />
-          <circle cx="0" cy="-1.8" r="2.7" fill="#8cc063" />
+        <g transform="translate(9.5, 0)">
+          {/* Fluffy white wool fleece cloud */}
+          <path
+            d="M-3.5,3.8 C-5.2,3.8 -6,2.4 -5.4,1 C-5.8,-0.5 -4.4,-1.8 -3,-1.7 C-2.4,-3.4 -0.4,-4.2 1,-3.2 C2.6,-3.8 4.4,-2.8 4.4,-1.1 C5.8,-0.7 6,1 5.2,2.2 C5.4,3.5 4.2,4 2.8,3.8 Z"
+            fill="#ffffff"
+            stroke="#4c5749"
+            strokeWidth="0.8"
+            strokeLinejoin="round"
+          />
         </g>
       );
     case "grain":
       return (
-        <g transform="translate(8, 0)" stroke="#c78a14" strokeWidth="1.3" strokeLinecap="round">
-          <line x1="0" y1="4.5" x2="0" y2="-4.5" />
-          <path d="M0,-1 L-3,-3.5 M0,1.5 L-3,-1 M0,-1 L3,-3.5 M0,1.5 L3,-1" />
+        <g transform="translate(9.5, 0)">
+          {/* Golden wheat sheaf */}
+          <g stroke="#8e5e10" strokeWidth="0.85" strokeLinecap="round">
+            <path d="M0,5 L0,-3.5" />
+            <path d="M-0.7,4.5 Q-1,0.5 -3,-3" fill="none" />
+            <path d="M0.7,4.5 Q1,0.5 3,-3" fill="none" />
+          </g>
+          <g fill="#ebb12d" stroke="#754b07" strokeWidth="0.55">
+            <ellipse cx="0" cy="-3.8" rx="1.1" ry="1.8" />
+            <ellipse cx="-2.2" cy="-2.1" rx="1" ry="1.5" transform="rotate(-22 -2.2 -2.1)" />
+            <ellipse cx="2.2" cy="-2.1" rx="1" ry="1.5" transform="rotate(22 2.2 -2.1)" />
+            <ellipse cx="-1.6" cy="0.3" rx="1" ry="1.4" transform="rotate(-25 -1.6 0.3)" />
+            <ellipse cx="1.6" cy="0.3" rx="1" ry="1.4" transform="rotate(25 1.6 0.3)" />
+          </g>
         </g>
       );
     case "ore":
       return (
-        <g transform="translate(8, 0)">
-          <polygon points="-4,3.5 -1.5,-4 1.5,-1 4,3.5" fill="#5b6673" />
-          <polygon points="-1.5,-4 0,-2 1.5,-1 0.5,3.5 -4,3.5" fill="#7c8896" />
-        </g>
-      );
-    case "generic":
-      return (
-        <g transform="translate(8, 0)">
-          <circle cx="0" cy="0" r="4.2" fill="none" stroke="#1c4c6b" strokeWidth="1.2" />
-          <polygon points="0,-3.2 1.1,0 0,3.2 -1.1,0" fill="#c25432" />
+        <g transform="translate(9.5, 0)">
+          {/* Clustered faceted grey ore boulders */}
+          <polygon
+            points="-2,-0.5 0,-4.5 3.5,-3 4.5,0.5 1.5,2"
+            fill="#88929c"
+            stroke="#343b42"
+            strokeWidth="0.7"
+            strokeLinejoin="round"
+          />
+          <polygon
+            points="-5,3.5 -3.5,-0.5 0,-1 1,2.5 -1,4.5 -4.2,4.5"
+            fill="#6d7680"
+            stroke="#343b42"
+            strokeWidth="0.7"
+            strokeLinejoin="round"
+          />
+          <polygon
+            points="0.2,4 1.5,0.8 4.8,0.8 5.6,3.2 3.8,4.8 0.8,4.8"
+            fill="#9aa4ae"
+            stroke="#343b42"
+            strokeWidth="0.7"
+            strokeLinejoin="round"
+          />
         </g>
       );
   }
@@ -163,27 +224,54 @@ export function PortAsset({ id, kind, pA, pB, seaCenter }: PortAssetProps) {
 
       {/* Cartel integrado de intercambio del puerto (siempre horizontal y legible) */}
       <g transform={`translate(${plaqueX.toFixed(2)}, ${plaqueY.toFixed(2)})`}>
-        <rect
-          x="-19"
-          y="-10.5"
-          width="38"
-          height="21"
-          rx="6"
-          fill="#f8f2e4"
-          stroke="#5c3b1e"
-          strokeWidth="1.8"
-        />
-        <text
-          x="-6.5"
-          y="3.5"
-          textAnchor="middle"
-          fontSize="10"
-          fontWeight="800"
-          fill="#1f2428"
-        >
-          {PORT_RATIO[kind]}
-        </text>
-        <PortResourceIcon kind={kind} />
+        {kind === "generic" ? (
+          <>
+            <rect
+              x="-15"
+              y="-10.5"
+              width="30"
+              height="21"
+              rx="6"
+              fill="#f8f2e4"
+              stroke="#5c3b1e"
+              strokeWidth="1.8"
+            />
+            <text
+              x="0"
+              y="3.5"
+              textAnchor="middle"
+              fontSize="10.5"
+              fontWeight="800"
+              fill="#1f2428"
+            >
+              {PORT_RATIO[kind]}
+            </text>
+          </>
+        ) : (
+          <>
+            <rect
+              x="-20"
+              y="-10.5"
+              width="40"
+              height="21"
+              rx="6"
+              fill="#f8f2e4"
+              stroke="#5c3b1e"
+              strokeWidth="1.8"
+            />
+            <text
+              x="-7.5"
+              y="3.5"
+              textAnchor="middle"
+              fontSize="10"
+              fontWeight="800"
+              fill="#1f2428"
+            >
+              {PORT_RATIO[kind]}
+            </text>
+            <PortResourceIcon kind={kind} />
+          </>
+        )}
       </g>
     </g>
   );

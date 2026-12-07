@@ -22,6 +22,7 @@ import {
   setSoundEnabled,
 } from "../lib/sound.js";
 import { useRoomStore } from "../store/useRoomStore.js";
+import { BuildingCostsPanel } from "./BuildingCostsPanel.js";
 import { DevCardsPanel } from "./DevCardsPanel.js";
 import { PlayerColorSymbol } from "./PlayerColorSymbol.js";
 import { RobberPanel } from "./RobberPanel.js";
@@ -32,6 +33,12 @@ import {
   HexBoard,
 } from "./board/HexBoard.js";
 import { PORT_LABELS_ES, TERRAIN_LABELS_ES } from "./board/TerrainArt.js";
+import {
+  BuildingIcon,
+  PipDieFace,
+  ResourceIcon,
+  SectionIcon,
+} from "./icons/GameIcons.js";
 
 interface BoardScreenProps {
   room: RoomInfo;
@@ -460,22 +467,75 @@ export function BoardScreen({
       )}
 
       <div className="board-workspace">
-        <div className="board-stage-wrapper">
-          <HexBoard
-            board={board}
-            gameView={gameView}
-            selection={selection}
-            buildMode={buildMode}
-            producingHexIds={producingHexIds}
-            onSelect={setSelection}
-            onPlaceSettlement={handlePlaceSettlement}
-            onPlaceRoad={handlePlaceRoad}
-            onBuildRoad={handleBuildRoad}
-            onBuildSettlement={handleBuildSettlement}
-            onBuildCity={handleBuildCity}
-            onMoveRobber={handleMoveRobber}
-            onPlaceFreeRoad={handlePlaceFreeRoad}
-          />
+        <div className="board-main-column">
+          <div className="board-stage-wrapper">
+            <HexBoard
+              board={board}
+              gameView={gameView}
+              selection={selection}
+              buildMode={buildMode}
+              producingHexIds={producingHexIds}
+              onSelect={setSelection}
+              onPlaceSettlement={handlePlaceSettlement}
+              onPlaceRoad={handlePlaceRoad}
+              onBuildRoad={handleBuildRoad}
+              onBuildSettlement={handleBuildSettlement}
+              onBuildCity={handleBuildCity}
+              onMoveRobber={handleMoveRobber}
+              onPlaceFreeRoad={handlePlaceFreeRoad}
+            />
+          </div>
+
+          {gameView && meInGame && (
+            <section
+              className="lobby-card compact-card resource-bar-panel"
+              data-testid="my-hand-panel"
+            >
+              <div className="resource-bar-grid">
+                {RESOURCE_ORDER.map((res) => (
+                  <div
+                    key={res.key}
+                    className={`resource-chip resource-bar-card res-${res.key}`}
+                    data-testid={`my-resource-${res.key}`}
+                    title={res.label}
+                  >
+                    <ResourceIcon kind={res.key} size={34} />
+                    <div className="resource-bar-info">
+                      <span className="resource-bar-name">{res.label}</span>
+                      <span className="resource-qty">
+                        {gameView.myResources[res.key]}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="resource-bar-meta">
+                <span className="resource-meta-pv">
+                  PV:{" "}
+                  <strong>
+                    {gameView.myTotalVictoryPoints}/
+                    {gameView.victoryPointsToWin}
+                  </strong>
+                </span>
+                <span className="supply-row-inline">
+                  <span>Poblados: {meInGame.pieceSupply.settlements}</span>
+                  <span>·</span>
+                  <span>Caminos: {meInGame.pieceSupply.roads}</span>
+                  <span>·</span>
+                  <span>Ciudades: {meInGame.pieceSupply.cities}</span>
+                </span>
+                <span className="bank-summary-inline" data-testid="bank-summary">
+                  <strong>Banco:</strong>{" "}
+                  {RESOURCE_ORDER.map(
+                    (res) => `${res.short} ${gameView.bank[res.key]}`,
+                  ).join(" · ")}
+                </span>
+              </div>
+            </section>
+          )}
+
+          <BuildingCostsPanel />
         </div>
 
         <aside className="board-sidebar">
@@ -486,23 +546,53 @@ export function BoardScreen({
               onSendAction={sendGameAction}
             />
           )}
+
           {gameView && isPlayPhase && (
             <section
               className="lobby-card compact-card"
               data-testid="turn-controls"
             >
-              <div className="turn-controls-top">
+              <div className="panel-heading-row" style={{ marginBottom: "0.55rem" }}>
+                <SectionIcon kind="dice" size={18} />
+                <h3 className="panel-section-title">Tirada de dados</h3>
+              </div>
+
+              <div className="dice-stage">
                 <div className="dice-readout" data-testid="dice-readout">
                   {gameView.lastRoll ? (
                     <>
-                      <span className="die-face">{gameView.lastRoll.die1}</span>
-                      <span className="die-face">{gameView.lastRoll.die2}</span>
-                      <span className="dice-total">
-                        = {gameView.lastRoll.total}
+                      <PipDieFace value={gameView.lastRoll.die1} />
+                      <PipDieFace value={gameView.lastRoll.die2} />
+                      <span className="dice-equals">=</span>
+                      <span className="dice-total-box">
+                        {gameView.lastRoll.total}
                       </span>
                     </>
                   ) : (
                     <span className="field-hint">Sin tirada aún (--)</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="dice-footer-row">
+                <div className="roll-history" data-testid="roll-history">
+                  {gameView.rollHistory.length > 0 && (
+                    <>
+                      <span className="roll-history-label">Últimas tiradas:</span>
+                      <div className="roll-history-pills">
+                        {[...gameView.rollHistory]
+                          .slice(-4)
+                          .reverse()
+                          .map((r) => (
+                            <span
+                              key={`${r.turnNumber}-${r.rolledBy}-${r.die1}-${r.die2}`}
+                              className={`roll-pill ${r.total === 7 ? "is-seven" : ""}`}
+                            >
+                              T{r.turnNumber}: {r.total}
+                            </span>
+                          ))}
+                      </div>
+                    </>
                   )}
                 </div>
 
@@ -531,141 +621,108 @@ export function BoardScreen({
                   )}
                 </div>
               </div>
-
-              {gameView.rollHistory.length > 0 && (
-                <div className="roll-history" data-testid="roll-history">
-                  <span className="roll-history-label">Últimas:</span>
-                  <div className="roll-history-pills">
-                    {[...gameView.rollHistory]
-                      .slice(-6)
-                      .reverse()
-                      .map((r) => (
-                        <span
-                          key={`${r.turnNumber}-${r.rolledBy}-${r.die1}-${r.die2}`}
-                          className={`roll-pill ${r.total === 7 ? "is-seven" : ""}`}
-                        >
-                          T{r.turnNumber}: {r.total}
-                        </span>
-                      ))}
-                  </div>
-                </div>
-              )}
             </section>
           )}
 
-          {gameView && meInGame && (gameView.phase === "PRE_ROLL" || gameView.phase === "MAIN") && (
-            <section
-              className="lobby-card compact-card"
-              data-testid="build-panel"
-            >
-              <div className="room-title-row" style={{ justifyContent: "space-between", marginBottom: "0.45rem" }}>
-                <h3 style={{ margin: 0, fontSize: "1rem" }}>Construcción</h3>
-                {buildMode !== "none" && (
+          {gameView &&
+            meInGame &&
+            (gameView.phase === "PRE_ROLL" || gameView.phase === "MAIN") && (
+              <section
+                className="lobby-card compact-card"
+                data-testid="build-panel"
+              >
+                <div
+                  className="room-title-row"
+                  style={{
+                    justifyContent: "space-between",
+                    marginBottom: "0.5rem",
+                  }}
+                >
+                  <span className="panel-heading-row">
+                    <SectionIcon kind="build" size={18} />
+                    <h3 className="panel-section-title">Construcción</h3>
+                  </span>
+                  {buildMode !== "none" && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-xs"
+                      onClick={() => setBuildMode("none")}
+                    >
+                      Cancelar
+                    </button>
+                  )}
+                </div>
+
+                <div className="build-buttons-grid">
                   <button
                     type="button"
-                    className="btn btn-outline btn-xs"
-                    onClick={() => setBuildMode("none")}
+                    className={`build-option-btn build-option-row ${buildMode === "road" ? "is-active" : ""}`}
+                    data-testid="build-road-btn"
+                    disabled={!canBuildRoad}
+                    onClick={() =>
+                      setBuildMode((curr) => (curr === "road" ? "none" : "road"))
+                    }
                   >
-                    Cancelar
-                  </button>
-                )}
-              </div>
-
-              <div className="build-buttons-grid">
-                <button
-                  type="button"
-                  className={`build-option-btn ${buildMode === "road" ? "is-active" : ""}`}
-                  data-testid="build-road-btn"
-                  disabled={!canBuildRoad}
-                  onClick={() =>
-                    setBuildMode((curr) => (curr === "road" ? "none" : "road"))
-                  }
-                >
-                  <span className="build-option-head">
-                    <strong>Camino</strong>
-                    <span>{meInGame.pieceSupply.roads} rest.</span>
-                  </span>
-                  <span className="build-option-cost">1 Mad · 1 Arc</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={`build-option-btn ${buildMode === "settlement" ? "is-active" : ""}`}
-                  data-testid="build-settlement-btn"
-                  disabled={!canBuildSettlement}
-                  onClick={() =>
-                    setBuildMode((curr) =>
-                      curr === "settlement" ? "none" : "settlement",
-                    )
-                  }
-                >
-                  <span className="build-option-head">
-                    <strong>Poblado (+1 PV)</strong>
-                    <span>{meInGame.pieceSupply.settlements} rest.</span>
-                  </span>
-                  <span className="build-option-cost">
-                    1 Mad · 1 Arc · 1 Lan · 1 Tri
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  className={`build-option-btn ${buildMode === "city" ? "is-active" : ""}`}
-                  data-testid="build-city-btn"
-                  disabled={!canBuildCity}
-                  onClick={() =>
-                    setBuildMode((curr) => (curr === "city" ? "none" : "city"))
-                  }
-                >
-                  <span className="build-option-head">
-                    <strong>Ciudad (+1 PV)</strong>
-                    <span>{meInGame.pieceSupply.cities} rest.</span>
-                  </span>
-                  <span className="build-option-cost">2 Tri · 3 Min</span>
-                </button>
-              </div>
-            </section>
-          )}
-
-          {gameView && meInGame && (
-            <section
-              className="lobby-card compact-card"
-              data-testid="my-hand-panel"
-            >
-              <h3 style={{ margin: "0 0 0.45rem", fontSize: "1rem" }}>
-                Tu mano y banco ({gameView.myTotalVictoryPoints}/
-                {gameView.victoryPointsToWin} PV)
-              </h3>
-              <div className="resources-grid">
-                {RESOURCE_ORDER.map((res) => (
-                  <div
-                    key={res.key}
-                    className={`resource-chip res-${res.key}`}
-                    data-testid={`my-resource-${res.key}`}
-                    title={res.label}
-                  >
-                    <span className="resource-name">{res.short}</span>
-                    <span className="resource-qty">
-                      {gameView.myResources[res.key]}
+                    <span className="build-option-icon">
+                      <BuildingIcon kind="road" size={22} />
                     </span>
-                  </div>
-                ))}
-              </div>
-              <div className="bank-summary-row" data-testid="bank-summary">
-                <span>Banco:</span>
-                {RESOURCE_ORDER.map((res) => (
-                  <span key={res.key}>
-                    {res.short} {gameView.bank[res.key]}
-                  </span>
-                ))}
-              </div>
-              <div className="supply-row">
-                <span>Poblados: {meInGame.pieceSupply.settlements}</span>
-                <span>Caminos: {meInGame.pieceSupply.roads}</span>
-                <span>Ciudades: {meInGame.pieceSupply.cities}</span>
-              </div>
-            </section>
-          )}
+                    <span className="build-option-meta">
+                      <strong>Camino</strong>
+                      <span className="build-option-cost">1 Madera + 1 Arcilla</span>
+                    </span>
+                    <span className="build-option-rest">
+                      {meInGame.pieceSupply.roads} rest.
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`build-option-btn build-option-row ${buildMode === "settlement" ? "is-active" : ""}`}
+                    data-testid="build-settlement-btn"
+                    disabled={!canBuildSettlement}
+                    onClick={() =>
+                      setBuildMode((curr) =>
+                        curr === "settlement" ? "none" : "settlement",
+                      )
+                    }
+                  >
+                    <span className="build-option-icon">
+                      <BuildingIcon kind="settlement" size={22} />
+                    </span>
+                    <span className="build-option-meta">
+                      <strong>Poblado (+1 PV)</strong>
+                      <span className="build-option-cost">
+                        1 Madera + 1 Arcilla + 1 Lana + 1 Trigo
+                      </span>
+                    </span>
+                    <span className="build-option-rest">
+                      {meInGame.pieceSupply.settlements} rest.
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`build-option-btn build-option-row ${buildMode === "city" ? "is-active" : ""}`}
+                    data-testid="build-city-btn"
+                    disabled={!canBuildCity}
+                    onClick={() =>
+                      setBuildMode((curr) => (curr === "city" ? "none" : "city"))
+                    }
+                  >
+                    <span className="build-option-icon">
+                      <BuildingIcon kind="city" size={22} />
+                    </span>
+                    <span className="build-option-meta">
+                      <strong>Ciudad (+1 PV)</strong>
+                      <span className="build-option-cost">2 Trigo + 3 Mineral</span>
+                    </span>
+                    <span className="build-option-rest">
+                      {meInGame.pieceSupply.cities} rest.
+                    </span>
+                  </button>
+                </div>
+              </section>
+            )}
 
           {gameView && (
             <DevCardsPanel
@@ -682,175 +739,177 @@ export function BoardScreen({
               onSendAction={sendGameAction}
             />
           )}
+        </aside>
+      </div>
 
+      <div className="board-lower-grid">
+        <section
+          className="lobby-card compact-card"
+          data-testid="game-players-panel"
+        >
+          <div
+            className="room-title-row"
+            style={{ justifyContent: "space-between", marginBottom: "0.45rem" }}
+          >
+            <h3 className="panel-section-title">
+              Jugadores ({room.players.length})
+            </h3>
+            <span className={`ws-pill ws-${wsState}`} data-testid="ws-status">
+              <span className="status-dot" aria-hidden="true" />
+              {wsState === "connected" ? "En vivo" : "Reconectando..."}
+            </span>
+          </div>
+
+          <ul className="compact-players-list">
+            {(gameView?.players ??
+              room.players.map((p) => ({
+                playerId: p.playerId,
+                name: p.name,
+                color: p.color,
+                seatIndex: p.seatIndex,
+                resourceCount: 0,
+                pieceSupply: { roads: 15, settlements: 5, cities: 4 },
+                devCardCount: 0,
+                knightsPlayed: 0,
+                roadLength: 0,
+                settlementCount: 0,
+                cityCount: 0,
+                hasLongestRoad: false,
+                hasLargestArmy: false,
+                revealedVpCards: 0,
+                victoryPoints: 0,
+              }))).map((p) => {
+              const isActive = gameView?.activePlayerId === p.playerId;
+              const isConnected = connectedById.get(p.playerId) ?? true;
+              return (
+                <li
+                  key={p.playerId}
+                  data-testid={`game-player-${p.name}`}
+                  className={`compact-player-item ${isActive ? "is-active-turn" : ""}`}
+                >
+                  <span className="compact-player-left">
+                    <PlayerColorSymbol
+                      color={asPlayerColor(p.color)}
+                      size={20}
+                    />
+                    <span>{p.name}</span>
+                    {isActive && gameView?.phase !== "FINISHED" && (
+                      <span className="badge badge-host">Turno</span>
+                    )}
+                    {p.hasLongestRoad && (
+                      <span className="award-badge award-road" title="Gran Ruta Comercial">
+                        Ruta +2
+                      </span>
+                    )}
+                    {p.hasLargestArmy && (
+                      <span className="award-badge award-army" title="Gran Ejército">
+                        Ejército +2
+                      </span>
+                    )}
+                  </span>
+                  <span className="compact-player-stats">
+                    <span>{p.victoryPoints} PV</span>
+                    <span>{p.resourceCount} cartas</span>
+                    <span title="Caballeros jugados / Ruta máxima">
+                      ({p.knightsPlayed}C · {p.roadLength}R)
+                    </span>
+                    <span
+                      className={`presence-tag ${isConnected ? "online" : "offline"}`}
+                    >
+                      {isConnected ? "●" : "○"}
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        {gameView && (
           <section
             className="lobby-card compact-card"
-            data-testid="game-players-panel"
+            data-testid="action-log"
           >
-            <div
-              className="room-title-row"
-              style={{ justifyContent: "space-between", marginBottom: "0.45rem" }}
-            >
-              <h3 style={{ margin: 0, fontSize: "1rem" }}>
-                Jugadores ({room.players.length})
-              </h3>
-              <span className={`ws-pill ws-${wsState}`} data-testid="ws-status">
-                <span className="status-dot" aria-hidden="true" />
-                {wsState === "connected" ? "En vivo" : "Reconectando..."}
-              </span>
-            </div>
-
-            <ul className="compact-players-list">
-              {(gameView?.players ??
-                room.players.map((p) => ({
-                  playerId: p.playerId,
-                  name: p.name,
-                  color: p.color,
-                  seatIndex: p.seatIndex,
-                  resourceCount: 0,
-                  pieceSupply: { roads: 15, settlements: 5, cities: 4 },
-                  devCardCount: 0,
-                  knightsPlayed: 0,
-                  roadLength: 0,
-                  settlementCount: 0,
-                  cityCount: 0,
-                  hasLongestRoad: false,
-                  hasLargestArmy: false,
-                  revealedVpCards: 0,
-                  victoryPoints: 0,
-                }))).map((p) => {
-                const isActive = gameView?.activePlayerId === p.playerId;
-                const isConnected = connectedById.get(p.playerId) ?? true;
-                return (
-                  <li
-                    key={p.playerId}
-                    data-testid={`game-player-${p.name}`}
-                    className={`compact-player-item ${isActive ? "is-active-turn" : ""}`}
-                  >
-                    <span className="compact-player-left">
-                      <PlayerColorSymbol
-                        color={asPlayerColor(p.color)}
-                        size={20}
-                      />
-                      <span>{p.name}</span>
-                      {isActive && gameView?.phase !== "FINISHED" && (
-                        <span className="badge badge-host">Turno</span>
-                      )}
-                      {p.hasLongestRoad && (
-                        <span className="award-badge award-road" title="Gran Ruta Comercial">
-                          Ruta +2
-                        </span>
-                      )}
-                      {p.hasLargestArmy && (
-                        <span className="award-badge award-army" title="Gran Ejército">
-                          Ejército +2
-                        </span>
-                      )}
-                    </span>
-                    <span className="compact-player-stats">
-                      <span>{p.victoryPoints} PV</span>
-                      <span>{p.resourceCount} cartas</span>
-                      <span title="Caballeros jugados / Ruta máxima">
-                        ({p.knightsPlayed}C · {p.roadLength}R)
-                      </span>
-                      <span
-                        className={`presence-tag ${isConnected ? "online" : "offline"}`}
-                      >
-                        {isConnected ? "●" : "○"}
-                      </span>
-                    </span>
-                  </li>
-                );
-              })}
+            <h3 className="panel-section-title" style={{ marginBottom: "0.4rem" }}>
+              Historial de acciones
+            </h3>
+            <ul className="action-log-list">
+              {[...gameView.events].reverse().map((ev) => (
+                <li key={ev.id}>{ev.message}</li>
+              ))}
             </ul>
           </section>
+        )}
 
-          {gameView && (
-            <section
-              className="lobby-card compact-card"
-              data-testid="action-log"
-            >
-              <h3 style={{ margin: "0 0 0.4rem", fontSize: "1rem" }}>
-                Historial de acciones
-              </h3>
-              <ul className="action-log-list">
-                {[...gameView.events].reverse().map((ev) => (
-                  <li key={ev.id}>{ev.message}</li>
+        <section
+          className="lobby-card compact-card"
+          data-testid="selection-inspector"
+        >
+          <h3 className="panel-section-title" style={{ marginBottom: "0.4rem" }}>
+            Sala {room.roomCode} · Inspector
+          </h3>
+          <dl className="board-meta-list" style={{ marginBottom: "0.55rem" }}>
+            <div>
+              <dt>Tablero</dt>
+              <dd data-testid="board-layout-label">
+                {board.layoutId === "extended_5_6"
+                  ? "Ampliado 5–6 jugadores"
+                  : "Estándar 3–4 jugadores"}
+              </dd>
+            </div>
+            <div>
+              <dt>Modo</dt>
+              <dd>{MODE_LABELS[board.generationMode]}</dd>
+            </div>
+            <div>
+              <dt>Semilla</dt>
+              <dd className="mono-value" data-testid="board-seed">
+                {board.seed}
+              </dd>
+            </div>
+            <div>
+              <dt>Topología</dt>
+              <dd data-testid="board-stats">
+                {topology.hexIds.length} losetas · {topology.vertexIds.length}{" "}
+                vértices · {topology.edgeIds.length} aristas ·{" "}
+                {board.ports.length} puertos
+              </dd>
+            </div>
+          </dl>
+
+          {selection ? (
+            <div className="inspector-body" style={{ marginBottom: "0.6rem" }}>
+              <p className="inspector-id">
+                <strong>
+                  {selection.kind === "vertex" ? "Vértice" : "Arista"}:
+                </strong>{" "}
+                <code>{selection.id}</code>
+              </p>
+              <ul className="inspector-hexes">
+                {selectedHexes.map((hex) => (
+                  <li key={hex.id}>
+                    {TERRAIN_LABELS_ES[hex.terrain]}
+                    {hex.numberToken !== null ? ` · ${hex.numberToken}` : ""}
+                  </li>
                 ))}
               </ul>
-            </section>
-          )}
-
-          <section
-            className="lobby-card compact-card"
-            data-testid="selection-inspector"
-          >
-            <h3 style={{ margin: "0 0 0.4rem", fontSize: "1rem" }}>
-              Sala {room.roomCode} · Inspector
-            </h3>
-            <dl className="board-meta-list" style={{ marginBottom: "0.5rem" }}>
-              <div>
-                <dt>Tablero</dt>
-                <dd data-testid="board-layout-label">
-                  {board.layoutId === "extended_5_6"
-                    ? "Ampliado 5–6 jugadores"
-                    : "Estándar 3–4 jugadores"}
-                </dd>
-              </div>
-              <div>
-                <dt>Modo</dt>
-                <dd>{MODE_LABELS[board.generationMode]}</dd>
-              </div>
-              <div>
-                <dt>Semilla</dt>
-                <dd className="mono-value" data-testid="board-seed">
-                  {board.seed}
-                </dd>
-              </div>
-              <div>
-                <dt>Topología</dt>
-                <dd data-testid="board-stats">
-                  {topology.hexIds.length} losetas · {topology.vertexIds.length}{" "}
-                  vértices · {topology.edgeIds.length} aristas ·{" "}
-                  {board.ports.length} puertos
-                </dd>
-              </div>
-            </dl>
-
-            {selection ? (
-              <div className="inspector-body">
-                <p className="inspector-id">
-                  <strong>
-                    {selection.kind === "vertex" ? "Vértice" : "Arista"}:
-                  </strong>{" "}
-                  <code>{selection.id}</code>
+              {selectedPort && (
+                <p className="inspector-port">
+                  Acceso a <strong>{PORT_LABELS_ES[selectedPort.kind]}</strong>
                 </p>
-                <ul className="inspector-hexes">
-                  {selectedHexes.map((hex) => (
-                    <li key={hex.id}>
-                      {TERRAIN_LABELS_ES[hex.terrain]}
-                      {hex.numberToken !== null ? ` · ${hex.numberToken}` : ""}
-                    </li>
-                  ))}
-                </ul>
-                {selectedPort && (
-                  <p className="inspector-port">
-                    Acceso a <strong>{PORT_LABELS_ES[selectedPort.kind]}</strong>
-                  </p>
-                )}
-              </div>
-            ) : (
-              <p className="field-hint" style={{ margin: 0 }}>
-                Haz clic en un vértice o arista para inspeccionarlo.
-              </p>
-            )}
-          </section>
+              )}
+            </div>
+          ) : (
+            <p className="field-hint" style={{ margin: "0 0 0.6rem" }}>
+              Haz clic en un vértice o arista para inspeccionarlo.
+            </p>
+          )}
 
           <div className="board-sidebar-actions">
             {isHost && (
               <button
                 type="button"
-                className="btn btn-outline"
+                className="btn btn-outline btn-sm"
                 onClick={returnToLobby}
               >
                 Volver al lobby
@@ -858,13 +917,13 @@ export function BoardScreen({
             )}
             <button
               type="button"
-              className="btn btn-danger-outline"
+              className="btn btn-danger-outline btn-sm"
               onClick={handleLeave}
             >
               Abandonar sala
             </button>
           </div>
-        </aside>
+        </section>
       </div>
     </div>
   );

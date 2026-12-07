@@ -4,6 +4,7 @@ import type {
   PlayerViewDto,
   ResourceHandDto,
 } from "@catan/protocol";
+import { SectionIcon } from "./icons/GameIcons.js";
 
 interface TradePanelProps {
   gameView: PlayerViewDto;
@@ -68,10 +69,16 @@ export function TradePanel({
   const activeOffer = gameView.activeTradeOffer;
   const viewerId = gameView.viewerPlayerId;
   const canShowControls = gameView.phase === "MAIN" && isMyTurn;
+  const isVisiblePhase =
+    gameView.phase === "PRE_ROLL" ||
+    gameView.phase === "MAIN" ||
+    activeOffer !== null;
 
-  if (!canShowControls && !activeOffer) {
+  if (!isVisiblePhase) {
     return null;
   }
+
+  const showTradeForms = canShowControls || activeOffer === null;
 
   const rate = gameView.tradeRates[giveRes];
   const canBankTrade =
@@ -161,10 +168,13 @@ export function TradePanel({
     <section className="lobby-card compact-card" data-testid="trade-panel">
       <div
         className="room-title-row"
-        style={{ justifyContent: "space-between", marginBottom: "0.45rem" }}
+        style={{ justifyContent: "space-between", marginBottom: "0.5rem" }}
       >
-        <h3 style={{ margin: 0, fontSize: "1rem" }}>Comercio</h3>
-        {canShowControls && (
+        <span className="panel-heading-row">
+          <SectionIcon kind="trade" size={18} />
+          <h3 className="panel-section-title">Comercio</h3>
+        </span>
+        {showTradeForms && (
           <div className="trade-tabs">
             <button
               type="button"
@@ -252,7 +262,7 @@ export function TradePanel({
         </div>
       )}
 
-      {canShowControls && tab === "bank" && (
+      {showTradeForms && tab === "bank" && (
         <div className="trade-bank-body">
           <div className="trade-rates-row">
             {RESOURCE_META.map((r) => {
@@ -275,6 +285,7 @@ export function TradePanel({
               <select
                 value={giveRes}
                 data-testid="trade-bank-give"
+                disabled={!canShowControls}
                 onChange={(e) => setGiveRes(e.target.value as ResourceKey)}
               >
                 {RESOURCE_META.map((r) => (
@@ -290,6 +301,7 @@ export function TradePanel({
               <select
                 value={receiveRes}
                 data-testid="trade-bank-receive"
+                disabled={!canShowControls}
                 onChange={(e) => setReceiveRes(e.target.value as ResourceKey)}
               >
                 {RESOURCE_META.map((r) => (
@@ -313,13 +325,14 @@ export function TradePanel({
         </div>
       )}
 
-      {canShowControls && tab === "players" && (
+      {showTradeForms && tab === "players" && (
         <div className="trade-players-body">
           <label className="trade-select-label">
             <span>Destinatario</span>
             <select
               value={targetPlayerId}
               data-testid="trade-target-select"
+              disabled={!canShowControls}
               onChange={(e) => setTargetPlayerId(e.target.value)}
             >
               <option value="all">Cualquier jugador</option>
@@ -340,7 +353,7 @@ export function TradePanel({
                     type="button"
                     aria-label={`Ofrecer menos ${r.label}`}
                     data-testid={`trade-offer-minus-${r.key}`}
-                    disabled={offering[r.key] <= 0}
+                    disabled={!canShowControls || offering[r.key] <= 0}
                     onClick={() => adjustOffer(r.key, -1)}
                   >
                     −
@@ -350,7 +363,10 @@ export function TradePanel({
                     type="button"
                     aria-label={`Ofrecer más ${r.label}`}
                     data-testid={`trade-offer-plus-${r.key}`}
-                    disabled={offering[r.key] >= gameView.myResources[r.key]}
+                    disabled={
+                      !canShowControls ||
+                      offering[r.key] >= gameView.myResources[r.key]
+                    }
                     onClick={() => adjustOffer(r.key, 1)}
                   >
                     +
@@ -362,7 +378,7 @@ export function TradePanel({
                     type="button"
                     aria-label={`Pedir menos ${r.label}`}
                     data-testid={`trade-request-minus-${r.key}`}
-                    disabled={requesting[r.key] <= 0}
+                    disabled={!canShowControls || requesting[r.key] <= 0}
                     onClick={() => adjustRequest(r.key, -1)}
                   >
                     −
@@ -372,6 +388,7 @@ export function TradePanel({
                     type="button"
                     aria-label={`Pedir más ${r.label}`}
                     data-testid={`trade-request-plus-${r.key}`}
+                    disabled={!canShowControls}
                     onClick={() => adjustRequest(r.key, 1)}
                   >
                     +

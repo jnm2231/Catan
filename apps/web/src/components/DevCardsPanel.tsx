@@ -5,6 +5,7 @@ import type {
   PlayerViewDto,
   ResourceHandDto,
 } from "@catan/protocol";
+import { SectionIcon } from "./icons/GameIcons.js";
 
 interface DevCardsPanelProps {
   gameView: PlayerViewDto;
@@ -72,9 +73,12 @@ export function DevCardsPanel({
     <section className="lobby-card compact-card" data-testid="dev-cards-panel">
       <div
         className="room-title-row"
-        style={{ justifyContent: "space-between", marginBottom: "0.45rem" }}
+        style={{ justifyContent: "space-between", marginBottom: "0.5rem" }}
       >
-        <h3 style={{ margin: 0, fontSize: "1rem" }}>Cartas de desarrollo</h3>
+        <span className="panel-heading-row">
+          <SectionIcon kind="dev_card" size={18} />
+          <h3 className="panel-section-title">Carta de desarrollo</h3>
+        </span>
         <span className="roll-pill" data-testid="dev-deck-count">
           Mazo: {gameView.devCardDeckCount}
         </span>
@@ -82,7 +86,7 @@ export function DevCardsPanel({
 
       <button
         type="button"
-        className="build-option-btn"
+        className="build-option-btn dev-buy-btn"
         data-testid="buy-dev-card-btn"
         disabled={!gameView.canBuyDevCard}
         onClick={() => onSendAction({ type: "BUY_DEV_CARD" })}
@@ -92,7 +96,7 @@ export function DevCardsPanel({
           <strong>Comprar carta de desarrollo</strong>
           <span>{gameView.devCardDeckCount} en mazo</span>
         </span>
-        <span className="build-option-cost">1 Lan · 1 Tri · 1 Min</span>
+        <span className="build-option-cost">1 Lana + 1 Trigo + 1 Mineral</span>
       </button>
 
       {cards.length > 0 && (
