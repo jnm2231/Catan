@@ -637,6 +637,7 @@
   position: relative;
   border-radius: var(--radius-lg);
   overflow: hidden;
+  overscroll-behavior: contain;
   border: 2px solid rgba(207, 142, 36, 0.45);
   box-shadow: 0 18px 40px var(--surface-shadow);
   background: #0c2a3e;

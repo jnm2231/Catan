@@ -124,8 +124,28 @@ test.describe("Hito 5 — Estado de partida y colocación inicial", () => {
       await pageB.reload();
       await expect(pageB.getByTestId("ws-status")).toHaveText("En vivo");
 
-      // 4. Ronda 1 (ida): Alicia (en V:0,0:N) -> Bruno -> Clara
+      // 4. Hacer zoom en pageA y verificar que NO se reinicia al construir (y la rueda no hace scroll)
+      const initialZoom = await pageA.getByTestId("board-zoom-label").innerText();
+      await pageA.getByRole("button", { name: "Acercar tablero" }).click();
+      const zoomedLabel = await pageA.getByTestId("board-zoom-label").innerText();
+      expect(zoomedLabel).not.toBe(initialZoom);
+
+      const boardBox = await pageA.locator(".board-svg").boundingBox();
+      expect(boardBox).not.toBeNull();
+      const scrollYBeforeWheel = await pageA.evaluate(() => window.scrollY);
+      await pageA.mouse.move(
+        boardBox!.x + boardBox!.width / 2,
+        boardBox!.y + boardBox!.height / 2,
+      );
+      await pageA.mouse.wheel(0, -180);
+      const scrollYAfterWheel = await pageA.evaluate(() => window.scrollY);
+      expect(scrollYAfterWheel).toBe(scrollYBeforeWheel);
+      const wheelZoomedLabel = await pageA.getByTestId("board-zoom-label").innerText();
+      expect(wheelZoomedLabel).not.toBe(zoomedLabel);
+
+      // Ronda 1 (ida): Alicia (en V:0,0:N) -> Bruno -> Clara
       await placeNextSetupTurn(pageA, "V:0,0:N");
+      await expect(pageA.getByTestId("board-zoom-label")).toHaveText(wheelZoomedLabel);
 
       // Regla de distancia: V:0,0:N + sus 3 vecinos bloqueados => 50 vértices legales para Bruno
       await expect(pageB.getByTestId("turn-banner")).toContainText("Tu turno");

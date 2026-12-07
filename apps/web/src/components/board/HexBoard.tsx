@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type PointerEvent,
-  type WheelEvent,
 } from "react";
 import { NUMBER_PIPS } from "@catan/engine";
 import {
@@ -104,9 +103,11 @@ export function HexBoard({
     return map;
   }, [board.hexes]);
 
+  const boardKey = `${board.layoutId}:${board.seed}`;
   const bounds = useMemo(
     () => computeBoardBounds(board.hexes.map((h) => h.coord), HEX_SIZE),
-    [board.hexes],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [boardKey],
   );
 
   const computeInitialCamera = useCallback(() => {
@@ -130,10 +131,14 @@ export function HexBoard({
   const [camera, setCamera] = useState(computeInitialCamera);
   const [hoveredVertex, setHoveredVertex] = useState<VertexId | null>(null);
   const [hoveredEdge, setHoveredEdge] = useState<EdgeId | null>(null);
+  const lastBoardKeyRef = useRef<string>(boardKey);
 
   useEffect(() => {
-    setCamera(computeInitialCamera());
-  }, [computeInitialCamera]);
+    if (lastBoardKeyRef.current !== boardKey) {
+      lastBoardKeyRef.current = boardKey;
+      setCamera(computeInitialCamera());
+    }
+  }, [boardKey, computeInitialCamera]);
 
   const dragStateRef = useRef<{
     pointerId: number;
@@ -146,10 +151,10 @@ export function HexBoard({
 
   const svgRef = useRef<SVGSVGElement | null>(null);
 
-  const zoomAtPoint = useCallback(
-    (nextScaleRaw: number, pivotX: number, pivotY: number) => {
-      const nextScale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextScaleRaw));
+  const zoomByFactor = useCallback(
+    (factor: number, pivotX: number, pivotY: number) => {
       setCamera((prev) => {
+        const nextScale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, prev.scale * factor));
         const ratio = nextScale / prev.scale;
         return {
           scale: nextScale,
@@ -161,20 +166,32 @@ export function HexBoard({
     [],
   );
 
-  const handleWheel = (event: WheelEvent<SVGSVGElement>) => {
-    event.preventDefault();
+  // Use a native non-passive wheel listener on the playable SVG area so zooming
+  // never leaks into page scrolling while leaving scrolling outside the board intact.
+  useEffect(() => {
     const svg = svgRef.current;
     if (!svg) {
       return;
     }
-    const rect = svg.getBoundingClientRect();
-    const scaleX = VIEWPORT_W / rect.width;
-    const scaleY = VIEWPORT_H / rect.height;
-    const pivotX = (event.clientX - rect.left) * scaleX;
-    const pivotY = (event.clientY - rect.top) * scaleY;
-    const factor = event.deltaY < 0 ? 1.12 : 0.89;
-    zoomAtPoint(camera.scale * factor, pivotX, pivotY);
-  };
+    const onNativeWheel = (event: globalThis.WheelEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const rect = svg.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) {
+        return;
+      }
+      const scaleX = VIEWPORT_W / rect.width;
+      const scaleY = VIEWPORT_H / rect.height;
+      const pivotX = (event.clientX - rect.left) * scaleX;
+      const pivotY = (event.clientY - rect.top) * scaleY;
+      const factor = event.deltaY < 0 ? 1.12 : 0.89;
+      zoomByFactor(factor, pivotX, pivotY);
+    };
+    svg.addEventListener("wheel", onNativeWheel, { passive: false });
+    return () => {
+      svg.removeEventListener("wheel", onNativeWheel);
+    };
+  }, [zoomByFactor]);
 
   const handlePointerDown = (event: PointerEvent<SVGSVGElement>) => {
     if (event.button !== 0) {
@@ -300,9 +317,7 @@ export function HexBoard({
         <button
           type="button"
           className="btn btn-outline btn-xs"
-          onClick={() =>
-            zoomAtPoint(camera.scale * 1.18, VIEWPORT_W / 2, VIEWPORT_H / 2)
-          }
+          onClick={() => zoomByFactor(1.18, VIEWPORT_W / 2, VIEWPORT_H / 2)}
           aria-label="Acercar tablero"
         >
           +
@@ -310,9 +325,7 @@ export function HexBoard({
         <button
           type="button"
           className="btn btn-outline btn-xs"
-          onClick={() =>
-            zoomAtPoint(camera.scale * 0.85, VIEWPORT_W / 2, VIEWPORT_H / 2)
-          }
+          onClick={() => zoomByFactor(0.85, VIEWPORT_W / 2, VIEWPORT_H / 2)}
           aria-label="Alejar tablero"
         >
           −
@@ -333,7 +346,6 @@ export function HexBoard({
         ref={svgRef}
         className="board-svg"
         viewBox={`0 0 ${VIEWPORT_W} ${VIEWPORT_H}`}
-        onWheel={handleWheel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
