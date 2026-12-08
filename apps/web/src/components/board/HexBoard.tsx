@@ -23,7 +23,6 @@ import type {
   HexScreenBridge,
   PlacedPiecesAnimState,
   RobberGlideState,
-  TileHighlightState,
 } from "../../animations/animation-types.js";
 import {
   computeArcControlPoint,
@@ -55,8 +54,7 @@ interface HexBoardProps {
   gameView: PlayerViewDto | null;
   selection: BoardSelection;
   buildMode?: BuildMode;
-  producingHexIds?: ReadonlySet<string>;
-  tileHighlight?: TileHighlightState | null;
+  highlightedNumber?: number | null;
   placedPieces?: PlacedPiecesAnimState | null;
   robberAnim?: RobberGlideState | null;
   onSelect: (selection: BoardSelection) => void;
@@ -87,8 +85,7 @@ export function HexBoard({
   gameView,
   selection,
   buildMode = "none",
-  producingHexIds,
-  tileHighlight = null,
+  highlightedNumber = null,
   placedPieces = null,
   robberAnim = null,
   onSelect,
@@ -552,19 +549,16 @@ export function HexBoard({
             })}
           </g>
 
-          {/* Capa 4: Fichas numéricas, ladrón y resaltado de producción */}
+          {/* Capa 4: Fichas numéricas y ladrón */}
           <g data-layer="tokens">
             {landHexes.map((hex) => {
               const center = hexCenterById.get(hex.id)!;
-              const activeRobberHexId =
-                gameView?.board.robberHexId ?? board.robberHexId;
               const isRobber = activeRobberHexId === hex.id;
-              const isProducing = producingHexIds?.has(hex.id) ?? false;
-              const isRolledNumber =
+              const isHighlighted =
                 !isRobber &&
-                tileHighlight !== null &&
+                highlightedNumber !== null &&
                 hex.numberToken !== null &&
-                hex.numberToken === tileHighlight.rolledNumber;
+                hex.numberToken === highlightedNumber;
               const isHot = hex.numberToken === 6 || hex.numberToken === 8;
               const pips =
                 hex.numberToken !== null
@@ -576,42 +570,13 @@ export function HexBoard({
                   key={hex.id}
                   transform={`translate(${center.x.toFixed(2)}, ${center.y.toFixed(2)})`}
                 >
-                  <TileHighlight
-                    isRolledNumber={isRolledNumber}
-                    isProducing={isProducing}
-                  />
                   {hex.numberToken !== null && (
-                    <>
-                      <circle
-                        cx="0"
-                        cy="0"
-                        r="19"
-                        fill="#f8f1df"
-                        stroke="#b59e72"
-                        strokeWidth="2"
-                      />
-                      <text
-                        x="0"
-                        y="3"
-                        textAnchor="middle"
-                        fontSize="16"
-                        fontWeight="800"
-                        fontFamily="Georgia, serif"
-                        fill={isHot ? "#b8291d" : "#1f2428"}
-                      >
-                        {hex.numberToken}
-                      </text>
-                      <text
-                        x="0"
-                        y="13"
-                        textAnchor="middle"
-                        fontSize="7"
-                        letterSpacing="1"
-                        fill={isHot ? "#b8291d" : "#4e565e"}
-                      >
-                        {"•".repeat(pips)}
-                      </text>
-                    </>
+                    <TileHighlight
+                      numberToken={hex.numberToken}
+                      pips={pips}
+                      isHot={isHot}
+                      isHighlighted={isHighlighted}
+                    />
                   )}
 
                   {isMoveRobberPhase && legalRobberHexSet.has(hex.id) && (

@@ -85,11 +85,22 @@ export function buildResourceFlightPlans(
       return idA.localeCompare(idB);
     });
 
+    const totalInHex = entries.reduce(
+      (sum, [, qty]) => sum + Math.max(0, Math.floor(qty)),
+      0,
+    );
+    let hexUnitIndex = 0;
+
     for (const [playerId, qty] of entries) {
       const count = Math.max(0, Math.floor(qty));
       for (let i = 0; i < count; i += 1) {
         const patternIdx = (plans.length + i) % curvePattern.length;
         const curveOffsetPx = curvePattern[patternIdx] ?? 0;
+        const hoverOffsetX =
+          totalInHex > 1
+            ? Math.round((hexUnitIndex - (totalInHex - 1) / 2) * 26)
+            : 0;
+        hexUnitIndex += 1;
         plans.push({
           id: `flight-${revision}-${record.hexId}-${playerId}-${i}`,
           hexId: record.hexId,
@@ -97,7 +108,9 @@ export function buildResourceFlightPlans(
           playerId,
           isViewer: playerId === viewerPlayerId,
           delayMs: hexDelay + i * timings.staggerUnitMs,
+          holdMs: timings.resourceHoldMs,
           durationMs: timings.flightMs,
+          hoverOffsetX,
           curveOffsetPx,
         });
       }

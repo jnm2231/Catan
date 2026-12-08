@@ -1757,60 +1757,23 @@
   color: var(--ink-secondary);
 }
 
-@keyframes hexProducePulse {
-  0% {
-    opacity: 0.2;
-    transform: scale(0.92);
-  }
-  45% {
-    opacity: 0.95;
-    transform: scale(1.06);
-  }
-  100% {
-    opacity: 0.4;
-    transform: scale(1);
-  }
+.number-token-chit {
+  transform-origin: 0px 0px;
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.35s ease;
 }
 
-@keyframes hexProducerGlow {
-  0% {
-    opacity: 0;
-  }
-  25% {
-    opacity: 0.95;
-  }
-  100% {
-    opacity: 0.15;
-  }
+.number-token-chit.is-highlighted {
+  transform: scale(1.18);
+  filter: drop-shadow(0 0 6px rgba(245, 194, 66, 0.92));
 }
 
-@keyframes tokenRolledPulse {
-  0% {
-    opacity: 0.2;
-    transform: scale(0.85);
-  }
-  45% {
-    opacity: 0.95;
-    transform: scale(1.08);
-  }
-  100% {
-    opacity: 0.1;
-    transform: scale(1);
-  }
-}
-
-.hex-producing-ring {
-  animation: hexProducePulse 0.9s ease-in-out 2;
-  transform-origin: center;
-}
-
-.hex-producer-glow {
-  animation: hexProducerGlow 1.3s ease-out forwards;
-}
-
-.token-rolled-pulse {
-  animation: tokenRolledPulse 0.9s ease-out forwards;
-  transform-origin: center;
+.number-token-disc {
+  transition:
+    fill 0.35s ease,
+    stroke 0.35s ease,
+    stroke-width 0.35s ease;
 }
 
 .trade-tabs {
@@ -2286,7 +2249,44 @@
   top: 0;
   left: 0;
   will-change: transform, opacity;
-  filter: drop-shadow(0 5px 8px rgba(10, 22, 32, 0.36));
+  filter: drop-shadow(0 6px 10px rgba(8, 22, 34, 0.42));
+}
+
+.flight-resource-medallion {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--surface-border);
+  background: #fffdf8;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.flight-resource-medallion.res-lumber {
+  background: #e1edd9;
+  border-color: #6b9963;
+}
+
+.flight-resource-medallion.res-brick {
+  background: #f5dcd6;
+  border-color: #c25b43;
+}
+
+.flight-resource-medallion.res-wool {
+  background: #eaf3db;
+  border-color: #7ca34b;
+}
+
+.flight-resource-medallion.res-grain {
+  background: #faeed0;
+  border-color: #c99724;
+}
+
+.flight-resource-medallion.res-ore {
+  background: #e4e8ec;
+  border-color: #6c7783;
 }
 
 .flight-dev-card {
@@ -2365,8 +2365,26 @@
   animation: counterPop 0.34s ease-out;
 }
 
+@keyframes gainFlash {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.04);
+    border-color: var(--accent-forest);
+    box-shadow: 0 0 0 3px rgba(43, 106, 76, 0.24);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 .resource-bar-card.is-spending {
   animation: spendFlash 0.36s ease-out;
+}
+
+.resource-bar-card.is-gaining {
+  animation: gainFlash 0.55s ease-out;
 }
 
 .counter-delta-badge {
@@ -2509,9 +2527,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hex-producing-ring,
-  .hex-producer-glow,
-  .token-rolled-pulse,
   .dev-physical-card,
   .dice-readout.is-rolling .die-anim-slot,
   .dice-readout.is-settled .die-anim-slot,
@@ -2519,12 +2534,18 @@
   .resource-qty.is-counter-pop,
   .player-card-count.is-counter-pop,
   .resource-bar-card.is-spending,
+  .resource-bar-card.is-gaining,
   .counter-delta-badge,
   .piece-place-pop,
   .road-place-pop,
   .piece-place-ripple,
   .vp-popup-badge {
     animation: none;
+  }
+
+  .number-token-chit,
+  .number-token-disc {
+    transition: none;
   }
 }
 

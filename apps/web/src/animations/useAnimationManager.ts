@@ -24,7 +24,6 @@ import type {
   RobberGlideState,
   ScreenPoint,
   SpendBadgeItem,
-  TileHighlightState,
   VpPopupItem,
 } from "./animation-types.js";
 import {
@@ -60,7 +59,7 @@ function getElementCenter(selector: string): ScreenPoint | null {
 
 export interface AnimationManagerResult {
   readonly diceAnim: DiceAnimationState | null;
-  readonly tileHighlight: TileHighlightState | null;
+  readonly highlightedNumber: number | null;
   readonly flights: readonly ActiveResourceFlight[];
   readonly cardDraws: readonly CardDrawAnimationItem[];
   readonly robberAnim: RobberGlideState | null;
@@ -89,7 +88,7 @@ export function useAnimationManager(
   const lastTickAudioAtRef = useRef(0);
 
   const [diceAnim, setDiceAnim] = useState<DiceAnimationState | null>(null);
-  const [tileHighlight, setTileHighlight] = useState<TileHighlightState | null>(
+  const [highlightedNumber, setHighlightedNumber] = useState<number | null>(
     null,
   );
   const [flights, setFlights] = useState<readonly ActiveResourceFlight[]>([]);
@@ -128,19 +127,24 @@ export function useAnimationManager(
     return id;
   }, []);
 
-  const resetVisualOverlay = useCallback(() => {
-    clearScheduledTimers();
-    setDiceAnim(null);
-    setTileHighlight(null);
-    setFlights([]);
-    setCardDraws([]);
-    setRobberAnim(null);
-    setPlacedPieces(null);
-    setSpendBadges([]);
-    setVpPopups([]);
-    setPendingViewerDelta({});
-    setPendingPlayerDelta({});
-  }, [clearScheduledTimers]);
+  const resetVisualOverlay = useCallback(
+    (clearHighlightedNumber = false) => {
+      clearScheduledTimers();
+      setDiceAnim(null);
+      setFlights([]);
+      setCardDraws([]);
+      setRobberAnim(null);
+      setPlacedPieces(null);
+      setSpendBadges([]);
+      setVpPopups([]);
+      setPendingViewerDelta({});
+      setPendingPlayerDelta({});
+      if (clearHighlightedNumber) {
+        setHighlightedNumber(null);
+      }
+    },
+    [clearScheduledTimers],
+  );
 
   // Clear timers on unmount or if user switches animations off
   useEffect(() => {
@@ -156,18 +160,35 @@ export function useAnimationManager(
     if (!gameView) {
       prevViewRef.current = null;
       lastRevisionRef.current = null;
-      resetVisualOverlay();
+      resetVisualOverlay(true);
       return;
     }
 
     const prevView = prevViewRef.current;
     const prevRev = lastRevisionRef.current;
 
-    // Initial mount / reconnect: establish baseline without replaying past events
+    // Initial mount / reconnect: establish baseline without replaying animations
     if (!prevView || prevRev === null) {
       prevViewRef.current = gameView;
       lastRevisionRef.current = gameView.revision;
+      if (
+        gameView.lastRoll &&
+        gameView.lastRoll.total !== 7 &&
+        gameView.phase !== "SETUP_FORWARD" &&
+        gameView.phase !== "SETUP_REVERSE" &&
+        gameView.phase !== "FINISHED"
+      ) {
+        setHighlightedNumber(gameView.lastRoll.total);
+      }
       return;
+    }
+
+    if (
+      gameView.phase === "SETUP_FORWARD" ||
+      gameView.phase === "SETUP_REVERSE" ||
+      gameView.phase === "FINISHED"
+    ) {
+      setHighlightedNumber(null);
     }
 
     if (gameView.revision <= prevRev) {
@@ -207,6 +228,9 @@ export function useAnimationManager(
     const timings = getAnimationTimings(mode);
     if (timings.mode === "off") {
       resetVisualOverlay();
+      if (diff.rolledNewDice && diff.roll) {
+        setHighlightedNumber(diff.roll.total === 7 ? null : diff.roll.total);
+      }
       return;
     }
 
@@ -219,8 +243,9 @@ export function useAnimationManager(
       return seqRef.current;
     };
 
-    // 1. Dice tumble + bounce
+    // 1. Clear previous highlighted number smoothly as dice tumble, then highlight new roll
     if (diff.rolledNewDice && diff.roll) {
+      setHighlightedNumber(null);
       const diceKey = nextSeq();
       setDiceAnim({
         key: diceKey,
@@ -234,23 +259,13 @@ export function useAnimationManager(
       }, timings.diceMs);
     }
 
-    // 2. Producer tile & rolled number highlight + resource flight queue (starts after dice settle)
+    // 2. Highlight rolled number persistently once dice settle & queue resource flights
     const afterDiceDelay = diff.rolledNewDice ? timings.diceMs : 0;
 
     if (diff.rolledNewDice && diff.roll && diff.roll.total !== 7) {
       const rolledNum = diff.roll.total;
-      const producerIds = diff.productionRecords.map((r) => r.hexId);
-      const hlKey = nextSeq();
       scheduleTimer(() => {
-        setTileHighlight({
-          key: hlKey,
-          rolledNumber: rolledNum,
-          producingHexIds: producerIds,
-          durationMs: timings.highlightMs,
-        });
-        scheduleTimer(() => {
-          setTileHighlight((curr) => (curr?.key === hlKey ? null : curr));
-        }, timings.highlightMs);
+        setHighlightedNumber(rolledNum);
       }, afterDiceDelay);
     }
 
@@ -480,6 +495,14 @@ export function useAnimationManager(
         return next;
       });
       setResourcePulses((prev) => ({ ...prev, [flight.resource]: pulseSeq }));
+      const arrivalBadgeId = `arrive-${flight.id}-${pulseSeq}`;
+      setSpendBadges((prev) => [
+        ...prev,
+        { id: arrivalBadgeId, resource: flight.resource, delta: 1 },
+      ]);
+      scheduleTimer(() => {
+        setSpendBadges((prev) => prev.filter((b) => b.id !== arrivalBadgeId));
+      }, 900);
     } else {
       setPendingPlayerDelta((prev) => {
         const next = { ...prev };
@@ -490,7 +513,7 @@ export function useAnimationManager(
       });
       setPlayerCardPulses((prev) => ({ ...prev, [flight.playerId]: pulseSeq }));
     }
-  }, []);
+  }, [scheduleTimer]);
 
   const onFlightDone = useCallback((flightId: string) => {
     setFlights((prev) => prev.filter((f) => f.id !== flightId));
@@ -546,7 +569,7 @@ export function useAnimationManager(
 
   return {
     diceAnim,
-    tileHighlight,
+    highlightedNumber,
     flights,
     cardDraws,
     robberAnim,

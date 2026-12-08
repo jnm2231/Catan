@@ -1,53 +1,55 @@
-import {
-  HEX_SIZE,
-  getHexCornerPoints,
-  pointsToSvgString,
-} from "../lib/hex-projection.js";
-
 interface TileHighlightProps {
-  isRolledNumber: boolean;
-  isProducing: boolean;
+  numberToken: number;
+  pips: number;
+  isHot: boolean;
+  isHighlighted: boolean;
 }
 
-const INNER_HEX_POINTS = pointsToSvgString(
-  getHexCornerPoints({ x: 0, y: 0 }, HEX_SIZE - 3),
-);
-
 /**
- * SVG glow & number-token pulse rendered on land hexes whose number rolled
- * (when unblocked) and on hexes that actually produced resources.
+ * Circular hex number token with smooth CSS highlight transition when its rolled
+ * number is active (persists cleanly until the next dice roll begins).
  */
 export function TileHighlight({
-  isRolledNumber,
-  isProducing,
+  numberToken,
+  pips,
+  isHot,
+  isHighlighted,
 }: TileHighlightProps) {
-  if (!isRolledNumber && !isProducing) {
-    return null;
-  }
-
   return (
-    <g pointerEvents="none" aria-hidden="true">
-      {isProducing && (
-        <polygon
-          points={INNER_HEX_POINTS}
-          className="hex-producer-glow"
-          fill="rgba(255, 222, 125, 0.24)"
-          stroke="#ffd166"
-          strokeWidth="3.2"
-          strokeLinejoin="round"
-        />
-      )}
-      {isRolledNumber && (
-        <circle
-          className={isProducing ? "hex-producing-ring" : "token-rolled-pulse"}
-          cx="0"
-          cy="0"
-          r="25"
-          fill={isProducing ? "rgba(255, 214, 98, 0.2)" : "rgba(255, 244, 196, 0.14)"}
-          stroke="#ffe082"
-          strokeWidth={isProducing ? 3.2 : 2.2}
-        />
-      )}
+    <g
+      className={`number-token-chit ${isHighlighted ? "is-highlighted" : ""}`}
+      data-number-highlighted={isHighlighted ? "true" : undefined}
+    >
+      <circle
+        className="number-token-disc"
+        cx="0"
+        cy="0"
+        r="19"
+        fill={isHighlighted ? "#fff7d1" : "#f8f1df"}
+        stroke={isHighlighted ? "#d97b14" : "#b59e72"}
+        strokeWidth={isHighlighted ? 3.2 : 2}
+      />
+      <text
+        x="0"
+        y="3"
+        textAnchor="middle"
+        fontSize="16"
+        fontWeight="800"
+        fontFamily="Georgia, serif"
+        fill={isHot ? "#b8291d" : "#1f2428"}
+      >
+        {numberToken}
+      </text>
+      <text
+        x="0"
+        y="13"
+        textAnchor="middle"
+        fontSize="7"
+        letterSpacing="1"
+        fill={isHot ? "#b8291d" : "#4e565e"}
+      >
+        {"•".repeat(pips)}
+      </text>
     </g>
   );
 }

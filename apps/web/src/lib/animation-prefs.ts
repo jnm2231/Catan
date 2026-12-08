@@ -5,10 +5,10 @@ const ANIMATION_PREF_KEY = "hexia:animation-mode";
 export interface AnimationTimings {
   readonly mode: AnimationMode;
   readonly diceMs: number;
+  readonly resourceHoldMs: number;
   readonly flightMs: number;
   readonly staggerHexMs: number;
   readonly staggerUnitMs: number;
-  readonly highlightMs: number;
   readonly robberMs: number;
   readonly cardDrawMs: number;
   readonly pieceMs: number;
@@ -52,10 +52,10 @@ export function getAnimationTimings(mode: AnimationMode): AnimationTimings {
     return {
       mode,
       diceMs: 0,
+      resourceHoldMs: 0,
       flightMs: 0,
       staggerHexMs: 0,
       staggerUnitMs: 0,
-      highlightMs: 0,
       robberMs: 0,
       cardDrawMs: 0,
       pieceMs: 0,
@@ -67,10 +67,10 @@ export function getAnimationTimings(mode: AnimationMode): AnimationTimings {
     return {
       mode,
       diceMs: 240,
-      flightMs: 300,
-      staggerHexMs: 30,
-      staggerUnitMs: 55,
-      highlightMs: 700,
+      resourceHoldMs: 240,
+      flightMs: 360,
+      staggerHexMs: 45,
+      staggerUnitMs: 80,
       robberMs: 220,
       cardDrawMs: 220,
       pieceMs: 200,
@@ -81,10 +81,10 @@ export function getAnimationTimings(mode: AnimationMode): AnimationTimings {
   return {
     mode,
     diceMs: 740,
-    flightMs: 540,
-    staggerHexMs: 65,
-    staggerUnitMs: 115,
-    highlightMs: 1350,
+    resourceHoldMs: 620,
+    flightMs: 820,
+    staggerHexMs: 110,
+    staggerUnitMs: 180,
     robberMs: 420,
     cardDrawMs: 420,
     pieceMs: 340,

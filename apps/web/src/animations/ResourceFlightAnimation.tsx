@@ -14,8 +14,8 @@ interface ResourceFlightAnimationProps {
 }
 
 /**
- * Renders flying ResourceIcon tokens on a GPU-composited fixed overlay using an
- * on-demand requestAnimationFrame loop (active ONLY while flights exist).
+ * Renders produced resource medallions that appear and pause clearly over their
+ * source hex before curving smoothly into the recipient's inventory.
  */
 export function ResourceFlightAnimation({
   flights,
@@ -53,33 +53,55 @@ export function ResourceFlightAnimation({
 
         const elapsed = now - flight.startedAt - flight.delayMs;
         if (elapsed < 0) {
-          // Subtle rise anticipation on the source tile during stagger delay
-          el.style.opacity = elapsed > -80 ? "0.7" : "0";
-          el.style.transform = `translate3d(${flight.startPoint.x.toFixed(1)}px, ${(flight.startPoint.y - 6).toFixed(1)}px, 0) translate(-50%, -50%) scale(0.75)`;
+          el.style.opacity = "0";
+          el.style.transform = `translate3d(${flight.startPoint.x.toFixed(1)}px, ${flight.startPoint.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(0.45)`;
           anyPending = true;
           continue;
         }
 
-        const rawT = Math.min(1, elapsed / Math.max(1, flight.durationMs));
+        const hoverPoint = {
+          x: flight.startPoint.x + flight.hoverOffsetX,
+          y: flight.startPoint.y - 16,
+        };
+
+        // Stage 1: Pop up & linger over source hex so player clearly sees what emerged where
+        if (elapsed < flight.holdMs) {
+          const popT = Math.min(1, elapsed / Math.min(170, Math.max(1, flight.holdMs)));
+          const easePop = 1 - Math.pow(1 - popT, 3);
+          const posX = flight.startPoint.x + flight.hoverOffsetX * easePop;
+          const posY = flight.startPoint.y - 16 * easePop;
+          const scale = 0.5 + 0.64 * easePop;
+          el.style.opacity = Math.min(1, easePop * 1.15).toFixed(3);
+          el.style.transform = `translate3d(${posX.toFixed(1)}px, ${posY.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+          anyPending = true;
+          continue;
+        }
+
+        // Stage 2: Smooth Bezier curve from hoverPoint to destination inventory
+        const flightElapsed = elapsed - flight.holdMs;
+        const rawT = Math.min(
+          1,
+          flightElapsed / Math.max(1, flight.durationMs),
+        );
         const eased = easeInOutCubic(rawT);
         const ctrl = computeArcControlPoint(
-          flight.startPoint,
+          hoverPoint,
           flight.endPoint,
           flight.curveOffsetPx,
         );
         const pos = evalQuadraticBezier(
-          flight.startPoint,
+          hoverPoint,
           ctrl,
           flight.endPoint,
           eased,
         );
 
-        let scale = 0.85 + Math.sin(rawT * Math.PI) * 0.28;
+        let scale = 1.06 + Math.sin(rawT * Math.PI) * 0.14;
         let opacity = 1;
-        if (rawT > 0.82) {
-          const tail = (rawT - 0.82) / 0.18;
-          scale = Math.max(0.52, scale - tail * 0.42);
-          opacity = Math.max(0, 1 - tail * 0.85);
+        if (rawT > 0.84) {
+          const tail = (rawT - 0.84) / 0.16;
+          scale = Math.max(0.5, scale - tail * 0.56);
+          opacity = Math.max(0, 1 - tail * 0.88);
         }
 
         el.style.opacity = opacity.toFixed(3);
@@ -122,7 +144,7 @@ export function ResourceFlightAnimation({
           className="flight-resource-token"
           style={{
             opacity: 0,
-            transform: `translate3d(${flight.startPoint.x}px, ${flight.startPoint.y}px, 0) translate(-50%, -50%) scale(0.75)`,
+            transform: `translate3d(${flight.startPoint.x}px, ${flight.startPoint.y}px, 0) translate(-50%, -50%) scale(0.45)`,
           }}
           ref={(el) => {
             if (el) {
@@ -132,7 +154,9 @@ export function ResourceFlightAnimation({
             }
           }}
         >
-          <ResourceIcon kind={flight.resource} size={30} />
+          <div className={`flight-resource-medallion res-${flight.resource}`}>
+            <ResourceIcon kind={flight.resource} size={32} />
+          </div>
         </div>
       ))}
     </>

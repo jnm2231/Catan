@@ -18,13 +18,6 @@ export interface DiceAnimationState {
   readonly durationMs: number;
 }
 
-export interface TileHighlightState {
-  readonly key: number;
-  readonly rolledNumber: number;
-  readonly producingHexIds: readonly string[];
-  readonly durationMs: number;
-}
-
 export interface PlannedFlightUnit {
   readonly id: string;
   readonly hexId: string;
@@ -32,7 +25,9 @@ export interface PlannedFlightUnit {
   readonly playerId: string;
   readonly isViewer: boolean;
   readonly delayMs: number;
+  readonly holdMs: number;
   readonly durationMs: number;
+  readonly hoverOffsetX: number;
   readonly curveOffsetPx: number;
 }
 

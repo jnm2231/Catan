@@ -103,9 +103,18 @@ test.describe("Animaciones y feedback visual en partida", () => {
         await expect(page.getByTestId("my-hand-panel")).toHaveAttribute(
           "data-animating-resources",
           "false",
-          { timeout: 5000 },
+          { timeout: 6000 },
         );
         await expect(page.locator("[data-animation-flight]")).toHaveCount(0);
+      }
+
+      const rolledText = await pageA.getByTestId("dice-readout").innerText();
+      const totalMatch = /=\s*(\d+)/.exec(rolledText);
+      const rolledTotal = totalMatch ? Number(totalMatch[1]) : 7;
+      if (rolledTotal !== 7) {
+        await expect(
+          pageA.locator('[data-number-highlighted="true"]').first(),
+        ).toBeAttached();
       }
 
       // 5. Recargar no vuelve a disparar animaciones históricas

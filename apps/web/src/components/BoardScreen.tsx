@@ -98,13 +98,6 @@ export function BoardScreen({
 
   const anim = useAnimationManager(gameView, animMode, hexBridgeRef);
 
-  const producingHexIds = useMemo(() => {
-    if (anim.tileHighlight) {
-      return new Set<string>(anim.tileHighlight.producingHexIds);
-    }
-    return new Set<string>();
-  }, [anim.tileHighlight]);
-
   const wsState = useRoomStore((s) => s.wsState);
   const sendGameAction = useRoomStore((s) => s.sendGameAction);
   const returnToLobby = useRoomStore((s) => s.returnToLobby);
@@ -716,8 +709,7 @@ export function BoardScreen({
               gameView={gameView}
               selection={selection}
               buildMode={buildMode}
-              producingHexIds={producingHexIds}
-              tileHighlight={anim.tileHighlight}
+              highlightedNumber={anim.highlightedNumber}
               placedPieces={anim.placedPieces}
               robberAnim={anim.robberAnim}
               onSelect={setSelection}
@@ -747,12 +739,13 @@ export function BoardScreen({
                   );
                   const pulseKey = anim.resourcePulses[res.key];
                   const hasSpend = resBadges.some((b) => b.delta < 0);
+                  const hasGain = resBadges.some((b) => b.delta > 0);
                   return (
                     <div
                       key={res.key}
                       className={`resource-chip resource-bar-card res-${res.key} ${
                         hasSpend ? "is-spending" : ""
-                      }`}
+                      } ${hasGain ? "is-gaining" : ""}`}
                       data-testid={`my-resource-${res.key}`}
                       title={res.label}
                     >

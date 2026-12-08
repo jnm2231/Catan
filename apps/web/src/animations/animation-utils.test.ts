@@ -142,11 +142,13 @@ describe("buildResourceFlightPlans", () => {
     );
 
     expect(plans).toHaveLength(3);
-    // p1 sorted first (city -> 2 units staggered)
+    // p1 sorted first (city -> 2 units staggered) with hold duration and horizontal fan offsets
     expect(plans[0]?.playerId).toBe("p1");
     expect(plans[0]?.delayMs).toBe(100);
+    expect(plans[0]?.holdMs).toBe(timings.resourceHoldMs);
     expect(plans[1]?.playerId).toBe("p1");
     expect(plans[1]?.delayMs).toBe(100 + timings.staggerUnitMs);
+    expect(plans[0]?.hoverOffsetX).not.toBe(plans[1]?.hoverOffsetX);
     expect(plans[2]?.playerId).toBe("p2");
     expect(plans[2]?.isViewer).toBe(false);
   });
