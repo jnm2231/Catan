@@ -88,6 +88,12 @@ test.describe("Animaciones y feedback visual en partida", () => {
         "2.º poblado",
       );
       await placeNextSetupTurn(pageA, 2);
+      await expect(pageA.getByTestId("my-hand-panel")).toHaveAttribute(
+        "data-animating-resources",
+        "false",
+        { timeout: 6000 },
+      );
+      await expect(pageA.getByTestId("my-total-cards")).toContainText("Cartas:");
 
       // 4. Tirar dados -> ambos jugadores ven el resultado real y los nodos temporales se limpian
       await expect(pageA.getByTestId("roll-dice-btn")).toBeEnabled();

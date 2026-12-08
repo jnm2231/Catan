@@ -139,8 +139,11 @@ export function diffGameSnapshots(
   const rolledNewDice =
     newEvents.some((e) => e.type === "DICE_ROLLED") && next.lastRoll !== null;
 
-  const producedByDice = newEvents.some((e) => e.type === "RESOURCES_PRODUCED");
-  const productionRecords = producedByDice ? next.lastProduction : [];
+  const producedByRollOrSetup = newEvents.some(
+    (e) =>
+      e.type === "RESOURCES_PRODUCED" || e.type === "INITIAL_RESOURCES_GRANTED",
+  );
+  const productionRecords = producedByRollOrSetup ? next.lastProduction : [];
 
   const spentResources: Partial<Record<ResourceType, number>> = {};
   const gainedResourcesWithoutProduction: Partial<Record<ResourceType, number>> =

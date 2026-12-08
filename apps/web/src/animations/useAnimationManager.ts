@@ -354,8 +354,15 @@ export function useAnimationManager(
         }
       };
 
-      if (afterDiceDelay > 0) {
-        scheduleTimer(launchFlights, afterDiceDelay);
+      const setupFlightDelay =
+        afterDiceDelay > 0
+          ? afterDiceDelay
+          : timings.mode === "reduced"
+            ? 90
+            : 180;
+
+      if (setupFlightDelay > 0) {
+        scheduleTimer(launchFlights, setupFlightDelay);
       } else {
         launchFlights();
       }

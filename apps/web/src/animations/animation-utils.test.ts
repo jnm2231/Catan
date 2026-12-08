@@ -235,4 +235,38 @@ describe("diffGameSnapshots", () => {
     expect(diff?.publicVpGains).toEqual({ p1: 1 });
     expect(diff?.localHiddenVpGain).toBe(1);
   });
+
+  it("extracts lastProduction on INITIAL_RESOURCES_GRANTED during 2nd setup settlement", () => {
+    const prev = makeMinimalPlayerView({
+      revision: 12,
+      phase: "SETUP_REVERSE",
+      setupSubStep: "PLACE_SETTLEMENT",
+    });
+    const next = makeMinimalPlayerView({
+      revision: 13,
+      phase: "SETUP_REVERSE",
+      setupSubStep: "PLACE_ROAD",
+      myResources: { lumber: 1, brick: 0, wool: 1, grain: 0, ore: 0 },
+      lastProduction: [
+        { hexId: "H:0,0", resource: "lumber", payouts: { p1: 1 } },
+        { hexId: "H:1,0", resource: "wool", payouts: { p1: 1 } },
+      ],
+      events: [
+        {
+          id: "evt-13-resources",
+          revision: 13,
+          type: "INITIAL_RESOURCES_GRANTED",
+          playerId: "p1",
+          message: "Alicia recibió recursos iniciales.",
+          timestamp: new Date().toISOString(),
+        },
+      ],
+    });
+
+    const diff = diffGameSnapshots(prev, next);
+    expect(diff).not.toBeNull();
+    expect(diff?.rolledNewDice).toBe(false);
+    expect(diff?.productionRecords).toHaveLength(2);
+    expect(diff?.gainedResourcesWithoutProduction).toEqual({});
+  });
 });

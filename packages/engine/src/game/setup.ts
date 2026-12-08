@@ -746,6 +746,7 @@ export function applyGameAction(
     const nextResources: ResourceHand = { ...actor.resources };
     const nextBank: ResourceHand = { ...state.bank };
     const gainedCounts: Partial<Record<ResourceType, number>> = {};
+    const initialProduction: ProductionRecord[] = [];
 
     if (state.phase === "SETUP_REVERSE") {
       const hexById = new Map(state.board.hexes.map((h) => [h.id, h]));
@@ -761,6 +762,11 @@ export function applyGameAction(
         nextBank[res] -= 1;
         nextResources[res] += 1;
         gainedCounts[res] = (gainedCounts[res] ?? 0) + 1;
+        initialProduction.push({
+          hexId: hex.id,
+          resource: res,
+          payouts: { [playerId]: 1 },
+        });
       }
     }
 
@@ -809,6 +815,7 @@ export function applyGameAction(
           victoryPoints: actor.victoryPoints + 1,
         },
       },
+      lastProduction: initialProduction,
       setupSubStep: "PLACE_ROAD",
       lastPlacedSettlementVertexId: action.vertexId,
       events: appendCappedEvents(state.events, nextEvents),
@@ -909,6 +916,7 @@ export function applyGameAction(
     phase: nextPhase,
     setupSubStep: nextSubStep,
     setupTurnIndex: nextTurnIndex,
+    lastProduction: [],
     lastPlacedSettlementVertexId: null,
     activePlayerId: nextActivePlayerId,
     turnNumber: nextTurnNumber,

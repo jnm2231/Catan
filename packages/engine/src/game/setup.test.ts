@@ -66,6 +66,11 @@ describe("@catan/engine initial setup state machine", () => {
       );
       expect(resSettlement.ok).toBe(true);
       if (!resSettlement.ok) return;
+      if (state.phase === "SETUP_REVERSE") {
+        expect(resSettlement.state.lastProduction.length).toBeGreaterThanOrEqual(
+          1,
+        );
+      }
       state = resSettlement.state;
 
       const { legalEdges } = getLegalSetupPositions(
@@ -83,6 +88,7 @@ describe("@catan/engine initial setup state machine", () => {
       );
       expect(resRoad.ok).toBe(true);
       if (!resRoad.ok) return;
+      expect(resRoad.state.lastProduction).toHaveLength(0);
       state = resRoad.state;
     }
 

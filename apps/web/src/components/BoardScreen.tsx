@@ -764,24 +764,49 @@ export function BoardScreen({
               </div>
 
               <div className="resource-bar-meta">
-                <span className="resource-meta-pv">
-                  PV:{" "}
-                  <strong>
-                    {gameView.myTotalVictoryPoints}/
-                    {gameView.victoryPointsToWin}
-                  </strong>
-                  {anim.vpPopups
-                    .filter((vp) => vp.isLocalHidden)
-                    .map((vp) => (
-                      <span
-                        key={vp.id}
-                        className="vp-popup-badge"
-                        aria-hidden="true"
-                      >
-                        +{vp.delta} PV
-                      </span>
-                    ))}
-                </span>
+                <div className="resource-meta-summary">
+                  <span className="resource-meta-pv">
+                    PV:{" "}
+                    <strong>
+                      {gameView.myTotalVictoryPoints}/
+                      {gameView.victoryPointsToWin}
+                    </strong>
+                    {anim.vpPopups
+                      .filter((vp) => vp.isLocalHidden)
+                      .map((vp) => (
+                        <span
+                          key={vp.id}
+                          className="vp-popup-badge"
+                          aria-hidden="true"
+                        >
+                          +{vp.delta} PV
+                        </span>
+                      ))}
+                  </span>
+                  <span
+                    className={`resource-meta-total-cards ${
+                      anim.displayedResources.lumber +
+                        anim.displayedResources.brick +
+                        anim.displayedResources.wool +
+                        anim.displayedResources.grain +
+                        anim.displayedResources.ore >
+                      7
+                        ? "is-over-limit"
+                        : ""
+                    }`}
+                    data-testid="my-total-cards"
+                    title="Total de cartas de recurso en tu mano (máx. 7 sin riesgo de descarte con un 7)"
+                  >
+                    Cartas:{" "}
+                    <strong>
+                      {anim.displayedResources.lumber +
+                        anim.displayedResources.brick +
+                        anim.displayedResources.wool +
+                        anim.displayedResources.grain +
+                        anim.displayedResources.ore}
+                    </strong>
+                  </span>
+                </div>
                 <span className="supply-row-inline">
                   <span>Poblados: {meInGame.pieceSupply.settlements}</span>
                   <span>·</span>

@@ -1125,8 +1125,23 @@
   color: var(--ink-secondary);
 }
 
-.resource-meta-pv strong {
+.resource-meta-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.resource-meta-pv strong,
+.resource-meta-total-cards strong {
   color: var(--ink-primary);
+}
+
+.resource-meta-total-cards.is-over-limit {
+  color: #a64617;
+}
+
+.resource-meta-total-cards.is-over-limit strong {
+  color: #b8291d;
 }
 
 .supply-row-inline,
