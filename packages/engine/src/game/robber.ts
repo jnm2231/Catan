@@ -381,6 +381,12 @@ export function applyStealAction(
       [targetPlayerId]: { ...victim, resources: nextVictimResources },
     },
     phase: returnPhase,
+    lastSteal: {
+      revision: nextRevision,
+      thiefPlayerId: playerId,
+      victimPlayerId: targetPlayerId,
+      resource: stolenRes,
+    },
     robberReturnPhase: null,
     robberVictimIds: [],
     events: appendCappedEvents(state.events, [stealEvent]),

@@ -72,6 +72,7 @@ function makeMinimalPlayerView(
     lastRoll: null,
     rollHistory: [],
     lastProduction: [],
+    lastSteal: null,
     pendingDiscards: {},
     robberVictimIds: [],
     legalRobberHexes: [],
@@ -267,6 +268,44 @@ describe("diffGameSnapshots", () => {
     expect(diff).not.toBeNull();
     expect(diff?.rolledNewDice).toBe(false);
     expect(diff?.productionRecords).toHaveLength(2);
+    expect(diff?.gainedResourcesWithoutProduction).toEqual({});
+  });
+
+  it("detects robber steal record and isolates thief arrival from direct gain badge", () => {
+    const prev = makeMinimalPlayerView({
+      revision: 20,
+      phase: "STEAL_ROBBER",
+      myResources: { lumber: 1, brick: 0, wool: 0, grain: 0, ore: 0 },
+    });
+    const next = makeMinimalPlayerView({
+      revision: 21,
+      phase: "MAIN",
+      myResources: { lumber: 1, brick: 0, wool: 1, grain: 0, ore: 0 },
+      lastSteal: {
+        revision: 21,
+        thiefPlayerId: "p1",
+        victimPlayerId: "p2",
+        resource: "wool",
+      },
+      events: [
+        {
+          id: "evt-21-steal",
+          revision: 21,
+          type: "RESOURCE_STOLEN",
+          playerId: "p1",
+          message: "Alicia robó 1 carta al azar a Bruno.",
+          timestamp: new Date().toISOString(),
+        },
+      ],
+    });
+
+    const diff = diffGameSnapshots(prev, next);
+    expect(diff?.stolenRecord).toEqual({
+      revision: 21,
+      thiefPlayerId: "p1",
+      victimPlayerId: "p2",
+      resource: "wool",
+    });
     expect(diff?.gainedResourcesWithoutProduction).toEqual({});
   });
 });

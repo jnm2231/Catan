@@ -61,15 +61,15 @@ export function ResourceFlightAnimation({
 
         const hoverPoint = {
           x: flight.startPoint.x + flight.hoverOffsetX,
-          y: flight.startPoint.y - 16,
+          y: flight.startPoint.y + flight.hoverOffsetY,
         };
 
-        // Stage 1: Pop up & linger over source hex so player clearly sees what emerged where
+        // Stage 1: Pop up & linger over origin so player clearly sees what emerged where
         if (elapsed < flight.holdMs) {
           const popT = Math.min(1, elapsed / Math.min(170, Math.max(1, flight.holdMs)));
           const easePop = 1 - Math.pow(1 - popT, 3);
           const posX = flight.startPoint.x + flight.hoverOffsetX * easePop;
-          const posY = flight.startPoint.y - 16 * easePop;
+          const posY = flight.startPoint.y + flight.hoverOffsetY * easePop;
           const scale = 0.5 + 0.64 * easePop;
           el.style.opacity = Math.min(1, easePop * 1.15).toFixed(3);
           el.style.transform = `translate3d(${posX.toFixed(1)}px, ${posY.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
@@ -88,6 +88,7 @@ export function ResourceFlightAnimation({
           hoverPoint,
           flight.endPoint,
           flight.curveOffsetPx,
+          flight.arcDownward ?? false,
         );
         const pos = evalQuadraticBezier(
           hoverPoint,
@@ -140,7 +141,7 @@ export function ResourceFlightAnimation({
       {flights.map((flight) => (
         <div
           key={flight.id}
-          data-animation-flight={flight.resource}
+          data-animation-flight={flight.resource ?? "mystery"}
           className="flight-resource-token"
           style={{
             opacity: 0,
@@ -154,9 +155,15 @@ export function ResourceFlightAnimation({
             }
           }}
         >
-          <div className={`flight-resource-medallion res-${flight.resource}`}>
-            <ResourceIcon kind={flight.resource} size={32} />
-          </div>
+          {flight.resource ? (
+            <div className={`flight-resource-medallion res-${flight.resource}`}>
+              <ResourceIcon kind={flight.resource} size={32} />
+            </div>
+          ) : (
+            <div className="flight-resource-medallion res-mystery">
+              <span className="mystery-card-glyph">?</span>
+            </div>
+          )}
         </div>
       ))}
     </>

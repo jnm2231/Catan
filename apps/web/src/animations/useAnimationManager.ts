@@ -282,7 +282,7 @@ export function useAnimationManager(
       const viewerHold: Partial<Record<ResourceType, number>> = {};
       const playerHold: Record<string, number> = {};
       for (const plan of flightPlans) {
-        if (plan.isViewer) {
+        if (plan.isViewer && plan.resource) {
           viewerHold[plan.resource] = (viewerHold[plan.resource] ?? 0) - 1;
         } else {
           playerHold[plan.playerId] = (playerHold[plan.playerId] ?? 0) - 1;
@@ -306,7 +306,7 @@ export function useAnimationManager(
           const endPoint = getElementCenter(targetSelector);
 
           if (!startPoint || !endPoint) {
-            if (plan.isViewer) {
+            if (plan.isViewer && plan.resource) {
               fallbackViewerAdjust[plan.resource] =
                 (fallbackViewerAdjust[plan.resource] ?? 0) + 1;
             } else {
@@ -365,6 +365,54 @@ export function useAnimationManager(
         scheduleTimer(launchFlights, setupFlightDelay);
       } else {
         launchFlights();
+      }
+    }
+
+    // 2b. Robber steal flight (victim top banner -> thief resource bar or top banner)
+    if (diff.stolenRecord && timings.flightMs > 0) {
+      const stolen = diff.stolenRecord;
+      const isViewerThief =
+        stolen.thiefPlayerId === gameView.viewerPlayerId &&
+        stolen.resource !== null;
+      const startPoint = getElementCenter(
+        `[data-player-id="${stolen.victimPlayerId}"]`,
+      );
+      const endPoint = isViewerThief
+        ? getElementCenter(`[data-testid="my-resource-${stolen.resource}"]`)
+        : getElementCenter(`[data-player-id="${stolen.thiefPlayerId}"]`);
+
+      if (startPoint && endPoint) {
+        if (isViewerThief && stolen.resource) {
+          const stolenRes = stolen.resource;
+          setPendingViewerDelta((prev) => ({
+            ...prev,
+            [stolenRes]: (prev[stolenRes] ?? 0) - 1,
+          }));
+        } else if (!isViewerThief) {
+          setPendingPlayerDelta((prev) => ({
+            ...prev,
+            [stolen.thiefPlayerId]: (prev[stolen.thiefPlayerId] ?? 0) - 1,
+          }));
+        }
+
+        const stealFlight: ActiveResourceFlight = {
+          id: `steal-${diff.revision}-${nextSeq()}`,
+          hexId: "",
+          resource: stolen.resource,
+          playerId: stolen.thiefPlayerId,
+          isViewer: isViewerThief,
+          delayMs: 0,
+          holdMs: timings.resourceHoldMs,
+          durationMs: timings.flightMs,
+          hoverOffsetX: 0,
+          hoverOffsetY: 28,
+          curveOffsetPx: 0,
+          arcDownward: !isViewerThief,
+          startPoint,
+          endPoint,
+          startedAt: performance.now(),
+        };
+        setFlights((prev) => [...prev, stealFlight]);
       }
     }
 
@@ -493,19 +541,20 @@ export function useAnimationManager(
     seqRef.current += 1;
     const pulseSeq = seqRef.current;
 
-    if (flight.isViewer) {
+    if (flight.isViewer && flight.resource) {
+      const arrivedRes = flight.resource;
       setPendingViewerDelta((prev) => {
         const next = { ...prev };
-        const sum = (next[flight.resource] ?? 0) + 1;
-        if (sum >= 0) delete next[flight.resource];
-        else next[flight.resource] = sum;
+        const sum = (next[arrivedRes] ?? 0) + 1;
+        if (sum >= 0) delete next[arrivedRes];
+        else next[arrivedRes] = sum;
         return next;
       });
-      setResourcePulses((prev) => ({ ...prev, [flight.resource]: pulseSeq }));
+      setResourcePulses((prev) => ({ ...prev, [arrivedRes]: pulseSeq }));
       const arrivalBadgeId = `arrive-${flight.id}-${pulseSeq}`;
       setSpendBadges((prev) => [
         ...prev,
-        { id: arrivalBadgeId, resource: flight.resource, delta: 1 },
+        { id: arrivalBadgeId, resource: arrivedRes, delta: 1 },
       ]);
       scheduleTimer(() => {
         setSpendBadges((prev) => prev.filter((b) => b.id !== arrivalBadgeId));

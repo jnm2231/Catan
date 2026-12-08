@@ -181,6 +181,17 @@ describe("@catan/engine robber & simultaneous discard (Hito 9)", () => {
     const lastEvt = state.events[state.events.length - 1]!;
     expect(lastEvt.type).toBe("RESOURCE_STOLEN");
     expect(lastEvt.message).not.toMatch(/Madera|Arcilla|Lana|Trigo|Mineral/);
+
+    // lastSteal projects the resource ONLY to thief and victim, and null to 3rd parties
+    const thiefView = projectStateForPlayer(state, "p1");
+    const victimView = projectStateForPlayer(state, "p2");
+    const observerView = projectStateForPlayer(state, "p3");
+    expect(thiefView.lastSteal).not.toBeNull();
+    expect(thiefView.lastSteal?.resource).not.toBeNull();
+    expect(victimView.lastSteal?.resource).toBe(thiefView.lastSteal?.resource);
+    expect(observerView.lastSteal?.thiefPlayerId).toBe("p1");
+    expect(observerView.lastSteal?.victimPlayerId).toBe("p2");
+    expect(observerView.lastSteal?.resource).toBeNull();
   });
 
   it("enforces friendlyRobber rule excluding opponents with <= 2 public VP when possible", () => {

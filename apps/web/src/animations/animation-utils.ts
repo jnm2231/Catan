@@ -39,6 +39,7 @@ export function computeArcControlPoint(
   start: ScreenPoint,
   end: ScreenPoint,
   curveOffsetPx = 0,
+  arcDownward = false,
 ): ScreenPoint {
   const midX = (start.x + end.x) / 2;
   const midY = (start.y + end.y) / 2;
@@ -46,7 +47,7 @@ export function computeArcControlPoint(
   const lift = Math.min(110, Math.max(42, dist * 0.24));
   return {
     x: midX + curveOffsetPx,
-    y: midY - lift,
+    y: arcDownward ? midY + lift : midY - lift,
   };
 }
 
@@ -111,6 +112,7 @@ export function buildResourceFlightPlans(
           holdMs: timings.resourceHoldMs,
           durationMs: timings.flightMs,
           hoverOffsetX,
+          hoverOffsetY: -16,
           curveOffsetPx,
         });
       }
@@ -145,17 +147,33 @@ export function diffGameSnapshots(
   );
   const productionRecords = producedByRollOrSetup ? next.lastProduction : [];
 
+  const stoleByEvent = newEvents.some((e) => e.type === "RESOURCE_STOLEN");
+  const stolenRecord =
+    stoleByEvent &&
+    next.lastSteal &&
+    next.lastSteal.revision === next.revision
+      ? next.lastSteal
+      : null;
+
   const spentResources: Partial<Record<ResourceType, number>> = {};
   const gainedResourcesWithoutProduction: Partial<Record<ResourceType, number>> =
     {};
 
-  // Compute expected viewer production gains so non-production changes (spend / trade / steal) are isolated
+  // Compute expected viewer production gains + steal gains so arrivals aren't double-badged
   const viewerProduced: Partial<Record<ResourceType, number>> = {};
   for (const rec of productionRecords) {
     const qty = rec.payouts[next.viewerPlayerId];
     if (qty && qty > 0) {
       viewerProduced[rec.resource] = (viewerProduced[rec.resource] ?? 0) + qty;
     }
+  }
+  if (
+    stolenRecord &&
+    stolenRecord.thiefPlayerId === next.viewerPlayerId &&
+    stolenRecord.resource
+  ) {
+    viewerProduced[stolenRecord.resource] =
+      (viewerProduced[stolenRecord.resource] ?? 0) + 1;
   }
 
   for (const res of RESOURCES) {
@@ -233,6 +251,7 @@ export function diffGameSnapshots(
     roll: rolledNewDice ? next.lastRoll : null,
     rolledNewDice,
     productionRecords,
+    stolenRecord,
     spentResources,
     gainedResourcesWithoutProduction,
     addedRoadEdgeIds,

@@ -91,6 +91,8 @@ export {
   type DiceRollRecordDto,
   ProductionRecordSchema,
   type ProductionRecordDto,
+  LastStealViewSchema,
+  type LastStealViewDto,
   CanAffordSummarySchema,
   type CanAffordSummaryDto,
   TradeRatesSchema,

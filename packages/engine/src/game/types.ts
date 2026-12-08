@@ -105,6 +105,20 @@ export interface ProductionRecord {
   readonly payouts: Readonly<Record<string, number>>;
 }
 
+export interface LastStealRecord {
+  readonly revision: number;
+  readonly thiefPlayerId: string;
+  readonly victimPlayerId: string;
+  readonly resource: ResourceType;
+}
+
+export interface LastStealView {
+  readonly revision: number;
+  readonly thiefPlayerId: string;
+  readonly victimPlayerId: string;
+  readonly resource: ResourceType | null;
+}
+
 export interface GamePlayerState {
   readonly playerId: string;
   readonly name: string;
@@ -137,6 +151,7 @@ export interface GameState {
   readonly lastRoll: DiceRollRecord | null;
   readonly rollHistory: readonly DiceRollRecord[];
   readonly lastProduction: readonly ProductionRecord[];
+  readonly lastSteal: LastStealRecord | null;
   readonly pendingDiscards: Readonly<Record<string, number>>;
   readonly robberReturnPhase: "PRE_ROLL" | "MAIN" | null;
   readonly robberVictimIds: readonly string[];
@@ -224,6 +239,7 @@ export interface PlayerView {
   readonly lastRoll: DiceRollRecord | null;
   readonly rollHistory: readonly DiceRollRecord[];
   readonly lastProduction: readonly ProductionRecord[];
+  readonly lastSteal: LastStealView | null;
   readonly pendingDiscards: Readonly<Record<string, number>>;
   readonly robberVictimIds: readonly string[];
   readonly legalRobberHexes: readonly HexId[];

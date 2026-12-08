@@ -208,6 +208,7 @@ describe("@catan/protocol game schemas", () => {
       lastRoll: null,
       rollHistory: [],
       lastProduction: [],
+      lastSteal: null,
       pendingDiscards: {},
       robberVictimIds: [],
       legalRobberHexes: [],

@@ -168,9 +168,27 @@ export function DevCardsPanel({
   const [monoRes, setMonoRes] = useState<ResourceKey>("lumber");
 
   const cards = gameView.myDevCards;
-  const selectedCard = selectedCardId
+  const myKnightsPlayed =
+    gameView.players.find((p) => p.playerId === gameView.viewerPlayerId)
+      ?.knightsPlayed ?? 0;
+
+  const playedKnightCards = Array.from(
+    { length: myKnightsPlayed },
+    (_, idx) => ({
+      id: `played-knight-${idx}`,
+      kind: "knight" as const,
+      boughtTurn: 0,
+      isPlayedKnight: true as const,
+    }),
+  );
+
+  const selectedUnplayed = selectedCardId
     ? cards.find((c) => c.id === selectedCardId) ?? null
     : null;
+  const selectedPlayed = selectedCardId
+    ? playedKnightCards.find((c) => c.id === selectedCardId) ?? null
+    : null;
+  const selectedCard = selectedUnplayed ?? selectedPlayed;
 
   useEffect(() => {
     if (selectedCardId && !selectedCard) {
@@ -198,17 +216,26 @@ export function DevCardsPanel({
     return null;
   }
 
+  const selectedIsPlayed = selectedPlayed !== null;
   const selectedMeta = selectedCard
     ? DEV_CARD_CATALOG[selectedCard.kind]
     : null;
   const selectedStatus = selectedCard
-    ? getCardPlayStatus(selectedCard, gameView, isMyTurn)
+    ? selectedIsPlayed
+      ? {
+          playable: false,
+          pillLabel: "Jugada · Ejército",
+          reason: `Caballero ya utilizado. Cuenta hacia Gran Ejército (${myKnightsPlayed} jugado${myKnightsPlayed === 1 ? "" : "s"}).`,
+        }
+      : getCardPlayStatus(selectedCard, gameView, isMyTurn)
     : null;
 
   const handlePlayAction = (action: GameActionDto) => {
     onSendAction(action);
     setSelectedCardId(null);
   };
+
+  const totalVisibleCards = cards.length + playedKnightCards.length;
 
   return (
     <section
@@ -224,11 +251,12 @@ export function DevCardsPanel({
           <h3 className="panel-section-title">Mis cartas de desarrollo</h3>
         </span>
         <span className="roll-pill">
-          {cards.length} {cards.length === 1 ? "carta" : "cartas"}
+          {cards.length} en mano
+          {myKnightsPlayed > 0 ? ` · ${myKnightsPlayed} cab.` : ""}
         </span>
       </div>
 
-      {cards.length === 0 ? (
+      {totalVisibleCards === 0 ? (
         <div className="dev-hand-empty">
           <span>Sin cartas en mano. Cómpralas desde el panel de costes.</span>
         </div>
@@ -264,10 +292,31 @@ export function DevCardsPanel({
                 </button>
               );
             })}
+
+            {playedKnightCards.map((card) => (
+              <button
+                key={card.id}
+                type="button"
+                role="listitem"
+                data-testid="dev-card-knight-played"
+                className="dev-physical-card is-played"
+                onClick={() => setSelectedCardId(card.id)}
+              >
+                <div className="dev-card-art-placeholder" aria-hidden="true">
+                  <span>Ilustración</span>
+                  <span>de la carta</span>
+                </div>
+                <strong className="dev-physical-title">Caballero</strong>
+                <span className="dev-card-status-pill is-played-pill">
+                  Jugada · Ejército
+                </span>
+              </button>
+            ))}
           </div>
           <p className="dev-hand-hint">
-            Pulsa una carta para ampliarla y usarla
-            {cards.length > 3 ? " · Desplazamiento horizontal" : ""}
+            Pulsa una carta para ampliarla
+            {cards.length > 0 ? " y usarla" : ""}
+            {totalVisibleCards > 3 ? " · Desplazamiento horizontal" : ""}
           </p>
         </>
       )}
@@ -313,7 +362,7 @@ export function DevCardsPanel({
               <span>{selectedStatus.reason}</span>
             </div>
 
-            {selectedCard.kind === "knight" && (
+            {!selectedIsPlayed && selectedCard.kind === "knight" && (
               <button
                 type="button"
                 className="btn btn-secondary"

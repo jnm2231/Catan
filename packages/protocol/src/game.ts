@@ -117,6 +117,15 @@ export const ProductionRecordSchema = z.object({
 
 export type ProductionRecordDto = z.infer<typeof ProductionRecordSchema>;
 
+export const LastStealViewSchema = z.object({
+  revision: z.number().int().nonnegative(),
+  thiefPlayerId: z.string().min(1),
+  victimPlayerId: z.string().min(1),
+  resource: ResourceTypeSchema.nullable(),
+});
+
+export type LastStealViewDto = z.infer<typeof LastStealViewSchema>;
+
 export const CanAffordSummarySchema = z.object({
   road: z.boolean(),
   settlement: z.boolean(),
@@ -183,6 +192,7 @@ export const PlayerViewSchema = z.object({
   lastRoll: DiceRollRecordSchema.nullable(),
   rollHistory: z.array(DiceRollRecordSchema),
   lastProduction: z.array(ProductionRecordSchema),
+  lastSteal: LastStealViewSchema.nullable(),
   pendingDiscards: z.record(z.string().min(1), z.number().int().positive()),
   robberVictimIds: z.array(z.string().min(1)),
   legalRobberHexes: z.array(HexIdSchema),

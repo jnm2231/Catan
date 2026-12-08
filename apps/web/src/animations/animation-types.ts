@@ -1,5 +1,9 @@
 import type { ResourceType } from "@catan/engine";
-import type { DiceRollRecordDto, ProductionRecordDto } from "@catan/protocol";
+import type {
+  DiceRollRecordDto,
+  LastStealViewDto,
+  ProductionRecordDto,
+} from "@catan/protocol";
 
 export interface ScreenPoint {
   readonly x: number;
@@ -21,14 +25,16 @@ export interface DiceAnimationState {
 export interface PlannedFlightUnit {
   readonly id: string;
   readonly hexId: string;
-  readonly resource: ResourceType;
+  readonly resource: ResourceType | null;
   readonly playerId: string;
   readonly isViewer: boolean;
   readonly delayMs: number;
   readonly holdMs: number;
   readonly durationMs: number;
   readonly hoverOffsetX: number;
+  readonly hoverOffsetY: number;
   readonly curveOffsetPx: number;
+  readonly arcDownward?: boolean;
 }
 
 export interface ActiveResourceFlight extends PlannedFlightUnit {
@@ -77,6 +83,7 @@ export interface SnapshotDiffResult {
   readonly roll: DiceRollRecordDto | null;
   readonly rolledNewDice: boolean;
   readonly productionRecords: readonly ProductionRecordDto[];
+  readonly stolenRecord: LastStealViewDto | null;
   readonly spentResources: Partial<Record<ResourceType, number>>;
   readonly gainedResourcesWithoutProduction: Partial<Record<ResourceType, number>>;
   readonly addedRoadEdgeIds: readonly string[];

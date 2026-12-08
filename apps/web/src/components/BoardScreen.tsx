@@ -517,6 +517,10 @@ export function BoardScreen({
           const playerVpPopups = anim.vpPopups.filter(
             (vp) => !vp.isLocalHidden && vp.playerId === p.playerId,
           );
+          const hiddenVp =
+            isSelf && gameView && gameView.phase !== "FINISHED"
+              ? Math.max(0, gameView.myTotalVictoryPoints - p.victoryPoints)
+              : 0;
           return (
             <article
               key={p.playerId}
@@ -557,6 +561,15 @@ export function BoardScreen({
               <div className="player-strip-stats">
                 <span>
                   <strong>{p.victoryPoints} PV</strong>
+                  {hiddenVp > 0 && (
+                    <span
+                      className="hidden-vp-tag"
+                      data-testid="my-hidden-vp-tag"
+                      title="Puntos de victoria ocultos en tu mano"
+                    >
+                      (+{hiddenVp})
+                    </span>
+                  )}
                 </span>
                 <span>·</span>
                 <span

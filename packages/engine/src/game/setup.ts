@@ -33,6 +33,7 @@ import type {
   GamePhase,
   GamePlayerState,
   GameState,
+  LastStealView,
   PieceSupply,
   PlayerPublicSummary,
   PlayerView,
@@ -184,6 +185,7 @@ export function createInitialGameState(
     lastRoll: null,
     rollHistory: [],
     lastProduction: [],
+    lastSteal: null,
     pendingDiscards: {},
     robberReturnPhase: null,
     robberVictimIds: [],
@@ -976,6 +978,7 @@ export function normalizeGameState(
     lastRoll: raw.lastRoll ?? null,
     rollHistory: Array.isArray(raw.rollHistory) ? raw.rollHistory : [],
     lastProduction: Array.isArray(raw.lastProduction) ? raw.lastProduction : [],
+    lastSteal: raw.lastSteal ?? null,
     pendingDiscards: raw.pendingDiscards ?? {},
     robberReturnPhase: raw.robberReturnPhase ?? null,
     robberVictimIds: Array.isArray(raw.robberVictimIds)
@@ -1084,6 +1087,19 @@ export function projectStateForPlayer(
       ? getLegalRobberHexes(state, topology)
       : [];
 
+  const lastSteal: LastStealView | null = state.lastSteal
+    ? {
+        revision: state.lastSteal.revision,
+        thiefPlayerId: state.lastSteal.thiefPlayerId,
+        victimPlayerId: state.lastSteal.victimPlayerId,
+        resource:
+          viewerPlayerId === state.lastSteal.thiefPlayerId ||
+          viewerPlayerId === state.lastSteal.victimPlayerId
+            ? state.lastSteal.resource
+            : null,
+      }
+    : null;
+
   return {
     revision: state.revision,
     viewerPlayerId,
@@ -1103,6 +1119,7 @@ export function projectStateForPlayer(
     lastRoll: state.lastRoll,
     rollHistory: [...state.rollHistory],
     lastProduction: [...state.lastProduction],
+    lastSteal,
     pendingDiscards: { ...state.pendingDiscards },
     robberVictimIds: [...state.robberVictimIds],
     legalRobberHexes,
