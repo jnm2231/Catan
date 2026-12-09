@@ -83,6 +83,8 @@ export function BoardScreen({
 }: BoardScreenProps) {
   const [selection, setSelection] = useState<BoardSelection>(null);
   const [buildMode, setBuildMode] = useState<BuildMode>("none");
+  const [testResource, setTestResource] = useState<(typeof RESOURCE_ORDER)[number]["key"]>("lumber");
+  const [testAmount, setTestAmount] = useState(1);
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
   const [animMode, setAnimMode] = useState<AnimationMode>(() =>
     getAnimationMode(),
@@ -835,6 +837,45 @@ export function BoardScreen({
                 </span>
               </div>
             </section>
+          )}
+
+          {isHost && gameView?.previewTools && gameView.phase !== "FINISHED" && (
+            <details className="lobby-card compact-card" data-testid="preview-tools">
+              <summary>Herramientas de prueba · Experimental</summary>
+              <p>Solo para el anfitrión. Las cartas se toman del banco; construir gratis no cambia los turnos, las posiciones válidas ni la reserva de piezas.</p>
+              <form onSubmit={(event) => {
+                event.preventDefault();
+                sendGameAction({ type: "PREVIEW_GRANT_RESOURCE", resource: testResource, amount: testAmount });
+              }}>
+                <label>
+                  Recurso{" "}
+                  <select value={testResource} onChange={(event) => {
+                    const resource = RESOURCE_ORDER.find((item) => item.key === event.target.value);
+                    if (resource) setTestResource(resource.key);
+                  }}>
+                    {RESOURCE_ORDER.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                </label>{" "}
+                <label>
+                  Cantidad{" "}
+                  <input type="number" min={1} max={10} required value={testAmount || ""} onChange={(event) => setTestAmount(Number(event.target.value))} />
+                </label>{" "}
+                <button type="submit" disabled={
+                  wsState !== "connected" ||
+                  (gameView.phase !== "PRE_ROLL" && gameView.phase !== "MAIN") ||
+                  !Number.isInteger(testAmount) || testAmount < 1 || testAmount > 10
+                }>Añadir a mi mano</button>
+              </form>
+              <label>
+                <input type="checkbox" checked={gameView.previewTools.freeBuild}
+                  disabled={wsState !== "connected"}
+                  onChange={(event) => {
+                    setBuildMode("none");
+                    sendGameAction({ type: "PREVIEW_FREE_BUILD", enabled: event.target.checked });
+                  }}
+                />{" "}Construir gratis
+              </label>
+            </details>
           )}
 
           <BuildingCostsPanel

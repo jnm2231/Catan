@@ -22,6 +22,7 @@ import type {
 } from "./types.js";
 
 const MAX_EVENTS_LOG = 80;
+const NO_BUILD_COST = { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 0 };
 
 export interface LegalBuildPositions {
   readonly legalRoadEdges: readonly EdgeId[];
@@ -151,6 +152,7 @@ export function applyBuildAction(
   action: BuildAction,
   nowIso: string,
   topology: BoardTopology,
+  freeBuild = false,
 ): BuildActionResult {
   if (state.phase !== "MAIN") {
     return {
@@ -180,7 +182,7 @@ export function applyBuildAction(
         message: "No te quedan caminos disponibles en tu reserva.",
       };
     }
-    const cost = BUILDING_COSTS.road;
+    const cost = freeBuild ? NO_BUILD_COST : BUILDING_COSTS.road;
     if (!hasResources(actor.resources, cost)) {
       return {
         ok: false,
@@ -254,7 +256,7 @@ export function applyBuildAction(
         message: "No te quedan poblados disponibles en tu reserva.",
       };
     }
-    const cost = BUILDING_COSTS.settlement;
+    const cost = freeBuild ? NO_BUILD_COST : BUILDING_COSTS.settlement;
     if (!hasResources(actor.resources, cost)) {
       return {
         ok: false,
@@ -330,7 +332,7 @@ export function applyBuildAction(
       message: "No te quedan ciudades disponibles en tu reserva.",
     };
   }
-  const cost = BUILDING_COSTS.city;
+  const cost = freeBuild ? NO_BUILD_COST : BUILDING_COSTS.city;
   if (!hasResources(actor.resources, cost)) {
     return {
       ok: false,
