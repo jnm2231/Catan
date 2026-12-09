@@ -132,6 +132,7 @@ export interface GamePlayerState {
 }
 
 export interface GameState {
+  readonly previewFreeBuildPlayerId?: string | null;
   readonly version: 1;
   readonly revision: number;
   readonly board: BoardState;
@@ -168,6 +169,8 @@ export interface GameState {
 }
 
 export type GameAction =
+  | { readonly type: "PREVIEW_GRANT_RESOURCE"; readonly resource: ResourceType; readonly amount: number }
+  | { readonly type: "PREVIEW_FREE_BUILD"; readonly enabled: boolean }
   | { readonly type: "PLACE_INITIAL_SETTLEMENT"; readonly vertexId: VertexId }
   | { readonly type: "PLACE_INITIAL_ROAD"; readonly edgeId: EdgeId }
   | { readonly type: "ROLL_DICE" }

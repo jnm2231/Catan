@@ -186,12 +186,12 @@ export function BuildingCostsPanel({
             if (isActive) {
               ctaLabel = "Colocando · Cancelar";
             } else if (enabled) {
-              ctaLabel = "Construir";
+              ctaLabel = gameView?.previewTools?.freeBuild ? "Construir gratis" : "Construir";
             } else if (phaseReason) {
               ctaLabel = phaseReason;
             } else if (supplyCount <= 0) {
               ctaLabel = "Sin piezas";
-            } else if (!hasResources) {
+            } else if (!hasResources && !gameView?.previewTools?.freeBuild) {
               ctaLabel = "Recursos insuficientes";
             } else {
               ctaLabel = "Sin huecos legales";

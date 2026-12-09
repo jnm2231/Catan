@@ -308,14 +308,23 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
+  private canUsePreviewTools(isHost: boolean): boolean {
+    return this.env.APP_ENV === "preview" && isHost;
+  }
+
   private buildProjectedView(
     gameState: GameState | null,
     playerId: string,
+    isHost: boolean,
   ): PlayerViewDto | null {
     if (!gameState) {
       return null;
     }
-    return projectStateForPlayer(gameState, playerId) as unknown as PlayerViewDto;
+    const enabled = this.canUsePreviewTools(isHost);
+    const view = projectStateForPlayer(gameState, playerId, enabled) as unknown as PlayerViewDto;
+    return enabled
+      ? { ...view, previewTools: { freeBuild: gameState.previewFreeBuildPlayerId === playerId } }
+      : view;
   }
 
   private broadcastRoomSnapshot(excludeSocket?: WebSocket): void {
@@ -336,7 +345,7 @@ export class GameRoom extends DurableObject<Env> {
           type: "ROOM_SNAPSHOT",
           revision: room.revision,
           room,
-          gameView: this.buildProjectedView(gameState, att.playerId),
+          gameView: this.buildProjectedView(gameState, att.playerId, room.hostPlayerId === att.playerId),
         };
         sendWs(ws, message);
       }
@@ -680,7 +689,7 @@ export class GameRoom extends DurableObject<Env> {
       roomCode: meta.room_code,
       revision: room.revision,
       room,
-      gameView: this.buildProjectedView(gameState, player.player_id),
+      gameView: this.buildProjectedView(gameState, player.player_id, player.is_host === 1),
     });
     this.broadcastRoomSnapshot(ws);
   }
@@ -1065,7 +1074,7 @@ export class GameRoom extends DurableObject<Env> {
         type: "ROOM_SNAPSHOT",
         revision: room.revision,
         room,
-        gameView: this.buildProjectedView(gameState, actor.player_id),
+        gameView: this.buildProjectedView(gameState, actor.player_id, actor.is_host === 1),
       });
       return;
     }
@@ -1098,7 +1107,7 @@ export class GameRoom extends DurableObject<Env> {
       actor.player_id,
       actionDto as GameAction,
       nowIso,
-      actionOptions,
+      { ...actionOptions, previewTools: this.canUsePreviewTools(actor.is_host === 1) },
     );
 
     if (!result.ok) {

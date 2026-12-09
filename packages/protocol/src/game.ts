@@ -174,6 +174,7 @@ export const PlayerPublicSummarySchema = z.object({
 });
 
 export const PlayerViewSchema = z.object({
+  previewTools: z.object({ freeBuild: z.boolean() }).optional(),
   revision: z.number().int().nonnegative(),
   viewerPlayerId: z.string().min(1),
   board: BoardStateSchema,
@@ -221,6 +222,15 @@ export const PlayerViewSchema = z.object({
 export type PlayerViewDto = z.infer<typeof PlayerViewSchema>;
 
 export const GameActionSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("PREVIEW_GRANT_RESOURCE"),
+    resource: ResourceTypeSchema,
+    amount: z.number().int().min(1).max(10),
+  }),
+  z.object({
+    type: z.literal("PREVIEW_FREE_BUILD"),
+    enabled: z.boolean(),
+  }),
   z.object({
     type: z.literal("PLACE_INITIAL_SETTLEMENT"),
     vertexId: VertexIdSchema,

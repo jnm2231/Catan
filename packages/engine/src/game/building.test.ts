@@ -265,3 +265,46 @@ describe("@catan/engine building and victory (Hito 7)", () => {
     void createInitialBank;
   });
 });
+
+describe("experimental tools", () => {
+  const grant = { type: "PREVIEW_GRANT_RESOURCE", resource: "lumber", amount: 3 } as const;
+
+  it("transfers only the requested resource from the bank to the actor, with explicit server permission", () => {
+    const { state } = createMainPhaseState();
+    expect(applyGameAction(state, "p1", grant, NOW)).toMatchObject({ ok: false });
+    expect(applyGameAction(state, "p1", { ...grant, amount: 11 }, NOW, { previewTools: true })).toMatchObject({ ok: false });
+    const result = applyGameAction(state, "p1", grant, NOW, { previewTools: true });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.state.players.p1!.resources.lumber).toBe(state.players.p1!.resources.lumber + 3);
+    expect(result.state.players.p2).toEqual(state.players.p2);
+    expect(result.state.bank.lumber).toBe(state.bank.lumber - 3);
+  });
+
+  it("waives cost only with permission and an enabled toggle; placement and turns still apply", () => {
+    const { state: base, topo } = createMainPhaseState();
+    const state: GameState = {
+      ...base,
+      players: { ...base.players, p1: { ...base.players.p1!, resources: { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 0 } } },
+    };
+    const edgeId = getLegalBuildPositions(state, "p1", topo).legalRoadEdges[0]!;
+    const build = { type: "BUILD_ROAD", edgeId } as const;
+    const enabled = applyGameAction(state, "p1", { type: "PREVIEW_FREE_BUILD", enabled: true }, NOW, { previewTools: true });
+    expect(enabled.ok).toBe(true);
+    if (!enabled.ok) throw new Error(enabled.message);
+    expect(projectStateForPlayer(enabled.state, "p1").legalRoadEdges).toEqual([]);
+    expect(projectStateForPlayer(enabled.state, "p1", true).legalRoadEdges).toContain(edgeId);
+    expect(applyGameAction(enabled.state, "p1", build, NOW)).toMatchObject({ ok: false, code: "INSUFFICIENT_RESOURCES" });
+    expect(applyGameAction(enabled.state, "p2", build, NOW, { previewTools: true })).toMatchObject({ ok: false, code: "NOT_YOUR_TURN" });
+    const occupied = topo.edgeIds.find((edge) => state.edgePieces[edge])!;
+    expect(applyGameAction(enabled.state, "p1", { ...build, edgeId: occupied }, NOW, { previewTools: true })).toMatchObject({ ok: false, code: "ILLEGAL_PLACEMENT" });
+    const result = applyGameAction(enabled.state, "p1", build, NOW, { previewTools: true });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.state.bank).toEqual(state.bank);
+    expect(result.state.players.p1!.resources).toEqual(state.players.p1!.resources);
+    expect(result.state.players.p1!.pieceSupply.roads).toBe(state.players.p1!.pieceSupply.roads - 1);
+    const disabled = applyGameAction(result.state, "p1", { type: "PREVIEW_FREE_BUILD", enabled: false }, NOW, { previewTools: true });
+    expect(disabled).toMatchObject({ ok: true, state: { previewFreeBuildPlayerId: null } });
+  });
+});

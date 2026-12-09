@@ -256,6 +256,7 @@ export type ActionRejectionCode =
   | "DEV_CARD_RULE";
 
 export interface ApplyActionOptions {
+  readonly previewTools?: boolean;
   readonly diceRoll?: readonly [number, number];
   readonly rng?: DeterministicRng;
 }
@@ -302,6 +303,43 @@ export function applyGameAction(
       ok: false,
       code: "INVALID_PHASE",
       message: "La partida ya ha finalizado.",
+    };
+  }
+
+  if (action.type === "PREVIEW_GRANT_RESOURCE" || action.type === "PREVIEW_FREE_BUILD") {
+    const actor = state.players[playerId];
+    if (!options?.previewTools || !actor) {
+      return { ok: false, code: "INVALID_PHASE", message: "Herramientas de prueba no disponibles." };
+    }
+    if (action.type === "PREVIEW_FREE_BUILD") {
+      return {
+        ok: true,
+        state: { ...state, revision: state.revision + 1, previewFreeBuildPlayerId: action.enabled ? playerId : null },
+        newEvents: [],
+      };
+    }
+    if (state.phase !== "MAIN" && state.phase !== "PRE_ROLL") {
+      return { ok: false, code: "INVALID_PHASE", message: "Solo se pueden añadir recursos antes o después de tirar los dados, fuera de la colocación inicial." };
+    }
+    const { resource, amount } = action;
+    if (!RESOURCE_TYPES.includes(resource) || !Number.isInteger(amount) || amount < 1 || amount > 10) {
+      return { ok: false, code: "INVALID_PHASE", message: "Recurso o cantidad de prueba no válidos." };
+    }
+    if (state.bank[resource] < amount) {
+      return { ok: false, code: "BANK_EMPTY", message: "El banco no tiene tantas cartas de ese recurso." };
+    }
+    return {
+      ok: true,
+      state: {
+        ...state,
+        revision: state.revision + 1,
+        bank: { ...state.bank, [resource]: state.bank[resource] - amount },
+        players: {
+          ...state.players,
+          [playerId]: { ...actor, resources: { ...actor.resources, [resource]: actor.resources[resource] + amount } },
+        },
+      },
+      newEvents: [],
     };
   }
 
@@ -704,7 +742,10 @@ export function applyGameAction(
     action.type === "BUILD_SETTLEMENT" ||
     action.type === "BUILD_CITY"
   ) {
-    return applyBuildAction(state, playerId, action, nowIso, topology);
+    return applyBuildAction(
+      state, playerId, action, nowIso, topology,
+      options?.previewTools === true && state.previewFreeBuildPlayerId === playerId,
+    );
   }
 
   if (state.phase !== "SETUP_FORWARD" && state.phase !== "SETUP_REVERSE") {
@@ -961,6 +1002,7 @@ export function normalizeGameState(
   return {
     version: 1,
     revision: raw.revision ?? 1,
+    previewFreeBuildPlayerId: raw.previewFreeBuildPlayerId ?? null,
     board: raw.board,
     turnOrder: raw.turnOrder,
     players: normalizedPlayers,
@@ -1004,6 +1046,7 @@ export function normalizeGameState(
 export function projectStateForPlayer(
   rawState: GameState,
   viewerPlayerId: string,
+  previewTools = false,
 ): PlayerView {
   const state = normalizeGameState(rawState);
   const topology = getLandTopology(state.board);
@@ -1043,6 +1086,7 @@ export function projectStateForPlayer(
   const viewerBreakdown = computePlayerVictoryBreakdown(state, viewerPlayerId);
 
   const canAfford = computeCanAfford(myResources);
+  const freeBuild = previewTools && state.previewFreeBuildPlayerId === viewerPlayerId;
   const canBuyDevCard = Boolean(
     viewer &&
       state.phase === "MAIN" &&
@@ -1070,15 +1114,15 @@ export function projectStateForPlayer(
         viewer.pieceSupply.roads > 0
         ? buildPositions.legalRoadEdges
         : []
-      : viewer && canAfford.road && viewer.pieceSupply.roads > 0
+      : viewer && (freeBuild || canAfford.road) && viewer.pieceSupply.roads > 0
         ? buildPositions.legalRoadEdges
         : [];
   const legalSettlementVertices =
-    viewer && canAfford.settlement && viewer.pieceSupply.settlements > 0
+    viewer && (freeBuild || canAfford.settlement) && viewer.pieceSupply.settlements > 0
       ? buildPositions.legalSettlementVertices
       : [];
   const legalCityVertices =
-    viewer && canAfford.city && viewer.pieceSupply.cities > 0
+    viewer && (freeBuild || canAfford.city) && viewer.pieceSupply.cities > 0
       ? buildPositions.legalCityVertices
       : [];
 
