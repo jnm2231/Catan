@@ -3,17 +3,21 @@ import type { PlayerViewDto } from "@catan/protocol";
 
 interface ActionLogDrawerProps {
   events: PlayerViewDto["events"];
+  visuallyHidden?: boolean;
 }
 
 /**
  * Compact 1-line action log strip anchored to the bottom of the right sidebar.
  * Expands upward as a floating overlay without resizing the board.
  */
-export function ActionLogDrawer({ events }: ActionLogDrawerProps) {
+export function ActionLogDrawer({
+  events,
+  visuallyHidden = false,
+}: ActionLogDrawerProps) {
   const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
-    if (!expanded) {
+    if (!expanded || visuallyHidden) {
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -23,9 +27,25 @@ export function ActionLogDrawer({ events }: ActionLogDrawerProps) {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [expanded]);
+  }, [expanded, visuallyHidden]);
 
   const reversedEvents = [...events].reverse();
+
+  if (visuallyHidden) {
+    return (
+      <div
+        className="action-log-hidden"
+        aria-hidden="true"
+        data-testid="action-log"
+      >
+        <ul>
+          {reversedEvents.map((ev) => (
+            <li key={ev.id}>{ev.message}</li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
 
   return (
     <div className="action-log-anchor">

@@ -26,7 +26,10 @@ import { isSoundEnabled, setSoundEnabled } from "../lib/sound.js";
 import { useRoomStore } from "../store/useRoomStore.js";
 import { ActionLogDrawer } from "./ActionLogDrawer.js";
 import { BuildingCostsPanel } from "./BuildingCostsPanel.js";
-import { DevCardsPanel } from "./DevCardsPanel.js";
+import {
+  DevCardsPanel,
+  type DraggedDevCardState,
+} from "./DevCardsPanel.js";
 import { PlayerColorSymbol } from "./PlayerColorSymbol.js";
 import { RobberPanel } from "./RobberPanel.js";
 import { TradePanel } from "./TradePanel.js";
@@ -89,8 +92,11 @@ export function BoardScreen({
   );
   const [showSettings, setShowSettings] = useState(false);
   const [showInfoHelp, setShowInfoHelp] = useState(false);
+  const [draggedDevCard, setDraggedDevCard] =
+    useState<DraggedDevCardState | null>(null);
   const settingsWrapRef = useRef<HTMLDivElement | null>(null);
   const hexBridgeRef = useRef<HexScreenBridge | null>(null);
+  const boardDropZoneRef = useRef<HTMLDivElement | null>(null);
 
   const registerHexBridge = useCallback((bridge: HexScreenBridge | null) => {
     hexBridgeRef.current = bridge;
@@ -716,7 +722,13 @@ export function BoardScreen({
       {/* 5. Main V3 2-column workspace */}
       <div className="board-workspace">
         <div className="board-main-column">
-          <div className="board-stage-wrapper">
+          <div
+            className={`board-stage-wrapper ${
+              draggedDevCard ? "is-card-drop-target" : ""
+            } ${draggedDevCard?.isOverBoard ? "is-card-drop-over" : ""}`}
+            ref={boardDropZoneRef}
+            data-testid="board-drop-zone"
+          >
             <HexBoard
               board={board}
               gameView={gameView}
@@ -735,6 +747,20 @@ export function BoardScreen({
               onPlaceFreeRoad={handlePlaceFreeRoad}
               onRegisterBridge={registerHexBridge}
             />
+            {draggedDevCard && (
+              <div
+                className={`board-drop-overlay ${
+                  draggedDevCard.isOverBoard ? "is-over" : ""
+                }`}
+                aria-hidden="true"
+              >
+                <span className="board-drop-pill">
+                  {draggedDevCard.isOverBoard
+                    ? `Suelta para jugar: ${draggedDevCard.title}`
+                    : `Arrastra aquí para jugar: ${draggedDevCard.title}`}
+                </span>
+              </div>
+            )}
           </div>
 
           {gameView && meInGame && (
@@ -930,6 +956,8 @@ export function BoardScreen({
               gameView={gameView}
               isMyTurn={isMyTurn}
               onSendAction={sendGameAction}
+              boardDropZoneRef={boardDropZoneRef}
+              onDragStateChange={setDraggedDevCard}
             />
           )}
 
@@ -941,7 +969,7 @@ export function BoardScreen({
             />
           )}
 
-          {gameView && <ActionLogDrawer events={gameView.events} />}
+          {gameView && <ActionLogDrawer events={gameView.events} visuallyHidden />}
         </aside>
       </div>
 
