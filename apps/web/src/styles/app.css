@@ -2821,3 +2821,74 @@
     padding: 1.05rem;
   }
 }
+
+/* Public awards: physical-style cards for the viewer's own prizes. */
+.board-award-rack {
+  position: absolute;
+  z-index: 3;
+  top: clamp(0.35rem, 1.1vw, 0.8rem);
+  left: clamp(0.35rem, 1.1vw, 0.8rem);
+  display: flex;
+  gap: clamp(0.25rem, 0.7vw, 0.55rem);
+  pointer-events: none;
+  user-select: none;
+}
+
+.board-award-card {
+  width: clamp(3.75rem, 10vw, 6.5rem);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  justify-items: center;
+  padding: clamp(0.17rem, 0.55vw, 0.4rem);
+  border: 2px solid #e8b972;
+  border-radius: 0.44rem;
+  background: linear-gradient(145deg, #fff5d6, #ebc587);
+  color: #382917;
+  box-shadow: inset 0 0 0 1px #8c6237, 0 4px 11px #071823b3;
+  font-size: clamp(0.45rem, 1.05vw, 0.72rem);
+  line-height: 1.05;
+  text-align: center;
+  animation: board-award-arrival 350ms ease-out both;
+}
+
+.board-award-card--army {
+  background: linear-gradient(145deg, #fff0d6, #dfa77d);
+  border-color: #dc9760;
+}
+
+.board-award-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: 0.2rem;
+  background: #e5c290;
+}
+
+.board-award-card--army .board-award-art {
+  background: #d78c59;
+}
+
+.board-award-detail {
+  font-size: 0.86em;
+  margin-top: 0.15rem;
+}
+
+.board-award-points {
+  color: #633b22;
+  font-weight: 850;
+  margin-top: 0.12rem;
+}
+
+@keyframes board-award-arrival {
+  from { opacity: 0; transform: translateY(-0.45rem) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-award-card { animation: none; }
+}
