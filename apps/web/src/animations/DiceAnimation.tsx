@@ -60,8 +60,19 @@ export function DiceAnimation({ lastRoll, diceAnim }: DiceAnimationProps) {
 
   if (!lastRoll) {
     return (
-      <div className="dice-readout" data-testid="dice-readout">
-        <span className="field-hint">Sin tirada aún (--)</span>
+      <div
+        className="dice-readout is-unrolled"
+        data-testid="dice-readout"
+        data-dice-animating="false"
+      >
+        <span className="die-anim-slot">
+          <PipDieFace value={1} muted hideSrText />
+        </span>
+        <span className="die-anim-slot">
+          <PipDieFace value={1} muted hideSrText />
+        </span>
+        <span className="dice-equals dice-equals-unrolled" aria-hidden="true" />
+        <span className="dice-total-box is-unrolled">—</span>
       </div>
     );
   }

@@ -986,19 +986,22 @@ export function BoardScreen({
         />
       )}
 
-      {/* 5. Floating right column (Robber | Dice & Turn | Active Offer | Dev Cards) */}
+      {/* 4b. Top-center robber alert / discard / steal card */}
+      {gameView && (
+        <RobberPanel
+          gameView={gameView}
+          isMyTurn={isMyTurn}
+          onSendAction={sendGameAction}
+        />
+      )}
+
+      {/* 5. Floating right column (Dice & Turn | Active Offer | Dev Cards) */}
       <aside className="board-sidebar" data-testid="board-sidebar">
         {gameView && (
-          <RobberPanel
-            gameView={gameView}
-            isMyTurn={isMyTurn}
-            onSendAction={sendGameAction}
-          />
-        )}
-
-        {gameView && (
           <section
-            className="hud-side-card dice-card"
+            className={`hud-side-card dice-card ${
+              isMyTurn && gameView.phase !== "FINISHED" ? "is-my-turn-glow" : ""
+            }`}
             data-testid="turn-controls"
           >
             <div className="hud-side-head">
@@ -1041,42 +1044,43 @@ export function BoardScreen({
               <span>{turnStatusShort}</span>
             </div>
 
-            {isPlayPhase ? (
-              <>
-                <div className="dice-stage">
-                  <DiceAnimation
-                    lastRoll={gameView.lastRoll}
-                    diceAnim={anim.diceAnim}
-                  />
-                </div>
+            <div className="dice-stage">
+              <DiceAnimation
+                lastRoll={gameView.lastRoll}
+                diceAnim={anim.diceAnim}
+              />
+            </div>
 
-                {gameView.phase === "PRE_ROLL" && (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm dice-cta-btn"
-                    data-testid="roll-dice-btn"
-                    disabled={!canRoll}
-                    onClick={handleRollDice}
-                  >
-                    Tirar dados
-                  </button>
-                )}
-                {gameView.phase === "MAIN" && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm dice-cta-btn"
-                    data-testid="end-turn-btn"
-                    disabled={!canEndTurn}
-                    onClick={handleEndTurn}
-                  >
-                    Terminar turno
-                  </button>
-                )}
-              </>
+            {isPlayPhase && gameView.phase === "PRE_ROLL" ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm dice-cta-btn"
+                data-testid="roll-dice-btn"
+                disabled={!canRoll}
+                onClick={handleRollDice}
+              >
+                Tirar dados
+              </button>
+            ) : isPlayPhase && gameView.phase === "MAIN" ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm dice-cta-btn"
+                data-testid="end-turn-btn"
+                disabled={!canEndTurn}
+                onClick={handleEndTurn}
+              >
+                Terminar turno
+              </button>
             ) : (
-              <div className="dice-setup-placeholder" aria-hidden="true">
-                <SectionIcon kind="dice" size={26} />
-              </div>
+              <button
+                type="button"
+                className="btn btn-sm dice-cta-btn dice-cta-locked"
+                data-testid="dice-cta-locked"
+                disabled
+                aria-label="Acción no disponible"
+              >
+                {"\u00A0"}
+              </button>
             )}
           </section>
         )}

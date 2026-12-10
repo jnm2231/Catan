@@ -71,9 +71,16 @@ export function RobberPanel({
     });
   };
 
+  const isCompactAlert =
+    gameView.phase === "MOVE_ROBBER" ||
+    (gameView.phase === "DISCARD" && requiredDiscard === undefined) ||
+    (gameView.phase === "STEAL_ROBBER" && !isMyTurn);
+
   return (
     <section
-      className="hud-side-card robber-panel"
+      className={`hud-side-card robber-panel ${
+        isCompactAlert ? "is-compact-alert" : ""
+      }`}
       data-testid="robber-panel"
     >
       <div className="hud-side-head">

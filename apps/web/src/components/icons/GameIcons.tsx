@@ -490,13 +490,18 @@ function getDiePips(value: number): readonly PipPoint[] {
 export function PipDieFace({
   value,
   hideSrText = false,
+  muted = false,
 }: {
   value: number;
   hideSrText?: boolean;
+  muted?: boolean;
 }) {
   const pips = getDiePips(value);
   return (
-    <span className="die-pip-tile" title={`Dado: ${value}`}>
+    <span
+      className={`die-pip-tile ${muted ? "is-muted" : ""}`}
+      title={muted ? "Sin tirada aún" : `Dado: ${value}`}
+    >
       <svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">
         <rect
           x="2"
@@ -504,8 +509,8 @@ export function PipDieFace({
           width="44"
           height="44"
           rx="10"
-          fill="#fbf6e8"
-          stroke="#b8a57e"
+          fill={muted ? "#dfe3e7" : "#fbf6e8"}
+          stroke={muted ? "#aeb6bf" : "#b8a57e"}
           strokeWidth="2"
         />
         <rect
@@ -515,17 +520,23 @@ export function PipDieFace({
           height="41"
           rx="8.5"
           fill="none"
-          stroke="#ffffff"
+          stroke={muted ? "#eef1f4" : "#ffffff"}
           strokeWidth="1.2"
-          opacity="0.85"
+          opacity={muted ? "0.6" : "0.85"}
         />
         <path
           d="M5 36 Q24 44 43 36 L43 38 A8 8 0 0 1 35 44 L13 44 A8 8 0 0 1 5 38 Z"
-          fill="#e7dac0"
+          fill={muted ? "#c4cbd2" : "#e7dac0"}
           opacity="0.55"
         />
         {pips.map((p, idx) => (
-          <circle key={idx} cx={p.cx} cy={p.cy} r="4.1" fill="#1e242b" />
+          <circle
+            key={idx}
+            cx={p.cx}
+            cy={p.cy}
+            r="4.1"
+            fill={muted ? "#7d8690" : "#1e242b"}
+          />
         ))}
       </svg>
       {!hideSrText && <span className="sr-only">{value}</span>}

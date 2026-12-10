@@ -1852,7 +1852,18 @@
   color: var(--ink-primary);
 }
 
+@keyframes turnCardBorderPulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .dice-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.42rem;
@@ -1860,21 +1871,39 @@
   flex-shrink: 0;
 }
 
+.dice-card.is-my-turn-glow {
+  border-color: var(--accent-gold);
+}
+
+.dice-card.is-my-turn-glow::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: calc(var(--radius-md) + 2px);
+  border: 2px solid #eab349;
+  box-shadow:
+    0 0 0 3px rgba(234, 179, 73, 0.28),
+    0 0 14px rgba(234, 179, 73, 0.35);
+  pointer-events: none;
+  animation: turnCardBorderPulse 2.2s ease-in-out infinite;
+}
+
 .dice-card .hud-side-head {
   margin-bottom: 0;
 }
 
-.dice-setup-placeholder {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sm);
-  border: 1.5px dashed var(--surface-border);
-  background: rgba(255, 252, 244, 0.65);
-  color: var(--ink-secondary);
-  opacity: 0.72;
+.dice-cta-locked {
+  min-height: 33px;
+  background: #d2d7dc;
+  border: 1.5px solid #bcc3ca;
+  color: transparent;
+  opacity: 0.85;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.dice-cta-locked:hover:not(:disabled) {
+  transform: none;
 }
 
 .dice-stage {
@@ -1978,6 +2007,12 @@
   color: var(--ink-secondary);
 }
 
+.dice-equals-unrolled::before {
+  content: "=";
+  color: #84909c;
+  opacity: 0.65;
+}
+
 .dice-total-box {
   display: inline-flex;
   align-items: center;
@@ -1994,6 +2029,13 @@
   color: var(--accent-terracotta);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.dice-total-box.is-unrolled {
+  background: #e7ebee;
+  border-color: #bec6ce;
+  color: #84909c;
+  box-shadow: none;
 }
 
 .dice-total-box.is-concealed {
@@ -2583,8 +2625,33 @@
 }
 
 .robber-panel {
+  position: absolute;
+  top: 108px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 32;
+  width: max-content;
+  min-width: 240px;
+  max-width: min(420px, 46vw);
+  max-height: calc(100vh - 280px);
+  overflow-y: auto;
   border-color: #b8291d;
-  background: #fff4f2;
+  background: rgba(255, 244, 242, 0.97);
+  box-shadow: 0 6px 18px rgba(10, 22, 34, 0.36);
+}
+
+.robber-panel.is-compact-alert {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 0.36rem 0.9rem;
+  border-radius: 999px;
+}
+
+.robber-panel.is-compact-alert .hud-side-head {
+  margin-bottom: 0;
 }
 
 .robber-section {
@@ -3342,6 +3409,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .edge-legal-guide,
+  .dice-card.is-my-turn-glow::after,
   .dev-physical-card,
   .dice-readout.is-rolling .die-anim-slot,
   .dice-readout.is-settled .die-anim-slot,
@@ -3429,6 +3497,14 @@
 
   .players-strip-grid {
     position: static;
+  }
+
+  .robber-panel {
+    position: static;
+    transform: none;
+    width: auto;
+    max-width: none;
+    max-height: none;
   }
 
   .board-stage-wrapper {
