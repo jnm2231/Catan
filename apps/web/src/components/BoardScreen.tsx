@@ -33,7 +33,7 @@ import {
 } from "./DevCardsPanel.js";
 import { HexiaEmblem } from "./HexiaEmblem.js";
 import { PlayerColorSymbol } from "./PlayerColorSymbol.js";
-import { RobberPanel } from "./RobberPanel.js";
+import { DiscardDrawer, RobberTopBanner } from "./RobberPanel.js";
 import {
   ActiveTradeOfferCard,
   TradeDrawer,
@@ -824,12 +824,13 @@ export function BoardScreen({
         </div>
       </header>
 
-      {/* 3. Floating top-left player banners (1 horizontal row, individual trade buttons) */}
-      <section
-        className={`players-strip-grid players-count-${Math.min(Math.max(playerCards.length, 3), 6)}`}
-        data-testid="game-players-panel"
-        aria-label="Jugadores de la partida"
-      >
+      {/* 3. Floating vertical left column (Players + Award cards) */}
+      <div className="board-left-column">
+        <section
+          className={`players-strip-grid players-count-${Math.min(Math.max(playerCards.length, 3), 6)}`}
+          data-testid="game-players-panel"
+          aria-label="Jugadores de la partida"
+        >
         {playerCards.map((p) => {
           const isActive = gameView?.activePlayerId === p.playerId;
           const isSelf = p.playerId === session.playerId;
@@ -975,20 +976,21 @@ export function BoardScreen({
             </article>
           );
         })}
-      </section>
+        </section>
 
-      {/* 4. Floating award cards on top-left beneath player strip */}
-      {gameView && (
-        <BoardAwardCards
-          view={gameView}
-          pendingAwardKinds={anim.pendingViewerAwards}
-          recentlyLandedKinds={anim.recentlyLandedAwards}
-        />
-      )}
+        {/* 4. Floating award cards directly beneath the player stack */}
+        {gameView && (
+          <BoardAwardCards
+            view={gameView}
+            pendingAwardKinds={anim.pendingViewerAwards}
+            recentlyLandedKinds={anim.recentlyLandedAwards}
+          />
+        )}
+      </div>
 
-      {/* 4b. Top-center robber alert / discard / steal card */}
+      {/* 4b. Top-center contextual robber alert */}
       {gameView && (
-        <RobberPanel
+        <RobberTopBanner
           gameView={gameView}
           isMyTurn={isMyTurn}
           onSendAction={sendGameAction}
@@ -1105,9 +1107,13 @@ export function BoardScreen({
         )}
       </aside>
 
-      {/* 6. Centered floating bottom dock (~55% width): Expandable Trade + Resources/Bank + Build */}
+      {/* 6. Centered floating bottom dock (~55% width): Expandable Trade/Discard + Resources/Bank + Build */}
       <footer className="bottom-hud-bar" data-testid="bottom-hud-bar">
-        {gameView && tradeDrawer && (
+        {gameView && (
+          <DiscardDrawer gameView={gameView} onSendAction={sendGameAction} />
+        )}
+
+        {gameView && tradeDrawer && gameView.phase !== "DISCARD" && (
           <TradeDrawer
             gameView={gameView}
             isMyTurn={isMyTurn}

@@ -170,11 +170,11 @@ async function assertHudLayoutAtViewport(
     }
   }
 
-  // Player strip fits on 1 horizontal row without card overlap
+  // Player list forms 1 vertical left column without card overlap
   expect(metrics.playerRects).toHaveLength(expectedPlayers);
-  const firstTop = metrics.playerRects[0]!.y;
+  const firstLeft = metrics.playerRects[0]!.x;
   for (let i = 0; i < metrics.playerRects.length; i += 1) {
-    expect(Math.abs(metrics.playerRects[i]!.y - firstTop)).toBeLessThanOrEqual(
+    expect(Math.abs(metrics.playerRects[i]!.x - firstLeft)).toBeLessThanOrEqual(
       3,
     );
     for (let j = i + 1; j < metrics.playerRects.length; j += 1) {

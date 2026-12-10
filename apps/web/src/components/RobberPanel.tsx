@@ -4,6 +4,7 @@ import type {
   PlayerViewDto,
   ResourceHandDto,
 } from "@catan/protocol";
+import { ResourceIcon } from "./icons/GameIcons.js";
 
 interface RobberPanelProps {
   gameView: PlayerViewDto;
@@ -11,18 +12,22 @@ interface RobberPanelProps {
   onSendAction: (action: GameActionDto) => void;
 }
 
+interface DiscardDrawerProps {
+  gameView: PlayerViewDto;
+  onSendAction: (action: GameActionDto) => void;
+}
+
 type ResourceKey = keyof ResourceHandDto;
 
 const RESOURCE_META: readonly {
   readonly key: ResourceKey;
-  readonly short: string;
   readonly label: string;
 }[] = [
-  { key: "lumber", short: "Mad", label: "Madera" },
-  { key: "brick", short: "Arc", label: "Arcilla" },
-  { key: "wool", short: "Lan", label: "Lana" },
-  { key: "grain", short: "Tri", label: "Trigo" },
-  { key: "ore", short: "Min", label: "Mineral" },
+  { key: "lumber", label: "Madera" },
+  { key: "brick", label: "Arcilla" },
+  { key: "wool", label: "Lana" },
+  { key: "grain", label: "Trigo" },
+  { key: "ore", label: "Mineral" },
 ];
 
 function emptyHand(): ResourceHandDto {
@@ -33,18 +38,26 @@ function countHand(hand: ResourceHandDto): number {
   return hand.lumber + hand.brick + hand.wool + hand.grain + hand.ore;
 }
 
-export function RobberPanel({
+function RobberPawnBadge() {
+  return (
+    <span className="robber-banner-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+        <circle cx="12" cy="7.5" r="3.6" />
+        <path d="M6.8 19.5c0-3.2 2.3-5.6 5.2-5.6s5.2 2.4 5.2 5.6Z" />
+      </svg>
+    </span>
+  );
+}
+
+/**
+ * Top-center rectangular contextual alert shown when the robber moves, waits on other discards, or picks a steal victim.
+ */
+export function RobberTopBanner({
   gameView,
   isMyTurn,
   onSendAction,
 }: RobberPanelProps) {
-  const [discardHand, setDiscardHand] = useState<ResourceHandDto>(emptyHand);
-
   const requiredDiscard = gameView.pendingDiscards[gameView.viewerPlayerId];
-
-  useEffect(() => {
-    setDiscardHand(emptyHand());
-  }, [gameView.phase, requiredDiscard]);
 
   if (
     gameView.phase !== "DISCARD" &&
@@ -54,12 +67,87 @@ export function RobberPanel({
     return null;
   }
 
+  // Interactive local discard uses DiscardDrawer over the bottom bar instead.
+  if (gameView.phase === "DISCARD" && requiredDiscard !== undefined) {
+    return null;
+  }
+
   const pendingPlayers = gameView.players.filter(
     (p) => gameView.pendingDiscards[p.playerId] !== undefined,
   );
+
+  let subtitle = "";
+  if (gameView.phase === "MOVE_ROBBER") {
+    subtitle = isMyTurn ? "Mueve el ladrón" : "Esperando al ladrón...";
+  } else if (gameView.phase === "DISCARD") {
+    subtitle = `Esperando descartes: ${pendingPlayers
+      .map((p) => `${p.name} (${gameView.pendingDiscards[p.playerId]})`)
+      .join(", ")}`;
+  } else {
+    subtitle = isMyTurn
+      ? "Elige a quién robar"
+      : "El jugador activo está eligiendo a quién robar...";
+  }
+
+  return (
+    <section
+      className="robber-top-banner"
+      data-testid="robber-panel"
+      aria-live="polite"
+    >
+      <RobberPawnBadge />
+      <div className="robber-banner-body">
+        <strong className="robber-banner-title">Ladrón activo</strong>
+        <p className="robber-banner-sub">{subtitle}</p>
+        {gameView.phase === "STEAL_ROBBER" && isMyTurn && (
+          <div className="steal-victims-row">
+            {gameView.robberVictimIds.map((vId) => {
+              const victim = gameView.players.find((p) => p.playerId === vId);
+              if (!victim) {
+                return null;
+              }
+              return (
+                <button
+                  key={vId}
+                  type="button"
+                  className="btn btn-secondary btn-xs"
+                  data-testid={`steal-victim-${victim.name}`}
+                  onClick={() =>
+                    onSendAction({
+                      type: "STEAL_RESOURCE",
+                      targetPlayerId: vId,
+                    })
+                  }
+                >
+                  {victim.name} ({victim.resourceCount})
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Red trade-style discard drawer mounted inside the bottom HUD dock when the local player must discard cards.
+ */
+export function DiscardDrawer({ gameView, onSendAction }: DiscardDrawerProps) {
+  const [discardHand, setDiscardHand] = useState<ResourceHandDto>(emptyHand);
+  const requiredDiscard = gameView.pendingDiscards[gameView.viewerPlayerId];
+
+  useEffect(() => {
+    setDiscardHand(emptyHand());
+  }, [gameView.phase, requiredDiscard]);
+
+  if (gameView.phase !== "DISCARD" || requiredDiscard === undefined) {
+    return null;
+  }
+
+  const totalCards = countHand(gameView.myResources);
   const selectedTotal = countHand(discardHand);
-  const canConfirmDiscard =
-    requiredDiscard !== undefined && selectedTotal === requiredDiscard;
+  const canConfirmDiscard = selectedTotal === requiredDiscard;
 
   const adjustDiscard = (key: ResourceKey, delta: number) => {
     setDiscardHand((prev) => {
@@ -71,140 +159,83 @@ export function RobberPanel({
     });
   };
 
-  const isCompactAlert =
-    gameView.phase === "MOVE_ROBBER" ||
-    (gameView.phase === "DISCARD" && requiredDiscard === undefined) ||
-    (gameView.phase === "STEAL_ROBBER" && !isMyTurn);
-
   return (
     <section
-      className={`hud-side-card robber-panel ${
-        isCompactAlert ? "is-compact-alert" : ""
-      }`}
+      className="discard-drawer"
       data-testid="robber-panel"
+      aria-label="Descartar recursos"
     >
-      <div className="hud-side-head">
-        <h3 className="panel-section-title">Ladrón activo</h3>
+      <div className="discard-drawer-head">
+        <div>
+          <h3 className="discard-drawer-title">Descartar recursos</h3>
+          <p className="discard-drawer-sub">
+            Tienes <strong>{totalCards}</strong> cartas. Debes descartar{" "}
+            <strong>{requiredDiscard}</strong>.
+          </p>
+        </div>
+        <span className="discard-drawer-counter">
+          {selectedTotal}/{requiredDiscard}
+        </span>
       </div>
 
-      {gameView.phase === "DISCARD" && (
-        <div className="robber-section">
-          {requiredDiscard !== undefined ? (
-            <>
-              <p className="field-hint" style={{ margin: "0 0 0.3rem" }}>
-                Descarta <strong>{requiredDiscard}</strong> ({selectedTotal}/
-                {requiredDiscard})
-              </p>
-              <div className="trade-counters-table">
-                {RESOURCE_META.map((r) => (
-                  <div key={r.key} className="trade-counter-row">
-                    <span className="trade-counter-res">{r.short}</span>
-                    <span className="field-hint">
-                      ({gameView.myResources[r.key]})
-                    </span>
-                    <span className="trade-counter-arrow">→</span>
-                    <div className="trade-stepper">
-                      <button
-                        type="button"
-                        data-testid={`discard-minus-${r.key}`}
-                        disabled={discardHand[r.key] <= 0}
-                        onClick={() => adjustDiscard(r.key, -1)}
-                      >
-                        −
-                      </button>
-                      <span>{discardHand[r.key]}</span>
-                      <button
-                        type="button"
-                        data-testid={`discard-plus-${r.key}`}
-                        disabled={
-                          discardHand[r.key] >= gameView.myResources[r.key] ||
-                          selectedTotal >= requiredDiscard
-                        }
-                        onClick={() => adjustDiscard(r.key, 1)}
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                data-testid="confirm-discard-btn"
-                disabled={!canConfirmDiscard}
-                onClick={() =>
-                  onSendAction({
-                    type: "DISCARD_RESOURCES",
-                    resources: discardHand,
-                  })
-                }
-              >
-                Confirmar descarte ({selectedTotal}/{requiredDiscard})
-              </button>
-            </>
-          ) : (
-            <p className="field-hint" style={{ margin: 0 }}>
-              Esperando descartes:{" "}
-              <strong>
-                {pendingPlayers
-                  .map(
-                    (p) => `${p.name} (${gameView.pendingDiscards[p.playerId]})`,
-                  )
-                  .join(", ")}
-              </strong>
-            </p>
-          )}
-        </div>
-      )}
-
-      {gameView.phase === "MOVE_ROBBER" && (
-        <p className="field-hint" style={{ margin: 0 }}>
-          {isMyTurn ? "Mueve al ladrón" : "Esperando al ladrón..."}
-        </p>
-      )}
-
-      {gameView.phase === "STEAL_ROBBER" && (
-        <div className="robber-section">
-          {isMyTurn ? (
-            <>
-              <p className="field-hint" style={{ margin: "0 0 0.3rem" }}>
-                Robar carta
-              </p>
-              <div className="steal-victims-list">
-                {gameView.robberVictimIds.map((vId) => {
-                  const victim = gameView.players.find(
-                    (p) => p.playerId === vId,
-                  );
-                  if (!victim) {
-                    return null;
+      <div className="discard-cards-row">
+        {RESOURCE_META.map((res) => {
+          const available = gameView.myResources[res.key];
+          const chosen = discardHand[res.key];
+          return (
+            <div
+              key={res.key}
+              className={`discard-res-card res-${res.key} ${
+                available === 0 ? "is-empty" : ""
+              }`}
+            >
+              <ResourceIcon kind={res.key} size={22} />
+              <strong className="discard-res-label">{res.label}</strong>
+              <span className="discard-res-avail">
+                {available} disponibles
+              </span>
+              <div className="discard-stepper">
+                <button
+                  type="button"
+                  data-testid={`discard-minus-${res.key}`}
+                  aria-label={`Quitar ${res.label}`}
+                  disabled={chosen <= 0}
+                  onClick={() => adjustDiscard(res.key, -1)}
+                >
+                  −
+                </button>
+                <span className="discard-stepper-val">{chosen}</span>
+                <button
+                  type="button"
+                  data-testid={`discard-plus-${res.key}`}
+                  aria-label={`Añadir ${res.label}`}
+                  disabled={
+                    chosen >= available || selectedTotal >= requiredDiscard
                   }
-                  return (
-                    <button
-                      key={vId}
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      data-testid={`steal-victim-${victim.name}`}
-                      onClick={() =>
-                        onSendAction({
-                          type: "STEAL_RESOURCE",
-                          targetPlayerId: vId,
-                        })
-                      }
-                    >
-                      Robar a {victim.name} ({victim.resourceCount} cartas)
-                    </button>
-                  );
-                })}
+                  onClick={() => adjustDiscard(res.key, 1)}
+                >
+                  +
+                </button>
               </div>
-            </>
-          ) : (
-            <p className="field-hint" style={{ margin: 0 }}>
-              El jugador activo está eligiendo a quién robar una carta...
-            </p>
-          )}
-        </div>
-      )}
+            </div>
+          );
+        })}
+      </div>
+
+      <button
+        type="button"
+        className="btn discard-confirm-btn"
+        data-testid="confirm-discard-btn"
+        disabled={!canConfirmDiscard}
+        onClick={() =>
+          onSendAction({
+            type: "DISCARD_RESOURCES",
+            resources: discardHand,
+          })
+        }
+      >
+        Confirmar descarte ({selectedTotal}/{requiredDiscard})
+      </button>
     </section>
   );
 }

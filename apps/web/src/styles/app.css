@@ -1187,51 +1187,29 @@
   letter-spacing: 0.08em;
 }
 
-.players-strip-grid {
+.board-left-column {
   position: absolute;
-  top: 46px;
+  top: 48px;
   left: 0.75rem;
-  width: min(
-    calc(100vw - clamp(264px, 21vw, 310px) - 2.2rem),
-    1040px
-  );
+  width: clamp(206px, 16vw, 244px);
   z-index: 20;
-  display: grid;
-  gap: 0.42rem;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   pointer-events: none;
   contain: layout style;
 }
 
-.players-strip-grid > * {
+.board-left-column > * {
   pointer-events: auto;
 }
 
-.players-strip-grid.players-count-4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.players-strip-grid.players-count-5 {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-
-.players-strip-grid.players-count-6 {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.34rem;
-}
-
-.players-strip-grid.players-count-6 .player-strip-card {
-  padding: 0.3rem 0.38rem;
-}
-
-.players-strip-grid.players-count-6 .player-strip-stats {
-  font-size: 0.65rem;
-  white-space: nowrap;
-}
-
-.players-strip-grid.players-count-6 .player-trade-btn {
-  padding: 0.12rem 0.28rem;
-  font-size: 0.6rem;
+.players-strip-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  width: 100%;
+  contain: layout style;
 }
 
 .player-strip-card {
@@ -1239,10 +1217,10 @@
   background: rgba(16, 48, 72, 0.9);
   border: 1.5px solid rgba(185, 202, 214, 0.28);
   border-radius: 10px;
-  padding: 0.34rem 0.5rem;
+  padding: 0.32rem 0.52rem;
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.18rem;
   color: var(--ink-on-dark);
   box-shadow: 0 3px 10px rgba(4, 15, 24, 0.3);
   transition:
@@ -2630,46 +2608,191 @@
   height: 20px;
 }
 
-.robber-panel {
+.robber-top-banner {
   position: absolute;
-  top: 108px;
+  top: 48px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 32;
-  width: max-content;
-  min-width: 240px;
-  max-width: min(420px, 46vw);
-  max-height: calc(100vh - 280px);
-  overflow-y: auto;
-  border-color: #b8291d;
-  background: rgba(255, 244, 242, 0.97);
-  box-shadow: 0 6px 18px rgba(10, 22, 34, 0.36);
+  min-width: 280px;
+  max-width: min(440px, 46vw);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 10px;
+  background: rgba(253, 241, 236, 0.97);
+  border: 1.5px solid #c8543d;
+  color: #3f1812;
+  box-shadow: 0 6px 18px rgba(10, 22, 34, 0.34);
 }
 
-.robber-panel.is-compact-alert {
-  display: flex;
-  flex-direction: row;
+.robber-banner-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: #f5d8d0;
+  border: 1px solid #d48978;
+  color: #8f2d1c;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.65rem;
-  padding: 0.36rem 0.9rem;
-  border-radius: 999px;
+  flex-shrink: 0;
 }
 
-.robber-panel.is-compact-alert .hud-side-head {
-  margin-bottom: 0;
-}
-
-.robber-section {
+.robber-banner-body {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  align-items: center;
+  text-align: center;
+  gap: 0.14rem;
 }
 
-.steal-victims-list {
+.robber-banner-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #2f1410;
+  line-height: 1.15;
+}
+
+.robber-banner-sub {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #6b2b20;
+  line-height: 1.25;
+}
+
+.steal-victims-row {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 0.35rem;
+  margin-top: 0.24rem;
+}
+
+.discard-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.52rem;
+  padding: 0.62rem 0.72rem;
+  border-radius: 11px;
+  background: #fdeeed;
+  border: 1.5px solid #cf5d47;
+  color: #4b1810;
+  animation: tradeDrawerIn 0.16s ease-out both;
+}
+
+.discard-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.discard-drawer-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #7c2215;
+}
+
+.discard-drawer-sub {
+  margin: 0.12rem 0 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #7a3124;
+}
+
+.discard-drawer-counter {
+  font-family: var(--font-mono);
+  font-size: 1.16rem;
+  font-weight: 800;
+  color: #7c2215;
+  line-height: 1;
+}
+
+.discard-cards-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.discard-res-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.14rem;
+  padding: 0.42rem 0.3rem;
+  border-radius: 9px;
+  border: 1.5px solid var(--surface-border);
+  text-align: center;
+}
+
+.discard-res-card.is-empty {
+  opacity: 0.68;
+}
+
+.discard-res-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.discard-res-avail {
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.discard-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.1rem;
+}
+
+.discard-stepper button {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(112, 42, 30, 0.25);
+  background: rgba(255, 255, 255, 0.85);
+  color: #5e1d13;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.discard-stepper button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.discard-stepper-val {
+  min-width: 16px;
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.discard-confirm-btn {
+  width: 100%;
+  background: #b8291d;
+  border: 1.5px solid #8f1d13;
+  color: #ffffff;
+  font-weight: 800;
+  padding: 0.46rem 0.75rem;
+  border-radius: 8px;
+}
+
+.discard-confirm-btn:disabled {
+  background: #e9d9d5;
+  border-color: #d9c2bc;
+  color: #826a65;
+  cursor: not-allowed;
 }
 
 @keyframes devCardDealIn {
@@ -3502,20 +3625,23 @@
     border-radius: 10px;
   }
 
-  .players-strip-grid {
+  .board-left-column {
     order: 2;
     position: static;
     width: 100%;
-    max-width: none;
   }
 
-  .robber-panel {
+  .players-strip-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+
+  .robber-top-banner {
     order: 3;
     position: static;
     transform: none;
     width: 100%;
     max-width: none;
-    max-height: none;
   }
 
   .board-stage-wrapper {
@@ -3528,8 +3654,6 @@
   }
 
   .board-award-rack {
-    order: 5;
-    position: static;
     flex-wrap: wrap;
   }
 
@@ -3552,13 +3676,6 @@
     overflow-y: visible;
     pointer-events: auto;
   }
-
-  .players-strip-grid,
-  .players-strip-grid.players-count-4,
-  .players-strip-grid.players-count-5,
-  .players-strip-grid.players-count-6 {
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  }
 }
 
 @media (max-width: 640px) {
@@ -3574,14 +3691,12 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .trade-cards-row {
+  .trade-cards-row,
+  .discard-cards-row {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .players-strip-grid,
-  .players-strip-grid.players-count-4,
-  .players-strip-grid.players-count-5,
-  .players-strip-grid.players-count-6 {
+  .players-strip-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -3605,14 +3720,12 @@
   }
 }
 
-/* Public awards: physical-style cards for the viewer's own prizes. */
+/* Public awards: physical-style cards beneath the left player stack. */
 .board-award-rack {
-  position: absolute;
-  z-index: 15;
-  top: 108px;
-  left: 0.75rem;
+  position: relative;
   display: flex;
-  gap: clamp(0.25rem, 0.7vw, 0.55rem);
+  flex-wrap: wrap;
+  gap: 0.42rem;
   pointer-events: none;
   user-select: none;
 }
