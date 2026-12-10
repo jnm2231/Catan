@@ -1,11 +1,30 @@
 import type { ResourceType } from "@catan/engine";
-import type { PlayerViewDto, ProductionRecordDto } from "@catan/protocol";
+import type {
+  PlayerColor,
+  PlayerViewDto,
+  ProductionRecordDto,
+} from "@catan/protocol";
 import type { AnimationTimings } from "../lib/animation-prefs.js";
 import type {
+  AwardGrantDiff,
   PlannedFlightUnit,
   ScreenPoint,
   SnapshotDiffResult,
 } from "./animation-types.js";
+
+function asPlayerColor(value: string): PlayerColor {
+  switch (value) {
+    case "terracotta":
+    case "navy":
+    case "gold":
+    case "forest":
+    case "plum":
+    case "teal":
+      return value;
+    default:
+      return "terracotta";
+  }
+}
 
 const RESOURCES: readonly ResourceType[] = [
   "lumber",
@@ -246,6 +265,45 @@ export function diffGameSnapshots(
   );
   const localHiddenVpGain = Math.max(0, totalLocalVpDelta - viewerPublicGain);
 
+  const awardGrants: AwardGrantDiff[] = [];
+  const nextPlayersById = new Map(next.players.map((p) => [p.playerId, p]));
+
+  if (
+    next.longestRoadHolderId !== null &&
+    next.longestRoadHolderId !== prev.longestRoadHolderId
+  ) {
+    const recipient = nextPlayersById.get(next.longestRoadHolderId);
+    if (recipient) {
+      awardGrants.push({
+        kind: "road",
+        recipientPlayerId: recipient.playerId,
+        previousHolderId: prev.longestRoadHolderId,
+        recipientName: recipient.name,
+        recipientColor: asPlayerColor(recipient.color),
+        count: next.longestRoadLength,
+        isViewer: recipient.playerId === next.viewerPlayerId,
+      });
+    }
+  }
+
+  if (
+    next.largestArmyHolderId !== null &&
+    next.largestArmyHolderId !== prev.largestArmyHolderId
+  ) {
+    const recipient = nextPlayersById.get(next.largestArmyHolderId);
+    if (recipient) {
+      awardGrants.push({
+        kind: "army",
+        recipientPlayerId: recipient.playerId,
+        previousHolderId: prev.largestArmyHolderId,
+        recipientName: recipient.name,
+        recipientColor: asPlayerColor(recipient.color),
+        count: next.largestArmySize,
+        isViewer: recipient.playerId === next.viewerPlayerId,
+      });
+    }
+  }
+
   return {
     revision: next.revision,
     roll: rolledNewDice ? next.lastRoll : null,
@@ -262,5 +320,6 @@ export function diffGameSnapshots(
     devCardBuyerPlayerIds,
     publicVpGains,
     localHiddenVpGain,
+    awardGrants,
   };
 }

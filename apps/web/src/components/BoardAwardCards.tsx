@@ -1,14 +1,23 @@
 import type { PlayerViewDto } from "@catan/protocol";
 
-type AwardKind = "road" | "army";
+export type AwardKind = "road" | "army";
 type AwardView = Pick<PlayerViewDto,
   "viewerPlayerId" | "longestRoadHolderId" | "longestRoadLength" |
   "largestArmyHolderId" | "largestArmySize"
 >;
 
-const AWARD_TITLES = { road: "Gran Ruta", army: "Gran Ejército" } as const;
+interface BoardAwardCardsProps {
+  view: AwardView;
+  pendingAwardKinds?: ReadonlySet<AwardKind>;
+  recentlyLandedKinds?: ReadonlySet<AwardKind>;
+}
 
-function AwardArtwork({ kind }: { kind: AwardKind }) {
+export const AWARD_TITLES: Record<AwardKind, string> = {
+  road: "Gran Ruta",
+  army: "Gran Ejército",
+};
+
+export function AwardArtwork({ kind }: { kind: AwardKind }) {
   return (
     <svg viewBox="0 0 96 50" className="board-award-art" aria-hidden="true">
       {kind === "road" ? (
@@ -32,7 +41,11 @@ function AwardArtwork({ kind }: { kind: AwardKind }) {
   );
 }
 
-export function BoardAwardCards({ view }: { view: AwardView }) {
+export function BoardAwardCards({
+  view,
+  pendingAwardKinds,
+  recentlyLandedKinds,
+}: BoardAwardCardsProps) {
   const awards: { kind: AwardKind; count: number; unit: string }[] = [];
   if (view.longestRoadHolderId === view.viewerPlayerId) {
     awards.push({ kind: "road", count: view.longestRoadLength, unit: "tramos" });
@@ -43,14 +56,24 @@ export function BoardAwardCards({ view }: { view: AwardView }) {
 
   return (
     <div className="board-award-rack" data-testid="board-award-rack" aria-live="polite">
-      {awards.map(({ kind, count, unit }) => (
-        <div key={kind} className={`board-award-card board-award-card--${kind}`} data-testid={`board-award-${kind}`}>
-          <strong>{AWARD_TITLES[kind]}</strong>
-          <AwardArtwork kind={kind} />
-          <span className="board-award-detail">{count} {unit}</span>
-          <span className="board-award-points">+2 PV</span>
-        </div>
-      ))}
+      {awards.map(({ kind, count, unit }) => {
+        const isPending = pendingAwardKinds?.has(kind) ?? false;
+        const isLanded = recentlyLandedKinds?.has(kind) ?? false;
+        return (
+          <div
+            key={kind}
+            className={`board-award-card board-award-card--${kind} ${
+              isPending ? "is-pending-flight" : ""
+            } ${isLanded ? "is-award-landed" : ""}`}
+            data-testid={`board-award-${kind}`}
+          >
+            <strong>{AWARD_TITLES[kind]}</strong>
+            <AwardArtwork kind={kind} />
+            <span className="board-award-detail">{count} {unit}</span>
+            <span className="board-award-points">+2 PV</span>
+          </div>
+        );
+      })}
     </div>
   );
 }

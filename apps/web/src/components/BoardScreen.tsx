@@ -849,6 +849,8 @@ export function BoardScreen({
           const isTradeSelected =
             tradeDrawer?.kind === "player" &&
             tradeDrawer.targetPlayerId === (isSelf ? "all" : p.playerId);
+          const isAwardCelebrating =
+            (anim.playerAwardPulses[p.playerId] ?? 0) > 0;
 
           return (
             <article
@@ -861,7 +863,7 @@ export function BoardScreen({
                 isActive && gameView?.phase !== "FINISHED"
                   ? "is-active-turn"
                   : ""
-              }`}
+              } ${isAwardCelebrating ? "is-award-celebrating" : ""}`}
             >
               {playerVpPopups.map((vp) => (
                 <span
@@ -976,7 +978,13 @@ export function BoardScreen({
       </section>
 
       {/* 4. Floating award cards on top-left beneath player strip */}
-      {gameView && <BoardAwardCards view={gameView} />}
+      {gameView && (
+        <BoardAwardCards
+          view={gameView}
+          pendingAwardKinds={anim.pendingViewerAwards}
+          recentlyLandedKinds={anim.recentlyLandedAwards}
+        />
+      )}
 
       {/* 5. Floating right column (Robber | Dice & Turn | Active Offer | Dev Cards) */}
       <aside className="board-sidebar" data-testid="board-sidebar">
@@ -1304,9 +1312,12 @@ export function BoardScreen({
       <AnimationManager
         flights={anim.flights}
         cardDraws={anim.cardDraws}
+        awardGrants={anim.awardGrants}
         onFlightArrive={anim.onFlightArrive}
         onFlightDone={anim.onFlightDone}
         onCardDrawDone={anim.onCardDrawDone}
+        onAwardArrive={anim.onAwardArrive}
+        onAwardDone={anim.onAwardDone}
       />
     </div>
   );

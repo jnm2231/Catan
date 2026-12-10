@@ -2,8 +2,10 @@ import type { ResourceType } from "@catan/engine";
 import type {
   DiceRollRecordDto,
   LastStealViewDto,
+  PlayerColor,
   ProductionRecordDto,
 } from "@catan/protocol";
+import type { AwardKind } from "../components/BoardAwardCards.js";
 
 export interface ScreenPoint {
   readonly x: number;
@@ -78,6 +80,27 @@ export interface VpPopupItem {
   readonly delta: number;
 }
 
+export interface AwardGrantDiff {
+  readonly kind: AwardKind;
+  readonly recipientPlayerId: string;
+  readonly previousHolderId: string | null;
+  readonly recipientName: string;
+  readonly recipientColor: PlayerColor;
+  readonly count: number;
+  readonly isViewer: boolean;
+}
+
+export interface ActiveAwardGrantAnimation extends AwardGrantDiff {
+  readonly id: string;
+  readonly originPoint: ScreenPoint | null;
+  readonly showcasePoint: ScreenPoint;
+  readonly targetPoint: ScreenPoint;
+  readonly delayMs: number;
+  readonly enterMs: number;
+  readonly holdMs: number;
+  readonly flightMs: number;
+}
+
 export interface SnapshotDiffResult {
   readonly revision: number;
   readonly roll: DiceRollRecordDto | null;
@@ -94,4 +117,5 @@ export interface SnapshotDiffResult {
   readonly devCardBuyerPlayerIds: readonly string[];
   readonly publicVpGains: Readonly<Record<string, number>>;
   readonly localHiddenVpGain: number;
+  readonly awardGrants: readonly AwardGrantDiff[];
 }

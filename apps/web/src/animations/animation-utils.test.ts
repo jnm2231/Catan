@@ -108,9 +108,12 @@ describe("animation-prefs timings", () => {
 
     expect(off.diceMs).toBe(0);
     expect(off.flightMs).toBe(0);
+    expect(off.awardFlightMs).toBe(0);
     expect(reduced.diceMs).toBeGreaterThan(0);
     expect(reduced.diceMs).toBeLessThan(full.diceMs);
     expect(reduced.flightMs).toBeLessThan(full.flightMs);
+    expect(reduced.awardFlightMs).toBeGreaterThan(0);
+    expect(reduced.awardFlightMs).toBeLessThan(full.awardFlightMs);
   });
 });
 
@@ -307,5 +310,55 @@ describe("diffGameSnapshots", () => {
       resource: "wool",
     });
     expect(diff?.gainedResourcesWithoutProduction).toEqual({});
+  });
+
+  it("detects new and stolen Longest Road / Largest Army award grants, while ignoring unchanged or vacated awards", () => {
+    const prev = makeMinimalPlayerView({
+      revision: 30,
+      longestRoadHolderId: null,
+      longestRoadLength: 0,
+      largestArmyHolderId: "p1",
+      largestArmySize: 3,
+    });
+    const nextClaim = makeMinimalPlayerView({
+      revision: 31,
+      longestRoadHolderId: "p1",
+      longestRoadLength: 5,
+      largestArmyHolderId: "p2",
+      largestArmySize: 4,
+    });
+
+    const diffClaim = diffGameSnapshots(prev, nextClaim);
+    expect(diffClaim?.awardGrants).toEqual([
+      {
+        kind: "road",
+        recipientPlayerId: "p1",
+        previousHolderId: null,
+        recipientName: "Alicia",
+        recipientColor: "terracotta",
+        count: 5,
+        isViewer: true,
+      },
+      {
+        kind: "army",
+        recipientPlayerId: "p2",
+        previousHolderId: "p1",
+        recipientName: "Bruno",
+        recipientColor: "navy",
+        count: 4,
+        isViewer: false,
+      },
+    ]);
+
+    // Extending same holder or losing Longest Road without a new holder does not trigger a grant animation
+    const nextSameAndVacated = makeMinimalPlayerView({
+      revision: 32,
+      longestRoadHolderId: null,
+      longestRoadLength: 0,
+      largestArmyHolderId: "p2",
+      largestArmySize: 5,
+    });
+    const diffNone = diffGameSnapshots(nextClaim, nextSameAndVacated);
+    expect(diffNone?.awardGrants).toEqual([]);
   });
 });

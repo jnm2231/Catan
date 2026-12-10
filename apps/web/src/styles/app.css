@@ -3574,6 +3574,140 @@
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+@keyframes board-award-dock-pop {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.72);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes awardBadgePop {
+  0% {
+    transform: scale(0.82);
+  }
+  45% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.board-award-card.is-pending-flight {
+  opacity: 0;
+  animation: none;
+}
+
+.board-award-card.is-award-landed {
+  animation: board-award-dock-pop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.player-strip-card.is-award-celebrating {
+  border-color: var(--accent-gold);
+  box-shadow:
+    0 0 0 3px rgba(234, 179, 73, 0.48),
+    0 4px 14px rgba(4, 15, 24, 0.34);
+}
+
+.player-strip-card.is-award-celebrating .award-badge {
+  animation: awardBadgePop 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.award-flight-root {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.award-flight-card {
+  width: 138px;
+  height: 152px;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  justify-items: center;
+  padding: 0.5rem 0.52rem;
+  border: 2.5px solid #e8b972;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #fff5d6, #ebc587);
+  color: #382917;
+  box-shadow:
+    inset 0 0 0 1px #8c6237,
+    0 14px 28px rgba(7, 24, 35, 0.48);
+  text-align: center;
+  line-height: 1.08;
+}
+
+.award-flight-card--army {
+  background: linear-gradient(145deg, #fff0d6, #dfa77d);
+  border-color: #dc9760;
+}
+
+.award-flight-card--army .board-award-art {
+  background: #d78c59;
+}
+
+.award-flight-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  margin-bottom: 0.2rem;
+}
+
+.award-flight-detail {
+  font-size: 0.76rem;
+  font-weight: 700;
+  margin-top: 0.24rem;
+}
+
+.award-flight-points {
+  color: #633b22;
+  font-size: 0.8rem;
+  font-weight: 900;
+  margin-top: 0.12rem;
+}
+
+.award-flight-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.34rem 0.78rem;
+  border-radius: 999px;
+  background: rgba(14, 42, 63, 0.95);
+  border: 1.5px solid #eab349;
+  color: #fffaf0;
+  font-size: 0.84rem;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 8px 18px rgba(4, 15, 24, 0.4);
+  will-change: transform, opacity;
+}
+
+.award-flight-banner.is-self {
+  background: linear-gradient(135deg, #1b4d38, #143b2a);
+  border-color: #f3c462;
+  color: #ffffff;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .board-award-card { animation: none; }
+  .board-award-card,
+  .board-award-card.is-award-landed,
+  .player-strip-card.is-award-celebrating .award-badge {
+    animation: none;
+  }
 }

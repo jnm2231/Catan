@@ -13,6 +13,9 @@ export interface AnimationTimings {
   readonly cardDrawMs: number;
   readonly pieceMs: number;
   readonly vpPopupMs: number;
+  readonly awardEnterMs: number;
+  readonly awardHoldMs: number;
+  readonly awardFlightMs: number;
 }
 
 export function getAnimationMode(): AnimationMode {
@@ -60,6 +63,9 @@ export function getAnimationTimings(mode: AnimationMode): AnimationTimings {
       cardDrawMs: 0,
       pieceMs: 0,
       vpPopupMs: 0,
+      awardEnterMs: 0,
+      awardHoldMs: 0,
+      awardFlightMs: 0,
     };
   }
 
@@ -75,6 +81,9 @@ export function getAnimationTimings(mode: AnimationMode): AnimationTimings {
       cardDrawMs: 220,
       pieceMs: 200,
       vpPopupMs: 700,
+      awardEnterMs: 150,
+      awardHoldMs: 520,
+      awardFlightMs: 360,
     };
   }
 
@@ -89,5 +98,8 @@ export function getAnimationTimings(mode: AnimationMode): AnimationTimings {
     cardDrawMs: 420,
     pieceMs: 340,
     vpPopupMs: 1100,
+    awardEnterMs: 280,
+    awardHoldMs: 1100,
+    awardFlightMs: 700,
   };
 }
