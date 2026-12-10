@@ -146,7 +146,7 @@ export function AwardGrantAnimation({
           const ctrl = computeArcControlPoint(
             item.showcasePoint,
             item.targetPoint,
-            item.isViewer ? -24 : 24,
+            -24,
             false,
           );
           const pos = evalQuadraticBezier(
@@ -157,9 +157,9 @@ export function AwardGrantAnimation({
           );
           x = pos.x;
           y = pos.y;
-          const endScale = item.isViewer ? 0.62 : 0.38;
+          const endScale = 0.42;
           scale = 1 - (1 - endScale) * eased;
-          rotDeg = item.isViewer ? -8 * eased : 8 * eased;
+          rotDeg = -6 * eased;
           opacity = rawT > 0.85 ? Math.max(0, 1 - (rawT - 0.85) / 0.15) : 1;
           bannerOpacity = Math.max(0, 1 - rawT / 0.22);
           bannerOffsetY = -6 * Math.min(1, rawT / 0.22);

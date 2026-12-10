@@ -96,4 +96,28 @@ describe("board award cards", () => {
     expect(animHtml).toContain("5 tramos");
     expect(animHtml).toContain("4 caballeros");
   });
+
+  it("renders compact inline award cards for a rival player so all viewers see who owns each card", () => {
+    const rivalHtml = renderToStaticMarkup(
+      createElement(BoardAwardCards, {
+        view: state,
+        playerId: "p2",
+        compact: true,
+        pendingAwardKinds: new Set<AwardKind>(["army"]),
+      }),
+    );
+    expect(rivalHtml).toContain("player-award-p2-army");
+    expect(rivalHtml).toContain("Gran Ejército");
+    expect(rivalHtml).toContain("is-pending-flight");
+    expect(rivalHtml).not.toContain("Gran Ruta");
+
+    const emptyHtml = renderToStaticMarkup(
+      createElement(BoardAwardCards, {
+        view: state,
+        playerId: "p3",
+        compact: true,
+      }),
+    );
+    expect(emptyHtml).toBe("");
+  });
 });

@@ -58,6 +58,22 @@ test.describe("Animaciones y feedback visual en partida", () => {
       await expect(pageA.getByTestId("anim-mode-reduced")).toHaveClass(
         /is-active/,
       );
+      await pageA.getByTestId("hud-scale-large").click();
+      await expect(pageA.getByTestId("board-screen")).toHaveAttribute(
+        "data-hud-scale",
+        "large",
+      );
+      await pageA.reload();
+      await expect(pageA.getByTestId("board-screen")).toHaveAttribute(
+        "data-hud-scale",
+        "large",
+      );
+      await pageA.getByTestId("settings-toggle-btn").click();
+      await pageA.getByTestId("hud-scale-normal").click();
+      await expect(pageA.getByTestId("board-screen")).toHaveAttribute(
+        "data-hud-scale",
+        "normal",
+      );
 
       await pageA.reload();
       await expect(pageA.getByTestId("board-screen")).toBeVisible();

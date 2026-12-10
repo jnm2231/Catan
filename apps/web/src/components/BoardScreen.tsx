@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   type EdgeId,
   type HexId,
@@ -21,6 +28,12 @@ import {
   getAnimationMode,
   setAnimationMode,
 } from "../lib/animation-prefs.js";
+import {
+  HUD_SCALE_VALUES,
+  type HudScalePreset,
+  getHudScale,
+  setHudScale,
+} from "../lib/hud-prefs.js";
 import type { StoredRoomSession } from "../lib/session-storage.js";
 import { isSoundEnabled, setSoundEnabled } from "../lib/sound.js";
 import { useRoomStore } from "../store/useRoomStore.js";
@@ -101,6 +114,9 @@ export function BoardScreen({
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
   const [animMode, setAnimMode] = useState<AnimationMode>(() =>
     getAnimationMode(),
+  );
+  const [hudScale, setHudScaleState] = useState<HudScalePreset>(() =>
+    getHudScale(),
   );
   const [showSettings, setShowSettings] = useState(false);
   const [showInfoHelp, setShowInfoHelp] = useState(false);
@@ -264,6 +280,11 @@ export function BoardScreen({
   const handleSelectAnimMode = (nextMode: AnimationMode) => {
     setAnimMode(nextMode);
     setAnimationMode(nextMode);
+  };
+
+  const handleSelectHudScale = (preset: HudScalePreset) => {
+    setHudScaleState(preset);
+    setHudScale(preset);
   };
 
   const handlePlaceSettlement = useCallback(
@@ -467,7 +488,12 @@ export function BoardScreen({
     anim.displayedResources.ore;
 
   return (
-    <div className="board-page" data-testid="board-screen">
+    <div
+      className="board-page"
+      data-testid="board-screen"
+      data-hud-scale={hudScale}
+      style={{ "--hud-scale": HUD_SCALE_VALUES[hudScale] } as CSSProperties}
+    >
       {/* 1. Full-bleed background board (extends behind every floating panel) */}
       <div
         className={`board-stage-wrapper ${
@@ -605,6 +631,43 @@ export function BoardScreen({
                       onClick={() => handleSelectAnimMode("off")}
                     >
                       Desactivadas
+                    </button>
+                  </div>
+                </div>
+                <div className="settings-section">
+                  <span className="settings-label">Tamaño del HUD</span>
+                  <div className="settings-scale-group">
+                    <button
+                      type="button"
+                      data-testid="hud-scale-compact"
+                      className={`settings-mode-btn ${hudScale === "compact" ? "is-active" : ""}`}
+                      onClick={() => handleSelectHudScale("compact")}
+                    >
+                      Pequeño
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="hud-scale-normal"
+                      className={`settings-mode-btn ${hudScale === "normal" ? "is-active" : ""}`}
+                      onClick={() => handleSelectHudScale("normal")}
+                    >
+                      Normal
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="hud-scale-large"
+                      className={`settings-mode-btn ${hudScale === "large" ? "is-active" : ""}`}
+                      onClick={() => handleSelectHudScale("large")}
+                    >
+                      Grande
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="hud-scale-xlarge"
+                      className={`settings-mode-btn ${hudScale === "xlarge" ? "is-active" : ""}`}
+                      onClick={() => handleSelectHudScale("xlarge")}
+                    >
+                      Muy grande
                     </button>
                   </div>
                 </div>
@@ -875,117 +938,106 @@ export function BoardScreen({
                   +{vp.delta} PV
                 </span>
               ))}
-              <div className="player-strip-head">
-                <span className="player-strip-identity">
-                  <PlayerColorSymbol
-                    color={asPlayerColor(p.color)}
-                    size={16}
-                  />
-                  <strong className="player-strip-name">
-                    {p.name}
-                    {isSelf ? " · Tú" : ""}
-                  </strong>
-                  {isActive && gameView?.phase !== "FINISHED" && (
-                    <span className="badge badge-host">Turno</span>
-                  )}
-                </span>
-                <span
-                  className={`presence-tag ${isConnected ? "online" : "offline"}`}
-                  title={isConnected ? "Conectado" : "Desconectado"}
-                >
-                  {isConnected ? "●" : "○"}
-                </span>
-              </div>
-
-              <div className="player-strip-bottom">
-                <div className="player-strip-stats">
-                  <span>
-                    <strong>{p.victoryPoints} PV</strong>
-                    {hiddenVp > 0 && (
-                      <span
-                        className="hidden-vp-tag"
-                        data-testid="my-hidden-vp-tag"
-                        title="Puntos de victoria ocultos"
-                      >
-                        (+{hiddenVp})
-                      </span>
+              {gameView && (
+                <BoardAwardCards
+                  view={gameView}
+                  playerId={p.playerId}
+                  compact
+                  pendingAwardKinds={anim.pendingAwardsByPlayer[p.playerId]}
+                  recentlyLandedKinds={
+                    anim.recentlyLandedAwardsByPlayer[p.playerId]
+                  }
+                />
+              )}
+              <div className="player-strip-main">
+                <div className="player-strip-head">
+                  <span className="player-strip-identity">
+                    <PlayerColorSymbol
+                      color={asPlayerColor(p.color)}
+                      size={16}
+                    />
+                    <strong className="player-strip-name">
+                      {p.name}
+                      {isSelf ? " · Tú" : ""}
+                    </strong>
+                    {isActive && gameView?.phase !== "FINISHED" && (
+                      <span className="badge badge-host">Turno</span>
                     )}
                   </span>
-                  <span>·</span>
                   <span
-                    key={cardPulse}
-                    className={`player-card-count ${
-                      cardPulse > 0 ? "is-counter-pop" : ""
-                    }`}
+                    className={`presence-tag ${isConnected ? "online" : "offline"}`}
+                    title={isConnected ? "Conectado" : "Desconectado"}
                   >
-                    {displayedCards} cartas
+                    {isConnected ? "●" : "○"}
                   </span>
-                  {p.hasLongestRoad && (
-                    <span
-                      className="award-badge award-road"
-                      title={`Gran Ruta Comercial · ${p.roadLength} tramos · +2 PV`}
-                    >
-                      Ruta +2
-                    </span>
-                  )}
-                  {p.hasLargestArmy && (
-                    <span
-                      className="award-badge award-army"
-                      title={`Gran Ejército · ${p.knightsPlayed} caballeros · +2 PV`}
-                    >
-                      Ejército +2
-                    </span>
-                  )}
                 </div>
 
-                {isSelf ? (
-                  <button
-                    type="button"
-                    data-testid="open-general-trade-btn"
-                    disabled={!canOpenTradeDock}
-                    className={`player-trade-btn ${isTradeSelected ? "is-active" : ""}`}
-                    onClick={() =>
-                      setTradeDrawer((curr) =>
-                        curr?.kind === "player" && curr.targetPlayerId === "all"
-                          ? null
-                          : { kind: "player", targetPlayerId: "all" },
-                      )
-                    }
-                  >
-                    Oferta general
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    data-testid={`trade-player-${p.name}`}
-                    disabled={!canOpenTradeDock}
-                    className={`player-trade-btn ${isTradeSelected ? "is-active" : ""}`}
-                    onClick={() =>
-                      setTradeDrawer((curr) =>
-                        curr?.kind === "player" &&
-                        curr.targetPlayerId === p.playerId
-                          ? null
-                          : { kind: "player", targetPlayerId: p.playerId },
-                      )
-                    }
-                  >
-                    Comerciar
-                  </button>
-                )}
+                <div className="player-strip-bottom">
+                  <div className="player-strip-stats">
+                    <span>
+                      <strong>{p.victoryPoints} PV</strong>
+                      {hiddenVp > 0 && (
+                        <span
+                          className="hidden-vp-tag"
+                          data-testid="my-hidden-vp-tag"
+                          title="Puntos de victoria ocultos"
+                        >
+                          (+{hiddenVp})
+                        </span>
+                      )}
+                    </span>
+                    <span>·</span>
+                    <span
+                      key={cardPulse}
+                      className={`player-card-count ${
+                        cardPulse > 0 ? "is-counter-pop" : ""
+                      }`}
+                    >
+                      {displayedCards} cartas
+                    </span>
+                  </div>
+
+                  {isSelf ? (
+                    <button
+                      type="button"
+                      data-testid="open-general-trade-btn"
+                      disabled={!canOpenTradeDock}
+                      className={`player-trade-btn ${isTradeSelected ? "is-active" : ""}`}
+                      onClick={() =>
+                        setTradeDrawer((curr) =>
+                          curr?.kind === "player" &&
+                          curr.targetPlayerId === "all"
+                            ? null
+                            : { kind: "player", targetPlayerId: "all" },
+                        )
+                      }
+                    >
+                      Oferta general
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid={`trade-player-${p.name}`}
+                      disabled={!canOpenTradeDock}
+                      className={`player-trade-btn ${isTradeSelected ? "is-active" : ""}`}
+                      onClick={() =>
+                        setTradeDrawer((curr) =>
+                          curr?.kind === "player" &&
+                          curr.targetPlayerId === p.playerId
+                            ? null
+                            : { kind: "player", targetPlayerId: p.playerId },
+                        )
+                      }
+                    >
+                      Comerciar
+                    </button>
+                  )}
+                </div>
               </div>
             </article>
           );
         })}
         </section>
-
-        {/* 4. Floating award cards directly beneath the player stack */}
-        {gameView && (
-          <BoardAwardCards
-            view={gameView}
-            pendingAwardKinds={anim.pendingViewerAwards}
-            recentlyLandedKinds={anim.recentlyLandedAwards}
-          />
-        )}
       </div>
 
       {/* 4b. Top-center contextual robber alert */}
@@ -1012,23 +1064,6 @@ export function BoardScreen({
                 <h3 className="panel-section-title">Dados y turno</h3>
               </span>
               <div className="hud-turn-meta">
-                {gameView.rollHistory.length > 0 && (
-                  <div className="roll-history" data-testid="roll-history">
-                    <div className="roll-history-pills">
-                      {[...gameView.rollHistory]
-                        .slice(-2)
-                        .reverse()
-                        .map((r) => (
-                          <span
-                            key={`${r.turnNumber}-${r.rolledBy}-${r.die1}-${r.die2}`}
-                            className={`roll-pill ${r.total === 7 ? "is-seven" : ""}`}
-                          >
-                            T{r.turnNumber}:{r.total}
-                          </span>
-                        ))}
-                    </div>
-                  </div>
-                )}
                 <span className="roll-pill">Turno {gameView.turnNumber}</span>
               </div>
             </div>

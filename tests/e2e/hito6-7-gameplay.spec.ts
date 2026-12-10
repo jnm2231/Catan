@@ -170,7 +170,7 @@ test.describe("Hitos 6 y 7 — Turnos, dados, economía y construcción", () => 
 
       for (const page of [pageA, pageB, pageC]) {
         await expect(page.getByTestId("dice-readout")).toContainText("=");
-        await expect(page.getByTestId("roll-history")).toContainText("T1:");
+        await expect(page.getByTestId("turn-controls")).toContainText("Turno 1");
         await expect(page.getByTestId("turn-banner")).toContainText("Principal");
       }
 

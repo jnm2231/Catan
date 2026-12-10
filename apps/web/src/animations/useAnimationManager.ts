@@ -72,8 +72,10 @@ export interface AnimationManagerResult {
   readonly playerCardPulses: Readonly<Record<string, number>>;
   readonly vpPopups: readonly VpPopupItem[];
   readonly awardGrants: readonly ActiveAwardGrantAnimation[];
-  readonly pendingViewerAwards: ReadonlySet<AwardKind>;
-  readonly recentlyLandedAwards: ReadonlySet<AwardKind>;
+  readonly pendingAwardsByPlayer: Readonly<Record<string, ReadonlySet<AwardKind>>>;
+  readonly recentlyLandedAwardsByPlayer: Readonly<
+    Record<string, ReadonlySet<AwardKind>>
+  >;
   readonly playerAwardPulses: Readonly<Record<string, number>>;
   readonly displayedResources: ResourceHandDto;
   readonly isAnimatingResources: boolean;
@@ -118,12 +120,11 @@ export function useAnimationManager(
   const [awardGrants, setAwardGrants] = useState<
     readonly ActiveAwardGrantAnimation[]
   >([]);
-  const [pendingViewerAwards, setPendingViewerAwards] = useState<
-    ReadonlySet<AwardKind>
-  >(() => new Set());
-  const [recentlyLandedAwards, setRecentlyLandedAwards] = useState<
-    ReadonlySet<AwardKind>
-  >(() => new Set());
+  const [pendingAwardsByPlayer, setPendingAwardsByPlayer] = useState<
+    Record<string, ReadonlySet<AwardKind>>
+  >({});
+  const [recentlyLandedAwardsByPlayer, setRecentlyLandedAwardsByPlayer] =
+    useState<Record<string, ReadonlySet<AwardKind>>>({});
   const [playerAwardPulses, setPlayerAwardPulses] = useState<
     Record<string, number>
   >({});
@@ -159,8 +160,8 @@ export function useAnimationManager(
       setSpendBadges([]);
       setVpPopups([]);
       setAwardGrants([]);
-      setPendingViewerAwards(new Set());
-      setRecentlyLandedAwards(new Set());
+      setPendingAwardsByPlayer({});
+      setRecentlyLandedAwardsByPlayer({});
       setPlayerAwardPulses({});
       setPendingViewerDelta({});
       setPendingPlayerDelta({});
@@ -557,35 +558,33 @@ export function useAnimationManager(
       }, timings.vpPopupMs);
     }
 
-    // 8. Public award grants (Gran Ruta / Gran Ejército)
+    // 8. Public award grants (Gran Ruta / Gran Ejército) visible to all players
     if (diff.awardGrants.length > 0 && timings.awardFlightMs > 0) {
       const showcasePoint: ScreenPoint = {
         x: Math.round(window.innerWidth * 0.44),
         y: Math.round(window.innerHeight * 0.38),
       };
       const queuedAwards: ActiveAwardGrantAnimation[] = [];
-      const pendingViewerList: AwardKind[] = [];
+      const pendingByPlayer: Record<string, AwardKind[]> = {};
 
       diff.awardGrants.forEach((grant, idx) => {
-        const targetPoint = grant.isViewer
-          ? getElementCenter(`[data-testid="board-award-${grant.kind}"]`) ??
-            getElementCenter('[data-testid="board-award-rack"]') ??
-            getElementCenter(`[data-player-id="${grant.recipientPlayerId}"]`)
-          : getElementCenter(`[data-player-id="${grant.recipientPlayerId}"]`);
+        const targetPoint =
+          getElementCenter(
+            `[data-testid="player-award-${grant.recipientPlayerId}-${grant.kind}"]`,
+          ) ??
+          getElementCenter(`[data-player-id="${grant.recipientPlayerId}"]`);
 
         if (!targetPoint) {
           return;
         }
 
         const originPoint = grant.previousHolderId
-          ? grant.previousHolderId === gameView.viewerPlayerId
-            ? getElementCenter('[data-testid="board-award-rack"]')
-            : getElementCenter(`[data-player-id="${grant.previousHolderId}"]`)
+          ? getElementCenter(`[data-player-id="${grant.previousHolderId}"]`)
           : null;
 
-        if (grant.isViewer) {
-          pendingViewerList.push(grant.kind);
-        }
+        const list = pendingByPlayer[grant.recipientPlayerId] ?? [];
+        list.push(grant.kind);
+        pendingByPlayer[grant.recipientPlayerId] = list;
 
         queuedAwards.push({
           ...grant,
@@ -600,11 +599,15 @@ export function useAnimationManager(
         });
       });
 
-      if (pendingViewerList.length > 0) {
-        setPendingViewerAwards((prev) => {
-          const next = new Set(prev);
-          for (const kind of pendingViewerList) {
-            next.add(kind);
+      if (Object.keys(pendingByPlayer).length > 0) {
+        setPendingAwardsByPlayer((prev) => {
+          const next = { ...prev };
+          for (const [pId, kinds] of Object.entries(pendingByPlayer)) {
+            const nextSet = new Set(next[pId]);
+            for (const kind of kinds) {
+              nextSet.add(kind);
+            }
+            next[pId] = nextSet;
           }
           return next;
         });
@@ -666,39 +669,52 @@ export function useAnimationManager(
 
   const onAwardArrive = useCallback(
     (grant: ActiveAwardGrantAnimation) => {
-      if (grant.isViewer) {
-        setPendingViewerAwards((prev) => {
-          if (!prev.has(grant.kind)) return prev;
-          const next = new Set(prev);
-          next.delete(grant.kind);
+      const pId = grant.recipientPlayerId;
+      setPendingAwardsByPlayer((prev) => {
+        const currentSet = prev[pId];
+        if (!currentSet?.has(grant.kind)) return prev;
+        const nextSet = new Set(currentSet);
+        nextSet.delete(grant.kind);
+        const next = { ...prev };
+        if (nextSet.size === 0) {
+          delete next[pId];
+        } else {
+          next[pId] = nextSet;
+        }
+        return next;
+      });
+      setRecentlyLandedAwardsByPlayer((prev) => {
+        const nextSet = new Set(prev[pId]);
+        nextSet.add(grant.kind);
+        return { ...prev, [pId]: nextSet };
+      });
+      scheduleTimer(() => {
+        setRecentlyLandedAwardsByPlayer((prev) => {
+          const currentSet = prev[pId];
+          if (!currentSet?.has(grant.kind)) return prev;
+          const nextSet = new Set(currentSet);
+          nextSet.delete(grant.kind);
+          const next = { ...prev };
+          if (nextSet.size === 0) {
+            delete next[pId];
+          } else {
+            next[pId] = nextSet;
+          }
           return next;
         });
-        setRecentlyLandedAwards((prev) => {
-          const next = new Set(prev);
-          next.add(grant.kind);
-          return next;
-        });
-        scheduleTimer(() => {
-          setRecentlyLandedAwards((prev) => {
-            if (!prev.has(grant.kind)) return prev;
-            const next = new Set(prev);
-            next.delete(grant.kind);
-            return next;
-          });
-        }, 650);
-      }
+      }, 650);
 
       seqRef.current += 1;
       const pulseSeq = seqRef.current;
       setPlayerAwardPulses((prev) => ({
         ...prev,
-        [grant.recipientPlayerId]: pulseSeq,
+        [pId]: pulseSeq,
       }));
       scheduleTimer(() => {
         setPlayerAwardPulses((prev) => {
-          if (prev[grant.recipientPlayerId] !== pulseSeq) return prev;
+          if (prev[pId] !== pulseSeq) return prev;
           const next = { ...prev };
-          delete next[grant.recipientPlayerId];
+          delete next[pId];
           return next;
         });
       }, 1250);
@@ -766,8 +782,8 @@ export function useAnimationManager(
     playerCardPulses,
     vpPopups,
     awardGrants,
-    pendingViewerAwards,
-    recentlyLandedAwards,
+    pendingAwardsByPlayer,
+    recentlyLandedAwardsByPlayer,
     playerAwardPulses,
     displayedResources,
     isAnimatingResources,
