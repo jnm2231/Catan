@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { PortKind } from "@catan/engine";
 import type { Point2D } from "../../lib/hex-projection.js";
 
@@ -135,7 +136,13 @@ function PortResourceIcon({ kind }: { kind: Exclude<PortKind, "generic"> }) {
  * with angled wooden plank piers, pilings, a moored merchant sailboat, and an
  * upright timber-framed ratio plaque.
  */
-export function PortAsset({ id, kind, pA, pB, seaCenter }: PortAssetProps) {
+export const PortAsset = memo(function PortAsset({
+  id,
+  kind,
+  pA,
+  pB,
+  seaCenter,
+}: PortAssetProps) {
   const midX = (pA.x + pB.x) / 2;
   const midY = (pA.y + pB.y) / 2;
 
@@ -275,4 +282,4 @@ export function PortAsset({ id, kind, pA, pB, seaCenter }: PortAssetProps) {
       </g>
     </g>
   );
-}
+});

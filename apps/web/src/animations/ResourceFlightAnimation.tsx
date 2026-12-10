@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { ResourceIcon } from "../components/icons/GameIcons.js";
+import type { Point2D } from "../lib/hex-projection.js";
 import type { ActiveResourceFlight } from "./animation-types.js";
 import {
   computeArcControlPoint,
@@ -13,17 +14,53 @@ interface ResourceFlightAnimationProps {
   onDone: (flightId: string) => void;
 }
 
+interface FlightGeometry {
+  readonly hoverPoint: Point2D;
+  readonly ctrl: Point2D;
+}
+
+interface CachedStyle {
+  opacity: string;
+  transform: string;
+}
+
+function writeStyleIfChanged(
+  el: HTMLDivElement,
+  cache: Map<string, CachedStyle>,
+  flightId: string,
+  opacity: string,
+  transform: string,
+) {
+  const prev = cache.get(flightId);
+  if (!prev) {
+    el.style.opacity = opacity;
+    el.style.transform = transform;
+    cache.set(flightId, { opacity, transform });
+    return;
+  }
+  if (prev.opacity !== opacity) {
+    el.style.opacity = opacity;
+    prev.opacity = opacity;
+  }
+  if (prev.transform !== transform) {
+    el.style.transform = transform;
+    prev.transform = transform;
+  }
+}
+
 /**
  * Renders produced resource medallions that appear and pause clearly over their
  * source hex before curving smoothly into the recipient's inventory.
  */
-export function ResourceFlightAnimation({
+export const ResourceFlightAnimation = memo(function ResourceFlightAnimation({
   flights,
   onArrive,
   onDone,
 }: ResourceFlightAnimationProps) {
   const nodeMapRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const arrivedIdsRef = useRef<Set<string>>(new Set());
+  const geomMapRef = useRef<Map<string, FlightGeometry>>(new Map());
+  const styleCacheRef = useRef<Map<string, CachedStyle>>(new Map());
   const flightsRef = useRef(flights);
   const onArriveRef = useRef(onArrive);
   const onDoneRef = useRef(onDone);
@@ -35,7 +72,33 @@ export function ResourceFlightAnimation({
   useEffect(() => {
     if (flights.length === 0) {
       arrivedIdsRef.current.clear();
+      geomMapRef.current.clear();
+      styleCacheRef.current.clear();
       return;
+    }
+
+    const activeIds = new Set<string>();
+    for (const flight of flights) {
+      activeIds.add(flight.id);
+      if (!geomMapRef.current.has(flight.id)) {
+        const hoverPoint: Point2D = {
+          x: flight.startPoint.x + flight.hoverOffsetX,
+          y: flight.startPoint.y + flight.hoverOffsetY,
+        };
+        const ctrl = computeArcControlPoint(
+          hoverPoint,
+          flight.endPoint,
+          flight.curveOffsetPx,
+          flight.arcDownward ?? false,
+        );
+        geomMapRef.current.set(flight.id, { hoverPoint, ctrl });
+      }
+    }
+    for (const key of geomMapRef.current.keys()) {
+      if (!activeIds.has(key)) {
+        geomMapRef.current.delete(key);
+        styleCacheRef.current.delete(key);
+      }
     }
 
     let rafId = 0;
@@ -53,26 +116,43 @@ export function ResourceFlightAnimation({
 
         const elapsed = now - flight.startedAt - flight.delayMs;
         if (elapsed < 0) {
-          el.style.opacity = "0";
-          el.style.transform = `translate3d(${flight.startPoint.x.toFixed(1)}px, ${flight.startPoint.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(0.45)`;
+          const transform = `translate3d(${flight.startPoint.x.toFixed(1)}px, ${flight.startPoint.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(0.45)`;
+          writeStyleIfChanged(
+            el,
+            styleCacheRef.current,
+            flight.id,
+            "0",
+            transform,
+          );
           anyPending = true;
           continue;
         }
 
-        const hoverPoint = {
+        const geom = geomMapRef.current.get(flight.id);
+        const hoverPoint = geom?.hoverPoint ?? {
           x: flight.startPoint.x + flight.hoverOffsetX,
           y: flight.startPoint.y + flight.hoverOffsetY,
         };
 
         // Stage 1: Pop up & linger over origin so player clearly sees what emerged where
         if (elapsed < flight.holdMs) {
-          const popT = Math.min(1, elapsed / Math.min(170, Math.max(1, flight.holdMs)));
+          const popT = Math.min(
+            1,
+            elapsed / Math.min(170, Math.max(1, flight.holdMs)),
+          );
           const easePop = 1 - Math.pow(1 - popT, 3);
           const posX = flight.startPoint.x + flight.hoverOffsetX * easePop;
           const posY = flight.startPoint.y + flight.hoverOffsetY * easePop;
           const scale = 0.5 + 0.64 * easePop;
-          el.style.opacity = Math.min(1, easePop * 1.15).toFixed(3);
-          el.style.transform = `translate3d(${posX.toFixed(1)}px, ${posY.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+          const opacity = Math.min(1, easePop * 1.15).toFixed(3);
+          const transform = `translate3d(${posX.toFixed(1)}px, ${posY.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+          writeStyleIfChanged(
+            el,
+            styleCacheRef.current,
+            flight.id,
+            opacity,
+            transform,
+          );
           anyPending = true;
           continue;
         }
@@ -84,12 +164,14 @@ export function ResourceFlightAnimation({
           flightElapsed / Math.max(1, flight.durationMs),
         );
         const eased = easeInOutCubic(rawT);
-        const ctrl = computeArcControlPoint(
-          hoverPoint,
-          flight.endPoint,
-          flight.curveOffsetPx,
-          flight.arcDownward ?? false,
-        );
+        const ctrl =
+          geom?.ctrl ??
+          computeArcControlPoint(
+            hoverPoint,
+            flight.endPoint,
+            flight.curveOffsetPx,
+            flight.arcDownward ?? false,
+          );
         const pos = evalQuadraticBezier(
           hoverPoint,
           ctrl,
@@ -105,8 +187,14 @@ export function ResourceFlightAnimation({
           opacity = Math.max(0, 1 - tail * 0.88);
         }
 
-        el.style.opacity = opacity.toFixed(3);
-        el.style.transform = `translate3d(${pos.x.toFixed(1)}px, ${pos.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+        const transform = `translate3d(${pos.x.toFixed(1)}px, ${pos.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+        writeStyleIfChanged(
+          el,
+          styleCacheRef.current,
+          flight.id,
+          opacity.toFixed(3),
+          transform,
+        );
 
         if (rawT >= 1) {
           if (!arrivedIdsRef.current.has(flight.id)) {
@@ -130,7 +218,7 @@ export function ResourceFlightAnimation({
         window.cancelAnimationFrame(rafId);
       }
     };
-  }, [flights.length]);
+  }, [flights.length, flights]);
 
   if (flights.length === 0) {
     return null;
@@ -152,6 +240,7 @@ export function ResourceFlightAnimation({
               nodeMapRef.current.set(flight.id, el);
             } else {
               nodeMapRef.current.delete(flight.id);
+              styleCacheRef.current.delete(flight.id);
             }
           }}
         >
@@ -168,4 +257,4 @@ export function ResourceFlightAnimation({
       ))}
     </>
   );
-}
+});

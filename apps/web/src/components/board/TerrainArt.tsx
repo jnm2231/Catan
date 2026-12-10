@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { PortKind, TerrainType } from "@catan/engine";
 
 export const TERRAIN_LABELS_ES: Record<TerrainType, string> = {
@@ -45,7 +46,9 @@ interface TerrainMotifProps {
 /**
  * Lightweight, original SVG motifs centered at (0, 0) for a hex of radius ~62.
  */
-export function TerrainMotif({ terrain }: TerrainMotifProps) {
+export const TerrainMotif = memo(function TerrainMotif({
+  terrain,
+}: TerrainMotifProps) {
   switch (terrain) {
     case "forest":
       return (
@@ -148,4 +151,4 @@ export function TerrainMotif({ terrain }: TerrainMotifProps) {
         </g>
       );
   }
-}
+});

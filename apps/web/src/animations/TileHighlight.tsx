@@ -1,3 +1,5 @@
+import { memo } from "react";
+
 interface TileHighlightProps {
   numberToken: number;
   pips: number;
@@ -6,10 +8,10 @@ interface TileHighlightProps {
 }
 
 /**
- * Circular hex number token with smooth CSS highlight transition when its rolled
+ * Circular hex number token with lightweight vector highlight when its rolled
  * number is active (persists cleanly until the next dice roll begins).
  */
-export function TileHighlight({
+export const TileHighlight = memo(function TileHighlight({
   numberToken,
   pips,
   isHot,
@@ -20,6 +22,17 @@ export function TileHighlight({
       className={`number-token-chit ${isHighlighted ? "is-highlighted" : ""}`}
       data-number-highlighted={isHighlighted ? "true" : undefined}
     >
+      {isHighlighted && (
+        <circle
+          className="number-token-halo"
+          cx="0"
+          cy="0"
+          r="22.5"
+          fill="none"
+          stroke="rgba(245, 194, 66, 0.58)"
+          strokeWidth="3.8"
+        />
+      )}
       <circle
         className="number-token-disc"
         cx="0"
@@ -52,4 +65,4 @@ export function TileHighlight({
       </text>
     </g>
   );
-}
+});

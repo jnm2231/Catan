@@ -172,8 +172,9 @@ export function BoardScreen({
     ? gameView.players.find((p) => p.playerId === gameView.winnerPlayerId)
     : undefined;
   const isMyTurn = gameView?.activePlayerId === session.playerId;
-  const connectedById = new Map(
-    room.players.map((p) => [p.playerId, p.connected]),
+  const connectedById = useMemo(
+    () => new Map(room.players.map((p) => [p.playerId, p.connected])),
+    [room.players],
   );
 
   useEffect(() => {
@@ -244,54 +245,78 @@ export function BoardScreen({
     setAnimationMode(nextMode);
   };
 
-  const handlePlaceSettlement = (vertexId: VertexId) => {
-    sendGameAction({ type: "PLACE_INITIAL_SETTLEMENT", vertexId });
-  };
+  const handlePlaceSettlement = useCallback(
+    (vertexId: VertexId) => {
+      sendGameAction({ type: "PLACE_INITIAL_SETTLEMENT", vertexId });
+    },
+    [sendGameAction],
+  );
 
-  const handlePlaceRoad = (edgeId: EdgeId) => {
-    sendGameAction({ type: "PLACE_INITIAL_ROAD", edgeId });
-  };
+  const handlePlaceRoad = useCallback(
+    (edgeId: EdgeId) => {
+      sendGameAction({ type: "PLACE_INITIAL_ROAD", edgeId });
+    },
+    [sendGameAction],
+  );
 
-  const handleRollDice = () => {
+  const handleRollDice = useCallback(() => {
     sendGameAction({ type: "ROLL_DICE" });
-  };
+  }, [sendGameAction]);
 
-  const handleEndTurn = () => {
+  const handleEndTurn = useCallback(() => {
     setBuildMode("none");
     sendGameAction({ type: "END_TURN" });
-  };
+  }, [sendGameAction]);
 
-  const handleBuildRoad = (edgeId: EdgeId) => {
-    sendGameAction({ type: "BUILD_ROAD", edgeId });
-    setBuildMode("none");
-  };
+  const handleBuildRoad = useCallback(
+    (edgeId: EdgeId) => {
+      sendGameAction({ type: "BUILD_ROAD", edgeId });
+      setBuildMode("none");
+    },
+    [sendGameAction],
+  );
 
-  const handleBuildSettlement = (vertexId: VertexId) => {
-    sendGameAction({ type: "BUILD_SETTLEMENT", vertexId });
-    setBuildMode("none");
-  };
+  const handleBuildSettlement = useCallback(
+    (vertexId: VertexId) => {
+      sendGameAction({ type: "BUILD_SETTLEMENT", vertexId });
+      setBuildMode("none");
+    },
+    [sendGameAction],
+  );
 
-  const handleBuildCity = (vertexId: VertexId) => {
-    sendGameAction({ type: "BUILD_CITY", vertexId });
-    setBuildMode("none");
-  };
+  const handleBuildCity = useCallback(
+    (vertexId: VertexId) => {
+      sendGameAction({ type: "BUILD_CITY", vertexId });
+      setBuildMode("none");
+    },
+    [sendGameAction],
+  );
 
-  const handleMoveRobber = (hexId: HexId) => {
-    sendGameAction({ type: "MOVE_ROBBER", hexId });
-  };
+  const handleMoveRobber = useCallback(
+    (hexId: HexId) => {
+      sendGameAction({ type: "MOVE_ROBBER", hexId });
+    },
+    [sendGameAction],
+  );
 
-  const handlePlaceFreeRoad = (edgeId: EdgeId) => {
-    sendGameAction({ type: "PLACE_FREE_ROAD", edgeId });
-  };
+  const handlePlaceFreeRoad = useCallback(
+    (edgeId: EdgeId) => {
+      sendGameAction({ type: "PLACE_FREE_ROAD", edgeId });
+    },
+    [sendGameAction],
+  );
 
-  const handleToggleBuildMode = (mode: Exclude<BuildMode, "none">) => {
-    setBuildMode((curr) => (curr === mode ? "none" : mode));
-  };
+  const handleToggleBuildMode = useCallback(
+    (mode: Exclude<BuildMode, "none">) => {
+      setBuildMode((curr) => (curr === mode ? "none" : mode));
+    },
+    [],
+  );
 
-  const handleBuyDevCard = () => {
+  const handleBuyDevCard = useCallback(() => {
     setBuildMode("none");
     sendGameAction({ type: "BUY_DEV_CARD" });
-  };
+  }, [sendGameAction]);
 
   const handleLeave = () => {
     leaveRoomPermanently();

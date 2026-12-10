@@ -1,10 +1,12 @@
 import {
+  memo,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
   type PointerEvent,
+  type RefObject,
 } from "react";
 import { NUMBER_PIPS } from "@catan/engine";
 import {
@@ -36,6 +38,7 @@ import {
   getHexCornerPoints,
   pointsToSvgString,
   vertexIdToPixel,
+  type Point2D,
 } from "../../lib/hex-projection.js";
 import { PLAYER_COLOR_META } from "../../lib/player-colors.js";
 import { CityPiece25D, RoadPiece25D, SettlementPiece25D } from "./PieceArt.js";
@@ -68,10 +71,20 @@ interface HexBoardProps {
   onRegisterBridge?: (bridge: HexScreenBridge | null) => void;
 }
 
+interface Camera {
+  readonly x: number;
+  readonly y: number;
+  readonly scale: number;
+}
+
 const MIN_ZOOM = 0.55;
 const MAX_ZOOM = 2.4;
 const VIEWPORT_W = 860;
 const VIEWPORT_H = 660;
+
+const HEX_CORNER_POINTS_STR = pointsToSvgString(
+  getHexCornerPoints({ x: 0, y: 0 }, HEX_SIZE),
+);
 
 function getPlayerColorHex(color: string | undefined): string {
   if (color && color in PLAYER_COLOR_META) {
@@ -80,7 +93,577 @@ function getPlayerColorHex(color: string | undefined): string {
   return "#c2442c";
 }
 
-export function HexBoard({
+function formatWorldTransform(cam: Camera): string {
+  return `translate(${cam.x.toFixed(2)}, ${cam.y.toFixed(2)}) scale(${cam.scale.toFixed(4)})`;
+}
+
+interface StaticBoardLayersProps {
+  seaHexes: readonly BoardStateDto["hexes"][number][];
+  landHexes: readonly BoardStateDto["hexes"][number][];
+  ports: BoardStateDto["ports"];
+  hexCenterById: Map<string, Point2D>;
+  vertexPositions: Map<VertexId, Point2D>;
+}
+
+const StaticBoardLayers = memo(function StaticBoardLayers({
+  seaHexes,
+  landHexes,
+  ports,
+  hexCenterById,
+  vertexPositions,
+}: StaticBoardLayersProps) {
+  return (
+    <>
+      {/* Capa 1: Océano (no hit-test / no a11y nodes) */}
+      <g data-layer="ocean" pointerEvents="none" aria-hidden="true">
+        {seaHexes.map((hex) => {
+          const center = hexCenterById.get(hex.id)!;
+          return (
+            <g
+              key={hex.id}
+              transform={`translate(${center.x.toFixed(2)}, ${center.y.toFixed(2)})`}
+            >
+              <polygon
+                points={HEX_CORNER_POINTS_STR}
+                fill={TERRAIN_FILLS.sea}
+                stroke="#1c5980"
+                strokeWidth="1.5"
+              />
+              <TerrainMotif terrain="sea" />
+            </g>
+          );
+        })}
+      </g>
+
+      {/* Capa 2: Terrenos (no hit-test) */}
+      <g data-layer="terrain" pointerEvents="none" aria-hidden="true">
+        {landHexes.map((hex) => {
+          const center = hexCenterById.get(hex.id)!;
+          return (
+            <g
+              key={hex.id}
+              data-hex-id={hex.id}
+              transform={`translate(${center.x.toFixed(2)}, ${center.y.toFixed(2)})`}
+            >
+              <polygon
+                points={HEX_CORNER_POINTS_STR}
+                fill={TERRAIN_FILLS[hex.terrain]}
+                stroke="#f0e3c6"
+                strokeWidth="3"
+              />
+              <TerrainMotif terrain={hex.terrain} />
+            </g>
+          );
+        })}
+      </g>
+
+      {/* Capa 3: Puertos ilustrados (no hit-test) */}
+      <g data-layer="ports" pointerEvents="none" aria-hidden="true">
+        {ports.map((port) => {
+          const seaCenter = hexCenterById.get(port.seaHexId);
+          const pA = vertexPositions.get(port.vertices[0]);
+          const pB = vertexPositions.get(port.vertices[1]);
+          if (!seaCenter || !pA || !pB) {
+            return null;
+          }
+          return (
+            <PortAsset
+              key={port.id}
+              id={port.id}
+              kind={port.kind}
+              pA={pA}
+              pB={pB}
+              seaCenter={seaCenter}
+            />
+          );
+        })}
+      </g>
+    </>
+  );
+});
+
+interface TokensLayerProps {
+  landHexes: readonly BoardStateDto["hexes"][number][];
+  hexCenterById: Map<string, Point2D>;
+  activeRobberHexId: HexId | null;
+  highlightedNumber: number | null;
+  isMoveRobberPhase: boolean;
+  legalRobberHexSet: Set<HexId>;
+  robberGroupRef: RefObject<SVGGElement | null>;
+  activeRobberCenter: Point2D | null;
+  onMoveRobber: ((hexId: HexId) => void) | undefined;
+}
+
+const TokensLayer = memo(function TokensLayer({
+  landHexes,
+  hexCenterById,
+  activeRobberHexId,
+  highlightedNumber,
+  isMoveRobberPhase,
+  legalRobberHexSet,
+  robberGroupRef,
+  activeRobberCenter,
+  onMoveRobber,
+}: TokensLayerProps) {
+  return (
+    <g
+      data-layer="tokens"
+      pointerEvents={isMoveRobberPhase ? undefined : "none"}
+    >
+      {landHexes.map((hex) => {
+        const center = hexCenterById.get(hex.id)!;
+        const isRobber = activeRobberHexId === hex.id;
+        const isHighlighted =
+          !isRobber &&
+          highlightedNumber !== null &&
+          hex.numberToken !== null &&
+          hex.numberToken === highlightedNumber;
+        const isHot = hex.numberToken === 6 || hex.numberToken === 8;
+        const pips =
+          hex.numberToken !== null ? (NUMBER_PIPS[hex.numberToken] ?? 0) : 0;
+
+        return (
+          <g
+            key={hex.id}
+            transform={`translate(${center.x.toFixed(2)}, ${center.y.toFixed(2)})`}
+          >
+            {hex.numberToken !== null && (
+              <g pointerEvents="none" aria-hidden="true">
+                <TileHighlight
+                  numberToken={hex.numberToken}
+                  pips={pips}
+                  isHot={isHot}
+                  isHighlighted={isHighlighted}
+                />
+              </g>
+            )}
+
+            {isMoveRobberPhase && legalRobberHexSet.has(hex.id) && (
+              <circle
+                cx="0"
+                cy="0"
+                r="25"
+                fill="rgba(184, 41, 29, 0.2)"
+                stroke="#ffd166"
+                strokeWidth="2.8"
+                strokeDasharray="5 3"
+                pointerEvents="auto"
+                style={{ cursor: "pointer" }}
+                data-legal-robber-hex={hex.id}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMoveRobber?.(hex.id);
+                }}
+              />
+            )}
+          </g>
+        );
+      })}
+
+      {activeRobberHexId && activeRobberCenter && (
+        <g
+          ref={robberGroupRef}
+          transform={`translate(${activeRobberCenter.x.toFixed(2)}, ${(activeRobberCenter.y - 1).toFixed(2)})`}
+          aria-label="Ladrón"
+          data-robber-hex={activeRobberHexId}
+          pointerEvents="none"
+        >
+          <ellipse cx="0" cy="14" rx="9" ry="4" fill="#2c2a29" />
+          <path
+            d="M-6,13 L-4,-3 L4,-3 L6,13 Z"
+            fill="#3b3836"
+            stroke="#f8f2e4"
+            strokeWidth="1.2"
+          />
+          <circle
+            cx="0"
+            cy="-7"
+            r="5.5"
+            fill="#3b3836"
+            stroke="#f8f2e4"
+            strokeWidth="1.2"
+          />
+        </g>
+      )}
+    </g>
+  );
+});
+
+interface InteractiveEdgesLayerProps {
+  edgeIds: readonly EdgeId[];
+  edgeToVertices: Readonly<Record<EdgeId, readonly [VertexId, VertexId]>>;
+  vertexPositions: Map<VertexId, Point2D>;
+  selection: BoardSelection;
+  legalEdgeSet: Set<EdgeId>;
+  viewerColorHex: string;
+  isSetupPhase: boolean;
+  isRoadBuildingPhase: boolean;
+  isMainPhase: boolean;
+  buildMode: BuildMode;
+  onSelect: (selection: BoardSelection) => void;
+  onPlaceRoad: ((edgeId: EdgeId) => void) | undefined;
+  onPlaceFreeRoad: ((edgeId: EdgeId) => void) | undefined;
+  onBuildRoad: ((edgeId: EdgeId) => void) | undefined;
+}
+
+const InteractiveEdgesLayer = memo(function InteractiveEdgesLayer({
+  edgeIds,
+  edgeToVertices,
+  vertexPositions,
+  selection,
+  legalEdgeSet,
+  viewerColorHex,
+  isSetupPhase,
+  isRoadBuildingPhase,
+  isMainPhase,
+  buildMode,
+  onSelect,
+  onPlaceRoad,
+  onPlaceFreeRoad,
+  onBuildRoad,
+}: InteractiveEdgesLayerProps) {
+  const [hoveredLegalEdge, setHoveredLegalEdge] = useState<EdgeId | null>(null);
+
+  useEffect(() => {
+    if (hoveredLegalEdge && !legalEdgeSet.has(hoveredLegalEdge)) {
+      setHoveredLegalEdge(null);
+    }
+  }, [hoveredLegalEdge, legalEdgeSet]);
+
+  return (
+    <g data-layer="edges">
+      {edgeIds.map((eId) => {
+        const [vA, vB] = edgeToVertices[eId]!;
+        const pA = vertexPositions.get(vA)!;
+        const pB = vertexPositions.get(vB)!;
+        const isSelected = selection?.kind === "edge" && selection.id === eId;
+        const isLegal = legalEdgeSet.has(eId);
+        const isHoveredLegal = isLegal && hoveredLegalEdge === eId;
+
+        return (
+          <g key={eId} className="board-edge-node">
+            <line
+              className={`edge-hover-visual ${isLegal ? "is-legal" : ""} ${isSelected ? "is-selected" : ""}`}
+              x1={pA.x}
+              y1={pA.y}
+              x2={pB.x}
+              y2={pB.y}
+              stroke={
+                isSelected ? "#ffd166" : isLegal ? "#ffe082" : "#ffffff"
+              }
+              strokeWidth={isLegal ? 8 : isSelected ? 7 : 5}
+              strokeLinecap="round"
+              strokeDasharray={isLegal && !isHoveredLegal ? "6 4" : undefined}
+              pointerEvents="none"
+            />
+            {isHoveredLegal && (
+              <RoadPiece25D pA={pA} pB={pB} colorHex={viewerColorHex} ghost />
+            )}
+            <line
+              x1={pA.x}
+              y1={pA.y}
+              x2={pB.x}
+              y2={pB.y}
+              stroke="transparent"
+              strokeWidth="15"
+              strokeLinecap="round"
+              style={{ cursor: "pointer" }}
+              data-edge-id={eId}
+              data-legal-edge={isLegal ? "true" : undefined}
+              onMouseEnter={isLegal ? () => setHoveredLegalEdge(eId) : undefined}
+              onMouseLeave={
+                isLegal
+                  ? () =>
+                      setHoveredLegalEdge((curr) => (curr === eId ? null : curr))
+                  : undefined
+              }
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelect({ kind: "edge", id: eId });
+                if (!isLegal) {
+                  return;
+                }
+                if (isSetupPhase && onPlaceRoad) {
+                  onPlaceRoad(eId);
+                } else if (isRoadBuildingPhase && onPlaceFreeRoad) {
+                  onPlaceFreeRoad(eId);
+                } else if (isMainPhase && buildMode === "road" && onBuildRoad) {
+                  onBuildRoad(eId);
+                }
+              }}
+            />
+          </g>
+        );
+      })}
+    </g>
+  );
+});
+
+interface InteractiveVerticesLayerProps {
+  vertexIds: readonly VertexId[];
+  vertexPositions: Map<VertexId, Point2D>;
+  vertexPieces: PlayerViewDto["vertexPieces"] | undefined;
+  selection: BoardSelection;
+  legalVertexSet: Set<VertexId>;
+  legalCitySet: Set<VertexId>;
+  viewerColorHex: string;
+  isSetupPhase: boolean;
+  isMainPhase: boolean;
+  buildMode: BuildMode;
+  onSelect: (selection: BoardSelection) => void;
+  onPlaceSettlement: ((vertexId: VertexId) => void) | undefined;
+  onBuildSettlement: ((vertexId: VertexId) => void) | undefined;
+  onBuildCity: ((vertexId: VertexId) => void) | undefined;
+}
+
+const InteractiveVerticesLayer = memo(function InteractiveVerticesLayer({
+  vertexIds,
+  vertexPositions,
+  vertexPieces,
+  selection,
+  legalVertexSet,
+  legalCitySet,
+  viewerColorHex,
+  isSetupPhase,
+  isMainPhase,
+  buildMode,
+  onSelect,
+  onPlaceSettlement,
+  onBuildSettlement,
+  onBuildCity,
+}: InteractiveVerticesLayerProps) {
+  const [hoveredLegalVertex, setHoveredLegalVertex] = useState<VertexId | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (
+      hoveredLegalVertex &&
+      !legalVertexSet.has(hoveredLegalVertex) &&
+      !legalCitySet.has(hoveredLegalVertex)
+    ) {
+      setHoveredLegalVertex(null);
+    }
+  }, [hoveredLegalVertex, legalVertexSet, legalCitySet]);
+
+  return (
+    <g data-layer="vertices">
+      {vertexIds.map((vId) => {
+        const p = vertexPositions.get(vId)!;
+        const isSelected = selection?.kind === "vertex" && selection.id === vId;
+        const isLegal = legalVertexSet.has(vId);
+        const isLegalCity = legalCitySet.has(vId);
+        const isLegalAny = isLegal || isLegalCity;
+        const isHoveredLegal = isLegalAny && hoveredLegalVertex === vId;
+        const hasPiece = Boolean(vertexPieces?.[vId]);
+
+        return (
+          <g key={vId} className="board-vertex-node">
+            {!hasPiece && (
+              <circle
+                className={`vertex-dot-visual ${isLegal ? "is-legal" : ""} ${isSelected ? "is-selected" : ""}`}
+                cx={p.x}
+                cy={p.y}
+                r={
+                  isLegal
+                    ? isHoveredLegal
+                      ? 10
+                      : 7.5
+                    : isSelected
+                      ? 8
+                      : 4
+                }
+                fill={
+                  isLegal || isSelected
+                    ? "#ffd166"
+                    : "rgba(248, 242, 228, 0.48)"
+                }
+                stroke={
+                  isLegal
+                    ? "#9b2f13"
+                    : isSelected
+                      ? "#c25432"
+                      : "rgba(31, 36, 40, 0.4)"
+                }
+                strokeWidth={isLegal || isSelected ? 2.2 : 1.1}
+                pointerEvents="none"
+              />
+            )}
+            {isLegalCity && (
+              <circle
+                cx={p.x}
+                cy={p.y}
+                r={isHoveredLegal ? 16 : 14}
+                fill="rgba(255, 209, 102, 0.24)"
+                stroke="#ffd166"
+                strokeWidth="2.6"
+                strokeDasharray={isHoveredLegal ? undefined : "4 3"}
+                pointerEvents="none"
+              />
+            )}
+            {isLegal && isHoveredLegal && !hasPiece && (
+              <SettlementPiece25D
+                center={p}
+                colorHex={viewerColorHex}
+                ghost
+              />
+            )}
+            {isLegalCity && isHoveredLegal && (
+              <CityPiece25D center={p} colorHex={viewerColorHex} ghost />
+            )}
+            <circle
+              cx={p.x}
+              cy={p.y}
+              r="14"
+              fill="transparent"
+              style={{ cursor: "pointer" }}
+              data-vertex-id={vId}
+              data-legal-vertex={isLegal ? "true" : undefined}
+              data-legal-city={isLegalCity ? "true" : undefined}
+              onMouseEnter={
+                isLegalAny ? () => setHoveredLegalVertex(vId) : undefined
+              }
+              onMouseLeave={
+                isLegalAny
+                  ? () =>
+                      setHoveredLegalVertex((curr) =>
+                        curr === vId ? null : curr,
+                      )
+                  : undefined
+              }
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelect({ kind: "vertex", id: vId });
+                if (isLegal) {
+                  if (isSetupPhase && onPlaceSettlement) {
+                    onPlaceSettlement(vId);
+                  } else if (
+                    isMainPhase &&
+                    buildMode === "settlement" &&
+                    onBuildSettlement
+                  ) {
+                    onBuildSettlement(vId);
+                  }
+                } else if (
+                  isLegalCity &&
+                  isMainPhase &&
+                  buildMode === "city" &&
+                  onBuildCity
+                ) {
+                  onBuildCity(vId);
+                }
+              }}
+            />
+          </g>
+        );
+      })}
+    </g>
+  );
+});
+
+interface PiecesLayerProps {
+  edgePieces: PlayerViewDto["edgePieces"] | undefined;
+  vertexPieces: PlayerViewDto["vertexPieces"] | undefined;
+  edgeToVertices: Readonly<Record<EdgeId, readonly [VertexId, VertexId]>>;
+  vertexPositions: Map<VertexId, Point2D>;
+  playerColorById: Map<string, string>;
+  placedPieces: PlacedPiecesAnimState | null;
+}
+
+const PiecesLayer = memo(function PiecesLayer({
+  edgePieces,
+  vertexPieces,
+  edgeToVertices,
+  vertexPositions,
+  playerColorById,
+  placedPieces,
+}: PiecesLayerProps) {
+  return (
+    <g data-layer="pieces" pointerEvents="none" aria-hidden="true">
+      {edgePieces &&
+        Object.entries(edgePieces).map(([eIdRaw, piece]) => {
+          const eId = eIdRaw as EdgeId;
+          const verts = edgeToVertices[eId];
+          if (!verts) {
+            return null;
+          }
+          const pA = vertexPositions.get(verts[0]);
+          const pB = vertexPositions.get(verts[1]);
+          if (!pA || !pB) {
+            return null;
+          }
+          const isNewRoad = placedPieces?.roadEdgeIds.includes(eId) ?? false;
+          return (
+            <g
+              key={eId}
+              data-piece-road={eId}
+              className={isNewRoad ? "road-place-pop" : undefined}
+            >
+              <RoadPiece25D
+                pA={pA}
+                pB={pB}
+                colorHex={playerColorById.get(piece.playerId) ?? "#c2442c"}
+              />
+            </g>
+          );
+        })}
+
+      {vertexPieces &&
+        Object.entries(vertexPieces).map(([vIdRaw, piece]) => {
+          const vId = vIdRaw as VertexId;
+          const pos = vertexPositions.get(vId);
+          if (!pos) {
+            return null;
+          }
+          const colorHex = playerColorById.get(piece.playerId) ?? "#c2442c";
+          if (piece.kind === "city") {
+            const isNewCity =
+              placedPieces?.cityVertexIds.includes(vId) ?? false;
+            return (
+              <g key={vId} data-piece-city={vId}>
+                {isNewCity && (
+                  <circle
+                    cx={pos.x}
+                    cy={pos.y}
+                    r="16"
+                    className="piece-place-ripple"
+                    fill="none"
+                    stroke="#ffd166"
+                    strokeWidth="2.8"
+                  />
+                )}
+                <g className={isNewCity ? "piece-place-pop" : undefined}>
+                  <CityPiece25D center={pos} colorHex={colorHex} />
+                </g>
+              </g>
+            );
+          }
+          const isNewSettlement =
+            placedPieces?.settlementVertexIds.includes(vId) ?? false;
+          return (
+            <g key={vId} data-piece-settlement={vId}>
+              {isNewSettlement && (
+                <circle
+                  cx={pos.x}
+                  cy={pos.y}
+                  r="14"
+                  className="piece-place-ripple"
+                  fill="none"
+                  stroke="#ffd166"
+                  strokeWidth="2.4"
+                />
+              )}
+              <g className={isNewSettlement ? "piece-place-pop" : undefined}>
+                <SettlementPiece25D center={pos} colorHex={colorHex} />
+              </g>
+            </g>
+          );
+        })}
+    </g>
+  );
+});
+
+export const HexBoard = memo(function HexBoard({
   board,
   gameView,
   selection,
@@ -98,13 +681,22 @@ export function HexBoard({
   onPlaceFreeRoad,
   onRegisterBridge,
 }: HexBoardProps) {
+  const boardKey = `${board.layoutId}:${board.seed}:${board.generationMode}:${board.hexes.length}:${board.ports.length}:${board.hexes.map((h) => `${h.terrain[0] ?? ""}${h.numberToken ?? ""}`).join(",")}`;
+
   const landHexes = useMemo(
     () => board.hexes.filter((h) => h.terrain !== "sea"),
-    [board.hexes],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [boardKey],
   );
   const seaHexes = useMemo(
     () => board.hexes.filter((h) => h.terrain === "sea"),
-    [board.hexes],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [boardKey],
+  );
+  const staticPorts = useMemo(
+    () => board.ports,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [boardKey],
   );
 
   const landTopology = useMemo(
@@ -113,21 +705,21 @@ export function HexBoard({
   );
 
   const hexCenterById = useMemo(() => {
-    const map = new Map<string, { x: number; y: number }>();
+    const map = new Map<string, Point2D>();
     for (const h of board.hexes) {
       map.set(h.id, axialToPixel(h.coord, HEX_SIZE));
     }
     return map;
-  }, [board.hexes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boardKey]);
 
-  const boardKey = `${board.layoutId}:${board.seed}`;
   const bounds = useMemo(
     () => computeBoardBounds(board.hexes.map((h) => h.coord), HEX_SIZE),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [boardKey],
   );
 
-  const computeInitialCamera = useCallback(() => {
+  const computeInitialCamera = useCallback((): Camera => {
     const fitScale = Math.min(
       1.42,
       Math.max(
@@ -145,17 +737,48 @@ export function HexBoard({
     };
   }, [bounds]);
 
-  const [camera, setCamera] = useState(computeInitialCamera);
-  const [hoveredVertex, setHoveredVertex] = useState<VertexId | null>(null);
-  const [hoveredEdge, setHoveredEdge] = useState<EdgeId | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const worldGroupRef = useRef<SVGGElement | null>(null);
+  const robberGroupRef = useRef<SVGGElement | null>(null);
+  const zoomReadoutRef = useRef<HTMLSpanElement | null>(null);
+
+  const cameraRef = useRef<Camera>(computeInitialCamera());
+  const rafCamRef = useRef<number>(0);
   const lastBoardKeyRef = useRef<string>(boardKey);
+
+  const applyCameraDom = useCallback((cam: Camera) => {
+    worldGroupRef.current?.setAttribute("transform", formatWorldTransform(cam));
+    if (zoomReadoutRef.current) {
+      zoomReadoutRef.current.textContent = `${Math.round(cam.scale * 100)}%`;
+    }
+  }, []);
+
+  const scheduleCameraApply = useCallback(() => {
+    if (rafCamRef.current) {
+      return;
+    }
+    rafCamRef.current = window.requestAnimationFrame(() => {
+      rafCamRef.current = 0;
+      applyCameraDom(cameraRef.current);
+    });
+  }, [applyCameraDom]);
+
+  useEffect(() => {
+    return () => {
+      if (rafCamRef.current) {
+        window.cancelAnimationFrame(rafCamRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (lastBoardKeyRef.current !== boardKey) {
       lastBoardKeyRef.current = boardKey;
-      setCamera(computeInitialCamera());
+      const nextCam = computeInitialCamera();
+      cameraRef.current = nextCam;
+      applyCameraDom(nextCam);
     }
-  }, [boardKey, computeInitialCamera]);
+  }, [boardKey, computeInitialCamera, applyCameraDom]);
 
   const dragStateRef = useRef<{
     pointerId: number;
@@ -163,12 +786,10 @@ export function HexBoard({
     startY: number;
     camX: number;
     camY: number;
+    scaleX: number;
+    scaleY: number;
     moved: boolean;
   } | null>(null);
-
-  const svgRef = useRef<SVGSVGElement | null>(null);
-  const worldGroupRef = useRef<SVGGElement | null>(null);
-  const robberGroupRef = useRef<SVGGElement | null>(null);
 
   useEffect(() => {
     if (!onRegisterBridge) {
@@ -199,18 +820,26 @@ export function HexBoard({
   }, [onRegisterBridge, hexCenterById]);
 
   const zoomByFactor = useCallback(
-    (factor: number, pivotX: number, pivotY: number) => {
-      setCamera((prev) => {
-        const nextScale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, prev.scale * factor));
-        const ratio = nextScale / prev.scale;
-        return {
-          scale: nextScale,
-          x: pivotX - (pivotX - prev.x) * ratio,
-          y: pivotY - (pivotY - prev.y) * ratio,
-        };
-      });
+    (factor: number, pivotX: number, pivotY: number, immediate = false) => {
+      const prev = cameraRef.current;
+      const nextScale = Math.min(
+        MAX_ZOOM,
+        Math.max(MIN_ZOOM, prev.scale * factor),
+      );
+      const ratio = nextScale / prev.scale;
+      const nextCam: Camera = {
+        scale: nextScale,
+        x: pivotX - (pivotX - prev.x) * ratio,
+        y: pivotY - (pivotY - prev.y) * ratio,
+      };
+      cameraRef.current = nextCam;
+      if (immediate) {
+        applyCameraDom(nextCam);
+      } else {
+        scheduleCameraApply();
+      }
     },
-    [],
+    [applyCameraDom, scheduleCameraApply],
   );
 
   // Use a native non-passive wheel listener on the playable SVG area so zooming
@@ -232,7 +861,7 @@ export function HexBoard({
       const pivotX = (event.clientX - rect.left) * scaleX;
       const pivotY = (event.clientY - rect.top) * scaleY;
       const factor = event.deltaY < 0 ? 1.12 : 0.89;
-      zoomByFactor(factor, pivotX, pivotY);
+      zoomByFactor(factor, pivotX, pivotY, false);
     };
     svg.addEventListener("wheel", onNativeWheel, { passive: false });
     return () => {
@@ -244,12 +873,22 @@ export function HexBoard({
     if (event.button !== 0) {
       return;
     }
+    const svg = svgRef.current;
+    if (!svg) {
+      return;
+    }
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) {
+      return;
+    }
     dragStateRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      camX: camera.x,
-      camY: camera.y,
+      camX: cameraRef.current.x,
+      camY: cameraRef.current.y,
+      scaleX: VIEWPORT_W / rect.width,
+      scaleY: VIEWPORT_H / rect.height,
       moved: false,
     };
   };
@@ -259,26 +898,18 @@ export function HexBoard({
     if (!drag || drag.pointerId !== event.pointerId) {
       return;
     }
-    const svg = svgRef.current;
-    if (!svg) {
-      return;
-    }
     const dxScreen = event.clientX - drag.startX;
     const dyScreen = event.clientY - drag.startY;
-    if (Math.hypot(dxScreen, dyScreen) > 5) {
-      drag.moved = true;
-    }
-    if (!drag.moved) {
+    if (!drag.moved && Math.hypot(dxScreen, dyScreen) <= 5) {
       return;
     }
-    const rect = svg.getBoundingClientRect();
-    const dxSvg = dxScreen * (VIEWPORT_W / rect.width);
-    const dySvg = dyScreen * (VIEWPORT_H / rect.height);
-    setCamera((prev) => ({
-      ...prev,
-      x: drag.camX + dxSvg,
-      y: drag.camY + dySvg,
-    }));
+    drag.moved = true;
+    cameraRef.current = {
+      ...cameraRef.current,
+      x: drag.camX + dxScreen * drag.scaleX,
+      y: drag.camY + dyScreen * drag.scaleY,
+    };
+    scheduleCameraApply();
   };
 
   const handlePointerUp = () => {
@@ -286,7 +917,7 @@ export function HexBoard({
   };
 
   const vertexPositions = useMemo(() => {
-    const map = new Map<VertexId, { x: number; y: number }>();
+    const map = new Map<VertexId, Point2D>();
     for (const vId of landTopology.vertexIds) {
       map.set(vId, vertexIdToPixel(vId, HEX_SIZE));
     }
@@ -431,7 +1062,9 @@ export function HexBoard({
         <button
           type="button"
           className="btn btn-outline btn-xs"
-          onClick={() => zoomByFactor(1.18, VIEWPORT_W / 2, VIEWPORT_H / 2)}
+          onClick={() =>
+            zoomByFactor(1.18, VIEWPORT_W / 2, VIEWPORT_H / 2, true)
+          }
           aria-label="Acercar tablero"
         >
           +
@@ -439,7 +1072,9 @@ export function HexBoard({
         <button
           type="button"
           className="btn btn-outline btn-xs"
-          onClick={() => zoomByFactor(0.85, VIEWPORT_W / 2, VIEWPORT_H / 2)}
+          onClick={() =>
+            zoomByFactor(0.85, VIEWPORT_W / 2, VIEWPORT_H / 2, true)
+          }
           aria-label="Alejar tablero"
         >
           −
@@ -447,12 +1082,20 @@ export function HexBoard({
         <button
           type="button"
           className="btn btn-outline btn-xs"
-          onClick={() => setCamera(computeInitialCamera())}
+          onClick={() => {
+            const nextCam = computeInitialCamera();
+            cameraRef.current = nextCam;
+            applyCameraDom(nextCam);
+          }}
         >
           Centrar
         </button>
-        <span className="zoom-readout" data-testid="board-zoom-label">
-          {Math.round(camera.scale * 100)}%
+        <span
+          ref={zoomReadoutRef}
+          className="zoom-readout"
+          data-testid="board-zoom-label"
+        >
+          {Math.round(cameraRef.current.scale * 100)}%
         </span>
       </div>
 
@@ -469,426 +1112,72 @@ export function HexBoard({
       >
         <g
           ref={worldGroupRef}
-          transform={`translate(${camera.x.toFixed(2)}, ${camera.y.toFixed(2)}) scale(${camera.scale.toFixed(4)})`}
+          transform={formatWorldTransform(cameraRef.current)}
         >
-          {/* Capa 1: Océano */}
-          <g data-layer="ocean">
-            {seaHexes.map((hex) => {
-              const center = hexCenterById.get(hex.id)!;
-              return (
-                <g
-                  key={hex.id}
-                  transform={`translate(${center.x.toFixed(2)}, ${center.y.toFixed(2)})`}
-                >
-                  <polygon
-                    points={pointsToSvgString(
-                      getHexCornerPoints({ x: 0, y: 0 }, HEX_SIZE),
-                    )}
-                    fill={TERRAIN_FILLS.sea}
-                    stroke="#1c5980"
-                    strokeWidth="1.5"
-                  />
-                  <TerrainMotif terrain="sea" />
-                  <title>{`Océano (${hex.id})`}</title>
-                </g>
-              );
-            })}
-          </g>
+          <StaticBoardLayers
+            seaHexes={seaHexes}
+            landHexes={landHexes}
+            ports={staticPorts}
+            hexCenterById={hexCenterById}
+            vertexPositions={vertexPositions}
+          />
 
-          {/* Capa 2: Terrenos */}
-          <g data-layer="terrain">
-            {landHexes.map((hex) => {
-              const center = hexCenterById.get(hex.id)!;
-              return (
-                <g
-                  key={hex.id}
-                  data-hex-id={hex.id}
-                  transform={`translate(${center.x.toFixed(2)}, ${center.y.toFixed(2)})`}
-                >
-                  <polygon
-                    points={pointsToSvgString(
-                      getHexCornerPoints({ x: 0, y: 0 }, HEX_SIZE),
-                    )}
-                    fill={TERRAIN_FILLS[hex.terrain]}
-                    stroke="#f0e3c6"
-                    strokeWidth="3"
-                  />
-                  <TerrainMotif terrain={hex.terrain} />
-                </g>
-              );
-            })}
-          </g>
+          <TokensLayer
+            landHexes={landHexes}
+            hexCenterById={hexCenterById}
+            activeRobberHexId={activeRobberHexId}
+            highlightedNumber={highlightedNumber}
+            isMoveRobberPhase={isMoveRobberPhase}
+            legalRobberHexSet={legalRobberHexSet}
+            robberGroupRef={robberGroupRef}
+            activeRobberCenter={activeRobberCenter}
+            onMoveRobber={onMoveRobber}
+          />
 
-          {/* Capa 3: Puertos ilustrados */}
-          <g data-layer="ports">
-            {board.ports.map((port) => {
-              const seaCenter = hexCenterById.get(port.seaHexId);
-              const pA = vertexPositions.get(port.vertices[0]);
-              const pB = vertexPositions.get(port.vertices[1]);
-              if (!seaCenter || !pA || !pB) {
-                return null;
-              }
-              return (
-                <PortAsset
-                  key={port.id}
-                  id={port.id}
-                  kind={port.kind}
-                  pA={pA}
-                  pB={pB}
-                  seaCenter={seaCenter}
-                />
-              );
-            })}
-          </g>
+          <InteractiveEdgesLayer
+            edgeIds={landTopology.edgeIds}
+            edgeToVertices={landTopology.edgeToVertices}
+            vertexPositions={vertexPositions}
+            selection={selection}
+            legalEdgeSet={legalEdgeSet}
+            viewerColorHex={viewerColorHex}
+            isSetupPhase={isSetupPhase}
+            isRoadBuildingPhase={isRoadBuildingPhase}
+            isMainPhase={isMainPhase}
+            buildMode={buildMode}
+            onSelect={onSelect}
+            onPlaceRoad={onPlaceRoad}
+            onPlaceFreeRoad={onPlaceFreeRoad}
+            onBuildRoad={onBuildRoad}
+          />
 
-          {/* Capa 4: Fichas numéricas y ladrón */}
-          <g data-layer="tokens">
-            {landHexes.map((hex) => {
-              const center = hexCenterById.get(hex.id)!;
-              const isRobber = activeRobberHexId === hex.id;
-              const isHighlighted =
-                !isRobber &&
-                highlightedNumber !== null &&
-                hex.numberToken !== null &&
-                hex.numberToken === highlightedNumber;
-              const isHot = hex.numberToken === 6 || hex.numberToken === 8;
-              const pips =
-                hex.numberToken !== null
-                  ? (NUMBER_PIPS[hex.numberToken] ?? 0)
-                  : 0;
+          <InteractiveVerticesLayer
+            vertexIds={landTopology.vertexIds}
+            vertexPositions={vertexPositions}
+            vertexPieces={gameView?.vertexPieces}
+            selection={selection}
+            legalVertexSet={legalVertexSet}
+            legalCitySet={legalCitySet}
+            viewerColorHex={viewerColorHex}
+            isSetupPhase={isSetupPhase}
+            isMainPhase={isMainPhase}
+            buildMode={buildMode}
+            onSelect={onSelect}
+            onPlaceSettlement={onPlaceSettlement}
+            onBuildSettlement={onBuildSettlement}
+            onBuildCity={onBuildCity}
+          />
 
-              return (
-                <g
-                  key={hex.id}
-                  transform={`translate(${center.x.toFixed(2)}, ${center.y.toFixed(2)})`}
-                >
-                  {hex.numberToken !== null && (
-                    <TileHighlight
-                      numberToken={hex.numberToken}
-                      pips={pips}
-                      isHot={isHot}
-                      isHighlighted={isHighlighted}
-                    />
-                  )}
-
-                  {isMoveRobberPhase && legalRobberHexSet.has(hex.id) && (
-                    <circle
-                      cx="0"
-                      cy="0"
-                      r="25"
-                      fill="rgba(184, 41, 29, 0.2)"
-                      stroke="#ffd166"
-                      strokeWidth="2.8"
-                      strokeDasharray="5 3"
-                      style={{ cursor: "pointer" }}
-                      data-legal-robber-hex={hex.id}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onMoveRobber?.(hex.id);
-                      }}
-                    />
-                  )}
-                </g>
-              );
-            })}
-
-            {activeRobberHexId && activeRobberCenter && (
-              <g
-                ref={robberGroupRef}
-                transform={`translate(${activeRobberCenter.x.toFixed(2)}, ${(activeRobberCenter.y - 1).toFixed(2)})`}
-                aria-label="Ladrón"
-                data-robber-hex={activeRobberHexId}
-                pointerEvents="none"
-              >
-                <ellipse cx="0" cy="14" rx="9" ry="4" fill="#2c2a29" />
-                <path
-                  d="M-6,13 L-4,-3 L4,-3 L6,13 Z"
-                  fill="#3b3836"
-                  stroke="#f8f2e4"
-                  strokeWidth="1.2"
-                />
-                <circle
-                  cx="0"
-                  cy="-7"
-                  r="5.5"
-                  fill="#3b3836"
-                  stroke="#f8f2e4"
-                  strokeWidth="1.2"
-                />
-              </g>
-            )}
-          </g>
-
-          {/* Capa 5: Aristas interactivas y resaltado legal */}
-          <g data-layer="edges">
-            {landTopology.edgeIds.map((eId) => {
-              const [vA, vB] = landTopology.edgeToVertices[eId]!;
-              const pA = vertexPositions.get(vA)!;
-              const pB = vertexPositions.get(vB)!;
-              const isSelected =
-                selection?.kind === "edge" && selection.id === eId;
-              const isHovered = hoveredEdge === eId;
-              const isLegal = legalEdgeSet.has(eId);
-
-              return (
-                <g key={eId}>
-                  {(isLegal || isSelected || isHovered) && (
-                    <line
-                      x1={pA.x}
-                      y1={pA.y}
-                      x2={pB.x}
-                      y2={pB.y}
-                      stroke={
-                        isSelected
-                          ? "#ffd166"
-                          : isLegal
-                            ? "#ffe082"
-                            : "#ffffff"
-                      }
-                      strokeWidth={isLegal ? 8 : isSelected ? 7 : 5}
-                      strokeLinecap="round"
-                      strokeDasharray={isLegal && !isHovered ? "6 4" : undefined}
-                      opacity={isLegal ? 0.85 : 0.9}
-                      pointerEvents="none"
-                    />
-                  )}
-                  {isLegal && isHovered && (
-                    <RoadPiece25D
-                      pA={pA}
-                      pB={pB}
-                      colorHex={viewerColorHex}
-                      ghost
-                    />
-                  )}
-                  <line
-                    x1={pA.x}
-                    y1={pA.y}
-                    x2={pB.x}
-                    y2={pB.y}
-                    stroke="transparent"
-                    strokeWidth="14"
-                    strokeLinecap="round"
-                    style={{ cursor: "pointer" }}
-                    data-edge-id={eId}
-                    data-legal-edge={isLegal ? "true" : undefined}
-                    onMouseEnter={() => setHoveredEdge(eId)}
-                    onMouseLeave={() =>
-                      setHoveredEdge((curr) => (curr === eId ? null : curr))
-                    }
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelect({ kind: "edge", id: eId });
-                      if (!isLegal) {
-                        return;
-                      }
-                      if (isSetupPhase && onPlaceRoad) {
-                        onPlaceRoad(eId);
-                      } else if (isRoadBuildingPhase && onPlaceFreeRoad) {
-                        onPlaceFreeRoad(eId);
-                      } else if (isMainPhase && buildMode === "road" && onBuildRoad) {
-                        onBuildRoad(eId);
-                      }
-                    }}
-                  />
-                </g>
-              );
-            })}
-          </g>
-
-          {/* Capa 6: Vértices interactivos y resaltado legal */}
-          <g data-layer="vertices">
-            {landTopology.vertexIds.map((vId) => {
-              const p = vertexPositions.get(vId)!;
-              const isSelected =
-                selection?.kind === "vertex" && selection.id === vId;
-              const isHovered = hoveredVertex === vId;
-              const isLegal = legalVertexSet.has(vId);
-              const isLegalCity = legalCitySet.has(vId);
-              const hasPiece = Boolean(gameView?.vertexPieces[vId]);
-
-              return (
-                <g key={vId}>
-                  {!hasPiece && (
-                    <circle
-                      cx={p.x}
-                      cy={p.y}
-                      r={isLegal ? (isHovered ? 10 : 7.5) : isSelected ? 8 : isHovered ? 7 : 4}
-                      fill={
-                        isLegal
-                          ? "#ffd166"
-                          : isSelected
-                            ? "#ffd166"
-                            : isHovered
-                              ? "#ffffff"
-                              : "rgba(248, 242, 228, 0.48)"
-                      }
-                      stroke={
-                        isLegal
-                          ? "#9b2f13"
-                          : isSelected || isHovered
-                            ? "#c25432"
-                            : "rgba(31, 36, 40, 0.4)"
-                      }
-                      strokeWidth={isLegal ? 2.2 : isSelected ? 2.2 : 1.1}
-                      pointerEvents="none"
-                    />
-                  )}
-                  {isLegalCity && (
-                    <circle
-                      cx={p.x}
-                      cy={p.y}
-                      r={isHovered ? 16 : 14}
-                      fill="rgba(255, 209, 102, 0.24)"
-                      stroke="#ffd166"
-                      strokeWidth="2.6"
-                      strokeDasharray={isHovered ? undefined : "4 3"}
-                      pointerEvents="none"
-                    />
-                  )}
-                  {isLegal && isHovered && !hasPiece && (
-                    <SettlementPiece25D
-                      center={p}
-                      colorHex={viewerColorHex}
-                      ghost
-                    />
-                  )}
-                  {isLegalCity && isHovered && (
-                    <CityPiece25D
-                      center={p}
-                      colorHex={viewerColorHex}
-                      ghost
-                    />
-                  )}
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r="14"
-                    fill="transparent"
-                    style={{ cursor: "pointer" }}
-                    data-vertex-id={vId}
-                    data-legal-vertex={isLegal ? "true" : undefined}
-                    data-legal-city={isLegalCity ? "true" : undefined}
-                    onMouseEnter={() => setHoveredVertex(vId)}
-                    onMouseLeave={() =>
-                      setHoveredVertex((curr) => (curr === vId ? null : curr))
-                    }
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelect({ kind: "vertex", id: vId });
-                      if (isLegal) {
-                        if (isSetupPhase && onPlaceSettlement) {
-                          onPlaceSettlement(vId);
-                        } else if (
-                          isMainPhase &&
-                          buildMode === "settlement" &&
-                          onBuildSettlement
-                        ) {
-                          onBuildSettlement(vId);
-                        }
-                      } else if (
-                        isLegalCity &&
-                        isMainPhase &&
-                        buildMode === "city" &&
-                        onBuildCity
-                      ) {
-                        onBuildCity(vId);
-                      }
-                    }}
-                  />
-                </g>
-              );
-            })}
-          </g>
-
-          {/* Capa 7: Piezas colocadas 2.5D */}
-          <g data-layer="pieces">
-            {gameView &&
-              Object.entries(gameView.edgePieces).map(([eIdRaw, piece]) => {
-                const eId = eIdRaw as EdgeId;
-                const verts = landTopology.edgeToVertices[eId];
-                if (!verts) {
-                  return null;
-                }
-                const pA = vertexPositions.get(verts[0]);
-                const pB = vertexPositions.get(verts[1]);
-                if (!pA || !pB) {
-                  return null;
-                }
-                const isNewRoad =
-                  placedPieces?.roadEdgeIds.includes(eId) ?? false;
-                return (
-                  <g
-                    key={eId}
-                    data-piece-road={eId}
-                    className={isNewRoad ? "road-place-pop" : undefined}
-                  >
-                    <RoadPiece25D
-                      pA={pA}
-                      pB={pB}
-                      colorHex={playerColorById.get(piece.playerId) ?? "#c2442c"}
-                    />
-                  </g>
-                );
-              })}
-
-            {gameView &&
-              Object.entries(gameView.vertexPieces).map(([vIdRaw, piece]) => {
-                const vId = vIdRaw as VertexId;
-                const pos = vertexPositions.get(vId);
-                if (!pos) {
-                  return null;
-                }
-                const colorHex = playerColorById.get(piece.playerId) ?? "#c2442c";
-                if (piece.kind === "city") {
-                  const isNewCity =
-                    placedPieces?.cityVertexIds.includes(vId) ?? false;
-                  return (
-                    <g key={vId} data-piece-city={vId}>
-                      {isNewCity && (
-                        <circle
-                          cx={pos.x}
-                          cy={pos.y}
-                          r="16"
-                          className="piece-place-ripple"
-                          fill="none"
-                          stroke="#ffd166"
-                          strokeWidth="2.8"
-                          pointerEvents="none"
-                        />
-                      )}
-                      <g className={isNewCity ? "piece-place-pop" : undefined}>
-                        <CityPiece25D center={pos} colorHex={colorHex} />
-                      </g>
-                    </g>
-                  );
-                }
-                const isNewSettlement =
-                  placedPieces?.settlementVertexIds.includes(vId) ?? false;
-                return (
-                  <g key={vId} data-piece-settlement={vId}>
-                    {isNewSettlement && (
-                      <circle
-                        cx={pos.x}
-                        cy={pos.y}
-                        r="14"
-                        className="piece-place-ripple"
-                        fill="none"
-                        stroke="#ffd166"
-                        strokeWidth="2.4"
-                        pointerEvents="none"
-                      />
-                    )}
-                    <g
-                      className={isNewSettlement ? "piece-place-pop" : undefined}
-                    >
-                      <SettlementPiece25D center={pos} colorHex={colorHex} />
-                    </g>
-                  </g>
-                );
-              })}
-          </g>
+          <PiecesLayer
+            edgePieces={gameView?.edgePieces}
+            vertexPieces={gameView?.vertexPieces}
+            edgeToVertices={landTopology.edgeToVertices}
+            vertexPositions={vertexPositions}
+            playerColorById={playerColorById}
+            placedPieces={placedPieces}
+          />
         </g>
       </svg>
     </div>
   );
-}
+});

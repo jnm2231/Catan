@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { CardDrawAnimation } from "./CardDrawAnimation.js";
 import { ResourceFlightAnimation } from "./ResourceFlightAnimation.js";
 import type {
@@ -17,7 +18,7 @@ interface AnimationManagerProps {
  * Full-viewport non-blocking overlay layer hosting flying SVG->HTML tokens
  * (produced resources and drawn cards). Mounts nothing when idle.
  */
-export function AnimationManager({
+export const AnimationManager = memo(function AnimationManager({
   flights,
   cardDraws,
   onFlightArrive,
@@ -42,4 +43,4 @@ export function AnimationManager({
       <CardDrawAnimation cards={cardDraws} onDone={onCardDrawDone} />
     </div>
   );
-}
+});
