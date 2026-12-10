@@ -93,7 +93,9 @@ test.describe("Animaciones y feedback visual en partida", () => {
         "false",
         { timeout: 6000 },
       );
-      await expect(pageA.getByTestId("my-total-cards")).toContainText("Cartas:");
+      await expect(pageA.getByTestId("my-total-cards")).toContainText(
+        /cartas/i,
+      );
 
       // 4. Tirar dados -> ambos jugadores ven el resultado real y los nodos temporales se limpian
       await expect(pageA.getByTestId("roll-dice-btn")).toBeEnabled();

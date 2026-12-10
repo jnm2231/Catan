@@ -34,14 +34,18 @@ import {
 import { HexiaEmblem } from "./HexiaEmblem.js";
 import { PlayerColorSymbol } from "./PlayerColorSymbol.js";
 import { RobberPanel } from "./RobberPanel.js";
-import { TradePanel } from "./TradePanel.js";
+import {
+  ActiveTradeOfferCard,
+  TradeDrawer,
+  type TradeDrawerState,
+} from "./TradePanel.js";
 import {
   type BoardSelection,
   type BuildMode,
   HexBoard,
 } from "./board/HexBoard.js";
 import { PORT_LABELS_ES, TERRAIN_LABELS_ES } from "./board/TerrainArt.js";
-import { ResourceIcon, SectionIcon } from "./icons/GameIcons.js";
+import { AnchorIcon, ResourceIcon, SectionIcon } from "./icons/GameIcons.js";
 
 interface BoardScreenProps {
   room: RoomInfo;
@@ -90,6 +94,7 @@ export function BoardScreen({
 }: BoardScreenProps) {
   const [selection, setSelection] = useState<BoardSelection>(null);
   const [buildMode, setBuildMode] = useState<BuildMode>("none");
+  const [tradeDrawer, setTradeDrawer] = useState<TradeDrawerState>(null);
   const [testResource, setTestResource] =
     useState<(typeof RESOURCE_ORDER)[number]["key"]>("lumber");
   const [testAmount, setTestAmount] = useState(1);
@@ -165,9 +170,6 @@ export function BoardScreen({
   const activePlayer = gameView?.players.find(
     (p) => p.playerId === gameView.activePlayerId,
   );
-  const meInGame = gameView?.players.find(
-    (p) => p.playerId === session.playerId,
-  );
   const winnerPlayer = gameView?.winnerPlayerId
     ? gameView.players.find((p) => p.playerId === gameView.winnerPlayerId)
     : undefined;
@@ -184,6 +186,18 @@ export function BoardScreen({
   }, [isMyTurn, gameView?.phase, gameView?.activePlayerId]);
 
   useEffect(() => {
+    if (
+      !gameView ||
+      gameView.phase === "SETUP_FORWARD" ||
+      gameView.phase === "SETUP_REVERSE" ||
+      gameView.phase === "DISCARD" ||
+      gameView.phase === "FINISHED"
+    ) {
+      setTradeDrawer(null);
+    }
+  }, [gameView]);
+
+  useEffect(() => {
     if (gameView?.phase !== "FINISHED") {
       setHideVictoryOverlay(false);
     }
@@ -192,7 +206,7 @@ export function BoardScreen({
   const hasOpenHeaderPopover = showSettings || showInfoHelp || showDevTools;
 
   useEffect(() => {
-    if (!hasOpenHeaderPopover) {
+    if (!hasOpenHeaderPopover && tradeDrawer === null) {
       return;
     }
     const handlePointerDown = (event: MouseEvent) => {
@@ -224,6 +238,7 @@ export function BoardScreen({
         setShowSettings(false);
         setShowInfoHelp(false);
         setShowDevTools(false);
+        setTradeDrawer(null);
       }
     };
     window.addEventListener("mousedown", handlePointerDown);
@@ -232,7 +247,13 @@ export function BoardScreen({
       window.removeEventListener("mousedown", handlePointerDown);
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [hasOpenHeaderPopover, showSettings, showInfoHelp, showDevTools]);
+  }, [
+    hasOpenHeaderPopover,
+    showSettings,
+    showInfoHelp,
+    showDevTools,
+    tradeDrawer,
+  ]);
 
   const handleToggleSound = () => {
     const next = !soundOn;
@@ -265,6 +286,7 @@ export function BoardScreen({
 
   const handleEndTurn = useCallback(() => {
     setBuildMode("none");
+    setTradeDrawer(null);
     sendGameAction({ type: "END_TURN" });
   }, [sendGameAction]);
 
@@ -323,82 +345,56 @@ export function BoardScreen({
     onLeaveRoom();
   };
 
-  let turnHeadline = "Partida lista";
-  let phasePillText = "Partida";
+  let turnStatusShort = "Partida";
   if (gameView) {
     if (gameView.phase === "FINISHED") {
-      turnHeadline = `¡Victoria de ${winnerPlayer?.name ?? "jugador"} con ${winnerPlayer?.victoryPoints ?? gameView.victoryPointsToWin} PV!`;
-      phasePillText = `Finalizada · Turno ${gameView.turnNumber}`;
+      turnStatusShort = `Victoria · ${winnerPlayer?.name ?? "Fin"}`;
     } else if (gameView.phase === "DISCARD") {
       const myDiscard = gameView.pendingDiscards[session.playerId];
-      turnHeadline =
-        myDiscard !== undefined
-          ? `¡Salió un 7! Descarta ${myDiscard} cartas en el panel lateral`
-          : "¡Salió un 7! Esperando a que los jugadores con >7 cartas descarten";
-      phasePillText = `Turno ${gameView.turnNumber} · Descartes`;
+      turnStatusShort =
+        myDiscard !== undefined ? `Descarta ${myDiscard}` : "Descartes";
     } else if (gameView.phase === "MOVE_ROBBER") {
-      turnHeadline = isMyTurn
-        ? "Mueve al ladrón haciendo clic en otra loseta terrestre resaltada"
-        : `Turno de ${activePlayer?.name ?? ""} — moviendo al ladrón...`;
-      phasePillText = `Turno ${gameView.turnNumber} · Ladrón`;
+      turnStatusShort = isMyTurn
+        ? "Tu turno · Ladrón"
+        : `${activePlayer?.name ?? ""} · Ladrón`;
     } else if (gameView.phase === "STEAL_ROBBER") {
-      turnHeadline = isMyTurn
-        ? "Elige a un rival adyacente al ladrón para robarle 1 carta"
-        : `Turno de ${activePlayer?.name ?? ""} — eligiendo víctima del ladrón...`;
-      phasePillText = `Turno ${gameView.turnNumber} · Robo`;
+      turnStatusShort = isMyTurn
+        ? "Tu turno · Robo"
+        : `${activePlayer?.name ?? ""} · Robo`;
     } else if (gameView.phase === "ROAD_BUILDING") {
-      turnHeadline = isMyTurn
-        ? `Construcción de Carreteras: coloca ${gameView.freeRoadsRemaining} camino(s) gratis en el tablero`
-        : `Turno de ${activePlayer?.name ?? ""} — colocando caminos gratis...`;
-      phasePillText = `Turno ${gameView.turnNumber} · Carreteras`;
+      turnStatusShort = isMyTurn
+        ? `Tu turno · ${gameView.freeRoadsRemaining} camino(s)`
+        : `${activePlayer?.name ?? ""} · Carreteras`;
     } else if (gameView.phase === "PRE_ROLL") {
-      turnHeadline = isMyTurn
-        ? "Tu turno: tira los dados para producir recursos"
-        : `Turno de ${activePlayer?.name ?? ""} — esperando tirada de dados...`;
-      phasePillText = `Turno ${gameView.turnNumber} · Tirar dados`;
+      turnStatusShort = isMyTurn
+        ? "Tu turno · Tirar dados"
+        : `${activePlayer?.name ?? ""} · Tirar dados`;
     } else if (gameView.phase === "MAIN") {
       if (isMyTurn) {
         if (buildMode === "road") {
-          turnHeadline =
-            "Modo construcción: selecciona una arista resaltada para tu camino";
+          turnStatusShort = "Tu turno · Colocar camino";
         } else if (buildMode === "settlement") {
-          turnHeadline =
-            "Modo construcción: selecciona un vértice resaltado para tu poblado";
+          turnStatusShort = "Tu turno · Colocar poblado";
         } else if (buildMode === "city") {
-          turnHeadline =
-            "Modo construcción: elige uno de tus poblados resaltados para ampliar a ciudad";
+          turnStatusShort = "Tu turno · Ampliar a ciudad";
         } else {
-          turnHeadline = "Tu turno: construye, comercia o juega cartas";
+          turnStatusShort = "Tu turno · Principal";
         }
       } else {
-        turnHeadline = `Turno de ${activePlayer?.name ?? ""} — fase principal`;
+        turnStatusShort = `${activePlayer?.name ?? ""} · Principal`;
       }
-      phasePillText = `Turno ${gameView.turnNumber} · Principal`;
     } else if (isMyTurn) {
       if (gameView.setupSubStep === "PLACE_ROAD") {
-        turnHeadline =
-          "Tu turno: coloca un camino junto al poblado recién construido";
+        turnStatusShort = "Tu turno · Camino inicial";
       } else if (gameView.phase === "SETUP_REVERSE") {
-        turnHeadline =
-          "Tu turno: coloca tu 2.º poblado (recibirás recursos iniciales)";
+        turnStatusShort = "Tu turno · 2.º poblado";
       } else {
-        turnHeadline =
-          "Tu turno: coloca tu 1.er poblado en un vértice resaltado";
+        turnStatusShort = "Tu turno · 1.er poblado";
       }
-      phasePillText =
-        gameView.phase === "SETUP_FORWARD"
-          ? "Colocación (1.ª ronda)"
-          : "Colocación (2.ª ronda)";
     } else {
-      turnHeadline = `Turno de ${activePlayer?.name ?? "jugador"} — ${
-        gameView.setupSubStep === "PLACE_ROAD"
-          ? "colocando camino inicial..."
-          : "colocando poblado inicial..."
+      turnStatusShort = `${activePlayer?.name ?? "Jugador"} · ${
+        gameView.setupSubStep === "PLACE_ROAD" ? "Camino inicial" : "Colocación"
       }`;
-      phasePillText =
-        gameView.phase === "SETUP_FORWARD"
-          ? "Colocación (1.ª ronda)"
-          : "Colocación (2.ª ronda)";
     }
   }
 
@@ -422,6 +418,9 @@ export function BoardScreen({
     isMyTurn &&
       gameView?.phase === "MAIN" &&
       (gameView.legalCityVertices.length ?? 0) > 0,
+  );
+  const canOpenTradeDock = Boolean(
+    gameView && isPlayPhase && gameView.phase !== "FINISHED",
   );
 
   const standings = useMemo(() => {
@@ -460,9 +459,58 @@ export function BoardScreen({
     isHost && gameView?.previewTools && gameView.phase !== "FINISHED",
   );
 
+  const totalResourceCards =
+    anim.displayedResources.lumber +
+    anim.displayedResources.brick +
+    anim.displayedResources.wool +
+    anim.displayedResources.grain +
+    anim.displayedResources.ore;
+
   return (
     <div className="board-page" data-testid="board-screen">
-      {/* 1. Compact unified game topbar */}
+      {/* 1. Full-bleed background board (extends behind every floating panel) */}
+      <div
+        className={`board-stage-wrapper ${
+          draggedDevCard ? "is-card-drop-target" : ""
+        } ${draggedDevCard?.isOverBoard ? "is-card-drop-over" : ""}`}
+        ref={boardDropZoneRef}
+        data-testid="board-drop-zone"
+      >
+        <HexBoard
+          board={board}
+          gameView={gameView}
+          selection={selection}
+          buildMode={buildMode}
+          highlightedNumber={anim.highlightedNumber}
+          placedPieces={anim.placedPieces}
+          robberAnim={anim.robberAnim}
+          onSelect={setSelection}
+          onPlaceSettlement={handlePlaceSettlement}
+          onPlaceRoad={handlePlaceRoad}
+          onBuildRoad={handleBuildRoad}
+          onBuildSettlement={handleBuildSettlement}
+          onBuildCity={handleBuildCity}
+          onMoveRobber={handleMoveRobber}
+          onPlaceFreeRoad={handlePlaceFreeRoad}
+          onRegisterBridge={registerHexBridge}
+        />
+        {draggedDevCard && (
+          <div
+            className={`board-drop-overlay ${
+              draggedDevCard.isOverBoard ? "is-over" : ""
+            }`}
+            aria-hidden="true"
+          >
+            <span className="board-drop-pill">
+              {draggedDevCard.isOverBoard
+                ? `Suelta: ${draggedDevCard.title}`
+                : draggedDevCard.title}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* 2. Floating compact topbar */}
       <header className="game-topbar" data-testid="game-topbar">
         <div className="game-topbar-left">
           <a
@@ -646,16 +694,10 @@ export function BoardScreen({
                   </>
                 ) : (
                   <span className="field-hint">
-                    Haz clic en un vértice o arista del tablero para
-                    inspeccionarlo.
+                    Selecciona un vértice o arista.
                   </span>
                 )}
               </div>
-              <p className="info-popover-help">
-                Construye con los botones inferiores y arrastra tus cartas
-                disponibles al tablero. Usa la rueda sobre el tablero para
-                hacer zoom.
-              </p>
             </div>
           </div>
 
@@ -684,9 +726,6 @@ export function BoardScreen({
                   <strong className="devtools-title">
                     Herramientas · Preview
                   </strong>
-                  <p className="field-hint" style={{ margin: 0 }}>
-                    Solo para el anfitrión en entorno experimental.
-                  </p>
                   <form
                     className="devtools-form"
                     onSubmit={(event) => {
@@ -785,7 +824,7 @@ export function BoardScreen({
         </div>
       </header>
 
-      {/* 2. Top horizontal players strip (3-6 players) */}
+      {/* 3. Floating top-left player banners (1 horizontal row, individual trade buttons) */}
       <section
         className={`players-strip-grid players-count-${Math.min(Math.max(playerCards.length, 3), 6)}`}
         data-testid="game-players-panel"
@@ -807,11 +846,17 @@ export function BoardScreen({
             isSelf && gameView && gameView.phase !== "FINISHED"
               ? Math.max(0, gameView.myTotalVictoryPoints - p.victoryPoints)
               : 0;
+          const isTradeSelected =
+            tradeDrawer?.kind === "player" &&
+            tradeDrawer.targetPlayerId === (isSelf ? "all" : p.playerId);
+
           return (
             <article
               key={p.playerId}
               data-testid={`game-player-${p.name}`}
               data-player-id={p.playerId}
+              data-knights-played={p.knightsPlayed}
+              data-road-length={p.roadLength}
               className={`player-strip-card ${isSelf ? "is-self" : ""} ${
                 isActive && gameView?.phase !== "FINISHED"
                   ? "is-active-turn"
@@ -831,10 +876,12 @@ export function BoardScreen({
                 <span className="player-strip-identity">
                   <PlayerColorSymbol
                     color={asPlayerColor(p.color)}
-                    size={18}
+                    size={16}
                   />
-                  <strong className="player-strip-name">{p.name}</strong>
-                  {isSelf && <span className="badge badge-self">Tú</span>}
+                  <strong className="player-strip-name">
+                    {p.name}
+                    {isSelf ? " · Tú" : ""}
+                  </strong>
                   {isActive && gameView?.phase !== "FINISHED" && (
                     <span className="badge badge-host">Turno</span>
                   )}
@@ -847,59 +894,80 @@ export function BoardScreen({
                 </span>
               </div>
 
-              <div className="player-strip-stats">
-                <span>
-                  <strong>{p.victoryPoints} PV</strong>
-                  {hiddenVp > 0 && (
-                    <span
-                      className="hidden-vp-tag"
-                      data-testid="my-hidden-vp-tag"
-                      title="Puntos de victoria ocultos en tu mano"
-                    >
-                      (+{hiddenVp})
-                    </span>
-                  )}
-                </span>
-                <span>·</span>
-                <span
-                  key={cardPulse}
-                  className={`player-card-count ${
-                    cardPulse > 0 ? "is-counter-pop" : ""
-                  }`}
-                >
-                  {displayedCards} cartas
-                </span>
-                <span>·</span>
-                <span title="Caballeros jugados / Ruta máxima">
-                  ({p.knightsPlayed}C · {p.roadLength}R)
-                </span>
-                {p.devCardCount > 0 && (
-                  <>
-                    <span>·</span>
-                    <span title="Cartas de desarrollo en mano">
-                      {p.devCardCount} des.
-                    </span>
-                  </>
-                )}
-                {(p.hasLongestRoad || p.hasLargestArmy) && (
-                  <span className="player-strip-awards">
-                    {p.hasLongestRoad && (
+              <div className="player-strip-bottom">
+                <div className="player-strip-stats">
+                  <span>
+                    <strong>{p.victoryPoints} PV</strong>
+                    {hiddenVp > 0 && (
                       <span
-                        className="award-badge award-road"
-                        title={`Gran Ruta Comercial · ${p.roadLength} tramos · +2 puntos de victoria`}
+                        className="hidden-vp-tag"
+                        data-testid="my-hidden-vp-tag"
+                        title="Puntos de victoria ocultos"
                       >
-                        Gran Ruta +2
-                      </span>
-                    )}
-                    {p.hasLargestArmy && (
-                      <span
-                        className="award-badge award-army"
-                        title={`Gran Ejército · ${p.knightsPlayed} caballeros jugados · +2 puntos de victoria`}
-                      >
-                        Gran Ejército +2
+                        (+{hiddenVp})
                       </span>
                     )}
                   </span>
+                  <span>·</span>
+                  <span
+                    key={cardPulse}
+                    className={`player-card-count ${
+                      cardPulse > 0 ? "is-counter-pop" : ""
+                    }`}
+                  >
+                    {displayedCards} cartas
+                  </span>
+                  {p.hasLongestRoad && (
+                    <span
+                      className="award-badge award-road"
+                      title={`Gran Ruta Comercial · ${p.roadLength} tramos · +2 PV`}
+                    >
+                      Ruta +2
+                    </span>
+                  )}
+                  {p.hasLargestArmy && (
+                    <span
+                      className="award-badge award-army"
+                      title={`Gran Ejército · ${p.knightsPlayed} caballeros · +2 PV`}
+                    >
+                      Ejército +2
+                    </span>
+                  )}
+                </div>
+
+                {isSelf ? (
+                  <button
+                    type="button"
+                    data-testid="open-general-trade-btn"
+                    disabled={!canOpenTradeDock}
+                    className={`player-trade-btn ${isTradeSelected ? "is-active" : ""}`}
+                    onClick={() =>
+                      setTradeDrawer((curr) =>
+                        curr?.kind === "player" && curr.targetPlayerId === "all"
+                          ? null
+                          : { kind: "player", targetPlayerId: "all" },
+                      )
+                    }
+                  >
+                    Oferta general
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid={`trade-player-${p.name}`}
+                    disabled={!canOpenTradeDock}
+                    className={`player-trade-btn ${isTradeSelected ? "is-active" : ""}`}
+                    onClick={() =>
+                      setTradeDrawer((curr) =>
+                        curr?.kind === "player" &&
+                        curr.targetPlayerId === p.playerId
+                          ? null
+                          : { kind: "player", targetPlayerId: p.playerId },
+                      )
+                    }
+                  >
+                    Comerciar
+                  </button>
                 )}
               </div>
             </article>
@@ -907,97 +975,35 @@ export function BoardScreen({
         })}
       </section>
 
-      {/* 3. Turn status banner */}
-      {gameView && (
-        <div
-          className={`turn-banner ${isMyTurn && gameView.phase !== "FINISHED" ? "is-my-turn" : ""}`}
-          data-testid="turn-banner"
-        >
-          <div className="turn-banner-left">
-            {activePlayer && (
-              <PlayerColorSymbol
-                color={asPlayerColor(activePlayer.color)}
-                size={20}
-              />
-            )}
-            <span className="turn-banner-text">{turnHeadline}</span>
-          </div>
-          <div className="turn-banner-right">
-            <span className="turn-phase-pill">{phasePillText}</span>
-          </div>
-        </div>
-      )}
+      {/* 4. Floating award cards on top-left beneath player strip */}
+      {gameView && <BoardAwardCards view={gameView} />}
 
-      {/* 4. Central 2-column workspace (~75% board / ~25% actions + trade) */}
-      <div className="board-workspace">
-        <div
-          className={`board-stage-wrapper ${
-            draggedDevCard ? "is-card-drop-target" : ""
-          } ${draggedDevCard?.isOverBoard ? "is-card-drop-over" : ""}`}
-          ref={boardDropZoneRef}
-          data-testid="board-drop-zone"
-        >
-          <HexBoard
-            board={board}
+      {/* 5. Floating right column (Robber | Dice & Turn | Active Offer | Dev Cards) */}
+      <aside className="board-sidebar" data-testid="board-sidebar">
+        {gameView && (
+          <RobberPanel
             gameView={gameView}
-            selection={selection}
-            buildMode={buildMode}
-            highlightedNumber={anim.highlightedNumber}
-            placedPieces={anim.placedPieces}
-            robberAnim={anim.robberAnim}
-            onSelect={setSelection}
-            onPlaceSettlement={handlePlaceSettlement}
-            onPlaceRoad={handlePlaceRoad}
-            onBuildRoad={handleBuildRoad}
-            onBuildSettlement={handleBuildSettlement}
-            onBuildCity={handleBuildCity}
-            onMoveRobber={handleMoveRobber}
-            onPlaceFreeRoad={handlePlaceFreeRoad}
-            onRegisterBridge={registerHexBridge}
+            isMyTurn={isMyTurn}
+            onSendAction={sendGameAction}
           />
-          {gameView && <BoardAwardCards view={gameView} />}
-          {draggedDevCard && (
-            <div
-              className={`board-drop-overlay ${
-                draggedDevCard.isOverBoard ? "is-over" : ""
-              }`}
-              aria-hidden="true"
-            >
-              <span className="board-drop-pill">
-                {draggedDevCard.isOverBoard
-                  ? `Suelta para jugar: ${draggedDevCard.title}`
-                  : `Arrastra aquí para jugar: ${draggedDevCard.title}`}
+        )}
+
+        {gameView && (
+          <section
+            className="hud-side-card dice-card"
+            data-testid="turn-controls"
+          >
+            <div className="hud-side-head">
+              <span className="panel-heading-row">
+                <SectionIcon kind="dice" size={16} />
+                <h3 className="panel-section-title">Dados y turno</h3>
               </span>
-            </div>
-          )}
-        </div>
-
-        <aside className="board-sidebar" data-testid="board-sidebar">
-          {gameView && (
-            <RobberPanel
-              gameView={gameView}
-              isMyTurn={isMyTurn}
-              onSendAction={sendGameAction}
-            />
-          )}
-
-          {gameView && (
-            <section
-              className="hud-side-card dice-card"
-              data-testid="turn-controls"
-            >
-              <div className="hud-side-head">
-                <span className="panel-heading-row">
-                  <SectionIcon kind="dice" size={16} />
-                  <h3 className="panel-section-title">
-                    {isPlayPhase ? "Dados y turno" : "Colocación inicial"}
-                  </h3>
-                </span>
-                <div className="roll-history" data-testid="roll-history">
-                  {gameView.rollHistory.length > 0 && (
+              <div className="hud-turn-meta">
+                {gameView.rollHistory.length > 0 && (
+                  <div className="roll-history" data-testid="roll-history">
                     <div className="roll-history-pills">
                       {[...gameView.rollHistory]
-                        .slice(-3)
+                        .slice(-2)
                         .reverse()
                         .map((r) => (
                           <span
@@ -1008,72 +1014,96 @@ export function BoardScreen({
                           </span>
                         ))}
                     </div>
-                  )}
-                </div>
-              </div>
-
-              {isPlayPhase ? (
-                <>
-                  <div className="dice-stage">
-                    <DiceAnimation
-                      lastRoll={gameView.lastRoll}
-                      diceAnim={anim.diceAnim}
-                    />
                   </div>
+                )}
+                <span className="roll-pill">Turno {gameView.turnNumber}</span>
+              </div>
+            </div>
 
-                  {gameView.phase === "PRE_ROLL" && (
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm dice-cta-btn"
-                      data-testid="roll-dice-btn"
-                      disabled={!canRoll}
-                      onClick={handleRollDice}
-                    >
-                      Tirar dados
-                    </button>
-                  )}
-                  {gameView.phase === "MAIN" && (
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm dice-cta-btn"
-                      data-testid="end-turn-btn"
-                      disabled={!canEndTurn}
-                      onClick={handleEndTurn}
-                    >
-                      Terminar turno
-                    </button>
-                  )}
-                </>
-              ) : (
-                <p className="setup-sidebar-note">
-                  {isMyTurn
-                    ? gameView.setupSubStep === "PLACE_ROAD"
-                      ? "Selecciona una arista resaltada para tu camino inicial."
-                      : "Elige una intersección resaltada del tablero para tu poblado."
-                    : `Esperando a ${activePlayer?.name ?? "jugador"}...`}
-                </p>
+            <div
+              className={`sidebar-turn-status ${isMyTurn && gameView.phase !== "FINISHED" ? "is-my-turn" : ""}`}
+              data-testid="turn-banner"
+            >
+              {activePlayer && (
+                <PlayerColorSymbol
+                  color={asPlayerColor(activePlayer.color)}
+                  size={15}
+                />
               )}
-            </section>
-          )}
+              <span>{turnStatusShort}</span>
+            </div>
 
-          {gameView && (
-            <TradePanel
-              gameView={gameView}
-              isMyTurn={isMyTurn}
-              onSendAction={sendGameAction}
-            />
-          )}
+            {isPlayPhase && (
+              <>
+                <div className="dice-stage">
+                  <DiceAnimation
+                    lastRoll={gameView.lastRoll}
+                    diceAnim={anim.diceAnim}
+                  />
+                </div>
 
-          {gameView && (
-            <ActionLogDrawer events={gameView.events} visuallyHidden />
-          )}
-        </aside>
-      </div>
+                {gameView.phase === "PRE_ROLL" && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm dice-cta-btn"
+                    data-testid="roll-dice-btn"
+                    disabled={!canRoll}
+                    onClick={handleRollDice}
+                  >
+                    Tirar dados
+                  </button>
+                )}
+                {gameView.phase === "MAIN" && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm dice-cta-btn"
+                    data-testid="end-turn-btn"
+                    disabled={!canEndTurn}
+                    onClick={handleEndTurn}
+                  >
+                    Terminar turno
+                  </button>
+                )}
+              </>
+            )}
+          </section>
+        )}
 
-      {/* 5. Unified full-width bottom HUD bar (Resources | Construction | My Dev Cards) */}
+        {gameView && (
+          <ActiveTradeOfferCard
+            gameView={gameView}
+            onSendAction={sendGameAction}
+          />
+        )}
+
+        <DevCardsPanel
+          gameView={gameView}
+          isMyTurn={isMyTurn}
+          onSendAction={sendGameAction}
+          boardDropZoneRef={boardDropZoneRef}
+          onDragStateChange={setDraggedDevCard}
+        />
+
+        {gameView && (
+          <ActionLogDrawer events={gameView.events} visuallyHidden />
+        )}
+      </aside>
+
+      {/* 6. Centered floating bottom dock (~55% width): Expandable Trade + Resources/Bank + Build */}
       <footer className="bottom-hud-bar" data-testid="bottom-hud-bar">
+        {gameView && tradeDrawer && (
+          <TradeDrawer
+            gameView={gameView}
+            isMyTurn={isMyTurn}
+            mode={tradeDrawer}
+            onChangeMode={setTradeDrawer}
+            onClose={() => setTradeDrawer(null)}
+            onSendAction={sendGameAction}
+          />
+        )}
+
         <section
-          className="hud-zone hud-zone-resources"
+          className="hud-resources-row"
           data-testid="my-hand-panel"
           data-animating-resources={
             anim.isAnimatingResources ? "true" : "false"
@@ -1084,10 +1114,10 @@ export function BoardScreen({
             {gameView && (
               <div className="hud-zone-meta-pills">
                 <span className="resource-meta-pv">
-                  PV:{" "}
                   <strong>
                     {gameView.myTotalVictoryPoints}/{gameView.victoryPointsToWin}
-                  </strong>
+                  </strong>{" "}
+                  PV
                   {anim.vpPopups
                     .filter((vp) => vp.isLocalHidden)
                     .map((vp) => (
@@ -1100,34 +1130,20 @@ export function BoardScreen({
                       </span>
                     ))}
                 </span>
+                <span>·</span>
                 <span
                   className={`resource-meta-total-cards ${
-                    anim.displayedResources.lumber +
-                      anim.displayedResources.brick +
-                      anim.displayedResources.wool +
-                      anim.displayedResources.grain +
-                      anim.displayedResources.ore >
-                    7
-                      ? "is-over-limit"
-                      : ""
+                    totalResourceCards > 7 ? "is-over-limit" : ""
                   }`}
                   data-testid="my-total-cards"
-                  title="Total de cartas de recurso en tu mano (máx. 7 sin riesgo de descarte con un 7)"
                 >
-                  Cartas:{" "}
-                  <strong>
-                    {anim.displayedResources.lumber +
-                      anim.displayedResources.brick +
-                      anim.displayedResources.wool +
-                      anim.displayedResources.grain +
-                      anim.displayedResources.ore}
-                  </strong>
+                  <strong>{totalResourceCards}</strong> cartas
                 </span>
               </div>
             )}
           </div>
 
-          <div className="resource-bar-grid">
+          <div className="resource-bank-grid">
             {RESOURCE_ORDER.map((res) => {
               const resBadges = anim.spendBadges.filter(
                 (b) => b.resource === res.key,
@@ -1144,37 +1160,38 @@ export function BoardScreen({
                   data-testid={`my-resource-${res.key}`}
                   title={res.label}
                 >
-                  <ResourceIcon kind={res.key} size={24} />
-                  <div className="resource-bar-info">
+                  <div className="resource-bar-top">
+                    <ResourceIcon kind={res.key} size={22} />
                     <CounterAnimation
                       value={anim.displayedResources[res.key]}
                       pulseKey={pulseKey ?? 0}
                       badges={resBadges}
                     />
-                    <span className="resource-bar-name">{res.label}</span>
                   </div>
+                  <span className="resource-bar-name">{res.label}</span>
                 </div>
               );
             })}
-          </div>
 
-          {gameView && meInGame && (
-            <div className="resource-bar-meta">
-              <span className="supply-row-inline">
-                <span>Poblados: {meInGame.pieceSupply.settlements}</span>
-                <span>·</span>
-                <span>Caminos: {meInGame.pieceSupply.roads}</span>
-                <span>·</span>
-                <span>Ciudades: {meInGame.pieceSupply.cities}</span>
-              </span>
-              <span className="bank-summary-inline" data-testid="bank-summary">
-                <strong>Banco:</strong>{" "}
-                {RESOURCE_ORDER.map(
-                  (res) => `${res.short} ${gameView.bank[res.key]}`,
-                ).join(" · ")}
-              </span>
-            </div>
-          )}
+            <button
+              type="button"
+              data-testid="open-bank-trade-btn"
+              disabled={!canOpenTradeDock}
+              aria-pressed={tradeDrawer?.kind === "bank"}
+              className={`bank-trade-tile ${
+                tradeDrawer?.kind === "bank" ? "is-open" : ""
+              }`}
+              title="Banco / Puertos"
+              onClick={() =>
+                setTradeDrawer((curr) =>
+                  curr?.kind === "bank" ? null : { kind: "bank" },
+                )
+              }
+            >
+              <AnchorIcon size={20} />
+              <span className="bank-trade-label">Banco</span>
+            </button>
+          </div>
         </section>
 
         <BuildingCostsPanel
@@ -1186,14 +1203,6 @@ export function BoardScreen({
           canBuildCity={canBuildCity}
           onToggleBuildMode={handleToggleBuildMode}
           onBuyDevCard={handleBuyDevCard}
-        />
-
-        <DevCardsPanel
-          gameView={gameView}
-          isMyTurn={isMyTurn}
-          onSendAction={sendGameAction}
-          boardDropZoneRef={boardDropZoneRef}
-          onDragStateChange={setDraggedDevCard}
         />
       </footer>
 
@@ -1219,10 +1228,9 @@ export function BoardScreen({
                     ¡{winnerPlayer?.name ?? "Ganador"} gana la partida!
                   </h2>
                   <p className="field-hint" style={{ margin: "0.2rem 0 0" }}>
-                    Alcanzó{" "}
                     {winnerPlayer?.victoryPoints ?? gameView.victoryPointsToWin}{" "}
-                    de {gameView.victoryPointsToWin} PV reglamentarios en el
-                    turno {gameView.turnNumber}.
+                    / {gameView.victoryPointsToWin} PV · Turno{" "}
+                    {gameView.turnNumber}
                   </p>
                 </div>
               </div>

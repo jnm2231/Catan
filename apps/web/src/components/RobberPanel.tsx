@@ -73,21 +73,20 @@ export function RobberPanel({
 
   return (
     <section
-      className="lobby-card compact-card robber-panel"
+      className="hud-side-card robber-panel"
       data-testid="robber-panel"
     >
-      <h3 style={{ margin: "0 0 0.45rem", fontSize: "1rem" }}>
-        Ladrón activo
-      </h3>
+      <div className="hud-side-head">
+        <h3 className="panel-section-title">Ladrón activo</h3>
+      </div>
 
       {gameView.phase === "DISCARD" && (
         <div className="robber-section">
           {requiredDiscard !== undefined ? (
             <>
-              <p className="field-hint" style={{ margin: "0 0 0.45rem" }}>
-                Tienes más de 7 cartas: descarta{" "}
-                <strong>{requiredDiscard}</strong> ({selectedTotal}/
-                {requiredDiscard}).
+              <p className="field-hint" style={{ margin: "0 0 0.3rem" }}>
+                Descarta <strong>{requiredDiscard}</strong> ({selectedTotal}/
+                {requiredDiscard})
               </p>
               <div className="trade-counters-table">
                 {RESOURCE_META.map((r) => (
@@ -139,7 +138,7 @@ export function RobberPanel({
             </>
           ) : (
             <p className="field-hint" style={{ margin: 0 }}>
-              Esperando descartes simultáneos de:{" "}
+              Esperando descartes:{" "}
               <strong>
                 {pendingPlayers
                   .map(
@@ -147,7 +146,6 @@ export function RobberPanel({
                   )
                   .join(", ")}
               </strong>
-              .
             </p>
           )}
         </div>
@@ -155,11 +153,7 @@ export function RobberPanel({
 
       {gameView.phase === "MOVE_ROBBER" && (
         <p className="field-hint" style={{ margin: 0 }}>
-          {isMyTurn
-            ? `Haz clic en una loseta resaltada del tablero para mover al ladrón${
-                gameView.friendlyRobber ? " (ladrón amigable activo)" : ""
-              }.`
-            : "Esperando a que el jugador activo mueva al ladrón..."}
+          {isMyTurn ? "Mueve al ladrón" : "Esperando al ladrón..."}
         </p>
       )}
 
@@ -167,9 +161,8 @@ export function RobberPanel({
         <div className="robber-section">
           {isMyTurn ? (
             <>
-              <p className="field-hint" style={{ margin: "0 0 0.45rem" }}>
-                Elige a un rival adyacente al ladrón para robarle 1 carta al
-                azar:
+              <p className="field-hint" style={{ margin: "0 0 0.3rem" }}>
+                Robar carta
               </p>
               <div className="steal-victims-list">
                 {gameView.robberVictimIds.map((vId) => {

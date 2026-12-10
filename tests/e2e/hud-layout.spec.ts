@@ -71,10 +71,9 @@ async function assertHudLayoutAtViewport(
       };
     });
 
-    const bottomZones = [
+    const bottomRows = [
       readRect('[data-testid="my-hand-panel"]'),
       readRect('[data-testid="build-panel"]'),
-      readRect('[data-testid="dev-cards-panel"]'),
     ];
 
     const actionLogEl = document.querySelector('[data-testid="action-log"]');
@@ -87,13 +86,23 @@ async function assertHudLayoutAtViewport(
       scrollHeight: doc.scrollHeight,
       topbar: readRect('[data-testid="game-topbar"]'),
       playersBar: readRect('[data-testid="game-players-panel"]'),
+      awardRack: readRect(".board-award-rack"),
+      boardStage: readRect('[data-testid="hex-board-stage"]'),
       turnBanner: readRect('[data-testid="turn-banner"]'),
-      boardZone: readRect('[data-testid="board-drop-zone"]'),
       sidebar: readRect('[data-testid="board-sidebar"]'),
+      devCardsPanel: readRect('[data-testid="dev-cards-panel"]'),
       bottomBar: readRect('[data-testid="bottom-hud-bar"]'),
+      tradeDrawer: readRect('[data-testid="trade-panel"]'),
+      bankBtn: readRect('[data-testid="open-bank-trade-btn"]'),
+      generalTradeBtn: readRect('[data-testid="open-general-trade-btn"]'),
+      opponentTradeBtns: document.querySelectorAll('[data-testid^="trade-player-"]')
+        .length,
       playerRects,
-      bottomZones,
+      bottomRows,
       actionLogHeight: actionLogRect?.height ?? 0,
+      zoomControlsCount: document.querySelectorAll(
+        '[data-testid="board-zoom-label"], .board-controls',
+      ).length,
     };
   });
 
@@ -109,55 +118,57 @@ async function assertHudLayoutAtViewport(
 
   expect(metrics.topbar).not.toBeNull();
   expect(metrics.playersBar).not.toBeNull();
+  expect(metrics.boardStage).not.toBeNull();
   expect(metrics.turnBanner).not.toBeNull();
-  expect(metrics.boardZone).not.toBeNull();
   expect(metrics.sidebar).not.toBeNull();
+  expect(metrics.devCardsPanel).not.toBeNull();
   expect(metrics.bottomBar).not.toBeNull();
+  expect(metrics.bankBtn).not.toBeNull();
+  expect(metrics.generalTradeBtn).not.toBeNull();
+  expect(metrics.opponentTradeBtns).toBe(expectedPlayers - 1);
   expect(metrics.actionLogHeight).toBe(0);
+  expect(metrics.zoomControlsCount).toBe(0);
 
-  const mainRegions: Rect[] = [
+  // Full-bleed background board spans the viewport
+  expect(metrics.boardStage!.width).toBeGreaterThanOrEqual(
+    metrics.innerWidth - 2,
+  );
+  expect(metrics.boardStage!.height).toBeGreaterThanOrEqual(
+    metrics.innerHeight - 2,
+  );
+
+  // Turn status lives cleanly inside right dock; dev cards live inside right dock
+  expect(metrics.turnBanner!.x).toBeGreaterThanOrEqual(metrics.sidebar!.x - 1);
+  expect(metrics.turnBanner!.right).toBeLessThanOrEqual(
+    metrics.sidebar!.right + 1,
+  );
+  expect(metrics.devCardsPanel!.x).toBeGreaterThanOrEqual(
+    metrics.sidebar!.x - 1,
+  );
+
+  // Floating HUD regions stay within viewport bounds and never overlap each other
+  const floatingRegions: Rect[] = [
     metrics.topbar!,
     metrics.playersBar!,
-    metrics.turnBanner!,
-    metrics.boardZone!,
-    metrics.bottomBar!,
-  ];
-  const boardAndSidebar: Rect[] = [
-    metrics.topbar!,
-    metrics.playersBar!,
-    metrics.turnBanner!,
     metrics.sidebar!,
     metrics.bottomBar!,
+    ...(metrics.awardRack ? [metrics.awardRack] : []),
   ];
 
-  // No overlap between structural bands or viewport bounds violation
-  for (const r of [...mainRegions, metrics.sidebar!]) {
+  for (const r of floatingRegions) {
     expect(r.x).toBeGreaterThanOrEqual(-1);
     expect(r.y).toBeGreaterThanOrEqual(-1);
     expect(r.right).toBeLessThanOrEqual(metrics.innerWidth + 2);
     expect(r.bottom).toBeLessThanOrEqual(metrics.innerHeight + 2);
   }
-  for (let i = 0; i < mainRegions.length; i += 1) {
-    for (let j = i + 1; j < mainRegions.length; j += 1) {
+  for (let i = 0; i < floatingRegions.length; i += 1) {
+    for (let j = i + 1; j < floatingRegions.length; j += 1) {
       expect(
-        rectsOverlap(mainRegions[i]!, mainRegions[j]!),
-        `Main band overlap ${i} vs ${j} at ${viewport.name}`,
+        rectsOverlap(floatingRegions[i]!, floatingRegions[j]!),
+        `Floating HUD overlap ${i} vs ${j} at ${viewport.name}`,
       ).toBe(false);
     }
   }
-  for (let i = 0; i < boardAndSidebar.length; i += 1) {
-    for (let j = i + 1; j < boardAndSidebar.length; j += 1) {
-      expect(
-        rectsOverlap(boardAndSidebar[i]!, boardAndSidebar[j]!),
-        `Sidebar overlap ${i} vs ${j} at ${viewport.name}`,
-      ).toBe(false);
-    }
-  }
-  expect(rectsOverlap(metrics.boardZone!, metrics.sidebar!)).toBe(false);
-
-  // Board occupies ~75% (>= 65%) of workspace width
-  const workspaceWidth = metrics.boardZone!.width + metrics.sidebar!.width;
-  expect(metrics.boardZone!.width / workspaceWidth).toBeGreaterThanOrEqual(0.65);
 
   // Player strip fits on 1 horizontal row without card overlap
   expect(metrics.playerRects).toHaveLength(expectedPlayers);
@@ -173,17 +184,23 @@ async function assertHudLayoutAtViewport(
     }
   }
 
-  // Bottom HUD bar keeps 3 distinct non-overlapping zones
-  for (const zone of metrics.bottomZones) {
-    expect(zone).not.toBeNull();
+  // Bottom HUD dock is centered and keeps resources/bank stacked above build costs
+  const bottomCenter = (metrics.bottomBar!.x + metrics.bottomBar!.right) / 2;
+  expect(Math.abs(bottomCenter - metrics.innerWidth / 2)).toBeLessThanOrEqual(
+    24,
+  );
+  expect(metrics.bottomBar!.width / metrics.innerWidth).toBeGreaterThanOrEqual(
+    0.42,
+  );
+  expect(metrics.bottomBar!.width / metrics.innerWidth).toBeLessThanOrEqual(
+    0.62,
+  );
+  for (const row of metrics.bottomRows) {
+    expect(row).not.toBeNull();
   }
-  for (let i = 0; i < metrics.bottomZones.length; i += 1) {
-    for (let j = i + 1; j < metrics.bottomZones.length; j += 1) {
-      expect(
-        rectsOverlap(metrics.bottomZones[i]!, metrics.bottomZones[j]!),
-      ).toBe(false);
-    }
-  }
+  expect(
+    rectsOverlap(metrics.bottomRows[0]!, metrics.bottomRows[1]!),
+  ).toBe(false);
 }
 
 test.describe("HUD estratégico en partida — Validación multi-resolución", () => {
@@ -293,6 +310,25 @@ test.describe("HUD estratégico en partida — Validación multi-resolución", (
             path: `${SCREENSHOT_DIR}/hud-3p-${vp.name}.png`,
           });
         }
+        // Verificar apertura del cajón de comercio (Banco y Oferta general) sin scroll ni solapamientos
+        await p1!.getByTestId("open-bank-trade-btn").click();
+        await expect(p1!.getByTestId("trade-panel")).toBeVisible();
+        await assertHudLayoutAtViewport(p1!, vp, 3);
+        if (captureScreenshots && vp.name === "1366x768") {
+          await p1!.screenshot({
+            path: `${SCREENSHOT_DIR}/hud-3p-bank-${vp.name}.png`,
+          });
+        }
+        await p1!.getByTestId("open-general-trade-btn").click();
+        await expect(p1!.getByTestId("trade-panel")).toBeVisible();
+        await assertHudLayoutAtViewport(p1!, vp, 3);
+        if (captureScreenshots && vp.name === "1366x768") {
+          await p1!.screenshot({
+            path: `${SCREENSHOT_DIR}/hud-3p-offer-${vp.name}.png`,
+          });
+        }
+        await p1!.getByTestId("open-general-trade-btn").click();
+        await expect(p1!.getByTestId("trade-panel")).toBeHidden();
       }
     } finally {
       await Promise.all(ctx3.map((c) => c.close()));

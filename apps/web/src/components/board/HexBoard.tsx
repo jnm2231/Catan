@@ -721,26 +721,26 @@ export const HexBoard = memo(function HexBoard({
 
   const computeInitialCamera = useCallback((): Camera => {
     const fitScale = Math.min(
-      1.42,
+      1.18,
       Math.max(
         MIN_ZOOM,
         Math.min(
-          (VIEWPORT_W - 22) / bounds.width,
-          (VIEWPORT_H - 22) / bounds.height,
+          (VIEWPORT_W - 60) / bounds.width,
+          (VIEWPORT_H - 90) / bounds.height,
         ),
       ),
     );
     return {
       x: VIEWPORT_W / 2 - bounds.centerX * fitScale,
-      y: VIEWPORT_H / 2 - bounds.centerY * fitScale,
+      y: VIEWPORT_H / 2 - bounds.centerY * fitScale - 14,
       scale: fitScale,
     };
   }, [bounds]);
 
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const worldGroupRef = useRef<SVGGElement | null>(null);
   const robberGroupRef = useRef<SVGGElement | null>(null);
-  const zoomReadoutRef = useRef<HTMLSpanElement | null>(null);
 
   const cameraRef = useRef<Camera>(computeInitialCamera());
   const rafCamRef = useRef<number>(0);
@@ -748,9 +748,10 @@ export const HexBoard = memo(function HexBoard({
 
   const applyCameraDom = useCallback((cam: Camera) => {
     worldGroupRef.current?.setAttribute("transform", formatWorldTransform(cam));
-    if (zoomReadoutRef.current) {
-      zoomReadoutRef.current.textContent = `${Math.round(cam.scale * 100)}%`;
-    }
+    stageRef.current?.setAttribute(
+      "data-zoom-percent",
+      String(Math.round(cam.scale * 100)),
+    );
   }, []);
 
   const scheduleCameraApply = useCallback(() => {
@@ -1057,48 +1058,12 @@ export const HexBoard = memo(function HexBoard({
   ]);
 
   return (
-    <div className="board-stage" data-testid="hex-board-stage">
-      <div className="board-controls">
-        <button
-          type="button"
-          className="btn btn-outline btn-xs"
-          onClick={() =>
-            zoomByFactor(1.18, VIEWPORT_W / 2, VIEWPORT_H / 2, true)
-          }
-          aria-label="Acercar tablero"
-        >
-          +
-        </button>
-        <button
-          type="button"
-          className="btn btn-outline btn-xs"
-          onClick={() =>
-            zoomByFactor(0.85, VIEWPORT_W / 2, VIEWPORT_H / 2, true)
-          }
-          aria-label="Alejar tablero"
-        >
-          −
-        </button>
-        <button
-          type="button"
-          className="btn btn-outline btn-xs"
-          onClick={() => {
-            const nextCam = computeInitialCamera();
-            cameraRef.current = nextCam;
-            applyCameraDom(nextCam);
-          }}
-        >
-          Centrar
-        </button>
-        <span
-          ref={zoomReadoutRef}
-          className="zoom-readout"
-          data-testid="board-zoom-label"
-        >
-          {Math.round(cameraRef.current.scale * 100)}%
-        </span>
-      </div>
-
+    <div
+      ref={stageRef}
+      className="board-stage"
+      data-testid="hex-board-stage"
+      data-zoom-percent={Math.round(cameraRef.current.scale * 100)}
+    >
       <svg
         ref={svgRef}
         className="board-svg"
@@ -1107,6 +1072,11 @@ export const HexBoard = memo(function HexBoard({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+        onDoubleClick={() => {
+          const nextCam = computeInitialCamera();
+          cameraRef.current = nextCam;
+          applyCameraDom(nextCam);
+        }}
         role="img"
         aria-label="Tablero hexagonal de Hexia"
       >

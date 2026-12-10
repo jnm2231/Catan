@@ -4,13 +4,12 @@ import type {
   PlayerViewDto,
   ResourceHandDto,
 } from "@catan/protocol";
-import { SectionIcon } from "./icons/GameIcons.js";
+import { AnchorIcon, ResourceIcon, SectionIcon } from "./icons/GameIcons.js";
 
-interface TradePanelProps {
-  gameView: PlayerViewDto;
-  isMyTurn: boolean;
-  onSendAction: (action: GameActionDto) => void;
-}
+export type TradeDrawerState =
+  | null
+  | { readonly kind: "bank" }
+  | { readonly kind: "player"; readonly targetPlayerId: string | "all" };
 
 type ResourceKey = keyof ResourceHandDto;
 
@@ -34,12 +33,6 @@ function sumHand(hand: ResourceHandDto): number {
   return hand.lumber + hand.brick + hand.wool + hand.grain + hand.ore;
 }
 
-function formatHandList(hand: ResourceHandDto): string {
-  return RESOURCE_META.filter((r) => hand[r.key] > 0)
-    .map((r) => `${hand[r.key]} ${r.short}`)
-    .join(" · ");
-}
-
 function coversHand(
   available: ResourceHandDto,
   required: ResourceHandDto,
@@ -47,15 +40,166 @@ function coversHand(
   return RESOURCE_META.every((r) => available[r.key] >= required[r.key]);
 }
 
-export function TradePanel({
+function firstDistinctResource(exclude: ResourceKey): ResourceKey {
+  return RESOURCE_META.find((r) => r.key !== exclude)?.key ?? "brick";
+}
+
+interface ActiveTradeOfferCardProps {
+  gameView: PlayerViewDto;
+  onSendAction: (action: GameActionDto) => void;
+}
+
+/**
+ * Compact floating card shown in the right dock while a player trade offer is open.
+ */
+export function ActiveTradeOfferCard({
+  gameView,
+  onSendAction,
+}: ActiveTradeOfferCardProps) {
+  const activeOffer = gameView.activeTradeOffer;
+  if (!activeOffer) {
+    return null;
+  }
+
+  const viewerId = gameView.viewerPlayerId;
+  const offerFromPlayer = gameView.players.find(
+    (p) => p.playerId === activeOffer.fromPlayerId,
+  );
+  const offerToPlayer = activeOffer.toPlayerId
+    ? gameView.players.find((p) => p.playerId === activeOffer.toPlayerId)
+    : undefined;
+
+  const isProposer = activeOffer.fromPlayerId === viewerId;
+  const isEligibleRecipient =
+    !isProposer &&
+    (activeOffer.toPlayerId === null || activeOffer.toPlayerId === viewerId);
+  const alreadyDeclined = activeOffer.declinedBy.includes(viewerId);
+  const canAcceptOffer =
+    isEligibleRecipient &&
+    !alreadyDeclined &&
+    gameView.phase === "MAIN" &&
+    coversHand(gameView.myResources, activeOffer.requesting);
+
+  return (
+    <section
+      className="hud-side-card active-offer-card"
+      data-testid="active-trade-offer"
+    >
+      <div className="hud-side-head">
+        <span className="panel-heading-row">
+          <SectionIcon kind="trade" size={16} />
+          <h3 className="panel-section-title">
+            {offerFromPlayer?.name ?? "Jugador"} →{" "}
+            {offerToPlayer ? offerToPlayer.name : "Todos"}
+          </h3>
+        </span>
+      </div>
+
+      <div className="active-offer-visual-row">
+        <span className="active-offer-side-label">Ofrece</span>
+        <div className="active-offer-icons">
+          {RESOURCE_META.filter((r) => activeOffer.offering[r.key] > 0).map(
+            (r) => (
+              <span key={`off-${r.key}`} className="active-offer-res-pill">
+                <ResourceIcon kind={r.key} size={16} />
+                <strong>{activeOffer.offering[r.key]}</strong>
+              </span>
+            ),
+          )}
+        </div>
+      </div>
+
+      <div className="active-offer-visual-row">
+        <span className="active-offer-side-label">Pide</span>
+        <div className="active-offer-icons">
+          {RESOURCE_META.filter((r) => activeOffer.requesting[r.key] > 0).map(
+            (r) => (
+              <span key={`req-${r.key}`} className="active-offer-res-pill">
+                <ResourceIcon kind={r.key} size={16} />
+                <strong>{activeOffer.requesting[r.key]}</strong>
+              </span>
+            ),
+          )}
+        </div>
+      </div>
+
+      <div className="active-offer-actions">
+        {isProposer && (
+          <button
+            type="button"
+            className="btn btn-outline btn-xs"
+            data-testid="cancel-trade-btn"
+            onClick={() =>
+              onSendAction({
+                type: "CANCEL_TRADE",
+                tradeId: activeOffer.id,
+              })
+            }
+          >
+            Cancelar
+          </button>
+        )}
+        {isEligibleRecipient && !alreadyDeclined && (
+          <>
+            <button
+              type="button"
+              className="btn btn-primary btn-xs"
+              data-testid="accept-trade-btn"
+              disabled={!canAcceptOffer}
+              onClick={() =>
+                onSendAction({
+                  type: "ACCEPT_TRADE",
+                  tradeId: activeOffer.id,
+                })
+              }
+            >
+              Aceptar
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline btn-xs"
+              data-testid="decline-trade-btn"
+              onClick={() =>
+                onSendAction({
+                  type: "DECLINE_TRADE",
+                  tradeId: activeOffer.id,
+                })
+              }
+            >
+              Rechazar
+            </button>
+          </>
+        )}
+        {isEligibleRecipient && alreadyDeclined && (
+          <span className="field-hint">Oferta rechazada</span>
+        )}
+      </div>
+    </section>
+  );
+}
+
+interface TradeDrawerProps {
+  gameView: PlayerViewDto;
+  isMyTurn: boolean;
+  mode: Exclude<TradeDrawerState, null>;
+  onChangeMode: (next: Exclude<TradeDrawerState, null>) => void;
+  onClose: () => void;
+  onSendAction: (action: GameActionDto) => void;
+}
+
+/**
+ * Expandable visual card-based trade panel rendered inside the bottom floating dock.
+ */
+export function TradeDrawer({
   gameView,
   isMyTurn,
+  mode,
+  onChangeMode,
+  onClose,
   onSendAction,
-}: TradePanelProps) {
-  const [tab, setTab] = useState<"bank" | "players">("bank");
+}: TradeDrawerProps) {
   const [giveRes, setGiveRes] = useState<ResourceKey>("lumber");
   const [receiveRes, setReceiveRes] = useState<ResourceKey>("brick");
-  const [targetPlayerId, setTargetPlayerId] = useState<string>("all");
   const [offering, setOffering] = useState<ResourceHandDto>(emptyHand);
   const [requesting, setRequesting] = useState<ResourceHandDto>(emptyHand);
 
@@ -66,55 +210,49 @@ export function TradePanel({
     }
   }, [isMyTurn, gameView.phase, gameView.activePlayerId]);
 
-  const activeOffer = gameView.activeTradeOffer;
   const viewerId = gameView.viewerPlayerId;
-  const canShowControls = gameView.phase === "MAIN" && isMyTurn;
-  const isVisiblePhase =
-    gameView.phase === "PRE_ROLL" ||
-    gameView.phase === "MAIN" ||
-    activeOffer !== null;
-
-  if (!isVisiblePhase) {
-    return null;
-  }
-
-  const showTradeForms = canShowControls || activeOffer === null;
+  const opponents = gameView.players.filter((p) => p.playerId !== viewerId);
+  const activeOffer = gameView.activeTradeOffer;
+  const canTradeNow = gameView.phase === "MAIN" && isMyTurn;
 
   const rate = gameView.tradeRates[giveRes];
+  const bankHasReceive = gameView.bank[receiveRes] >= 1;
+  const hasEnoughForBank = gameView.myResources[giveRes] >= rate;
   const canBankTrade =
-    canShowControls &&
+    canTradeNow &&
     giveRes !== receiveRes &&
-    gameView.myResources[giveRes] >= rate &&
-    gameView.bank[receiveRes] >= 1;
-
-  const opponents = gameView.players.filter((p) => p.playerId !== viewerId);
+    hasEnoughForBank &&
+    bankHasReceive;
 
   const canPropose =
-    canShowControls &&
+    canTradeNow &&
     activeOffer === null &&
     sumHand(offering) > 0 &&
     sumHand(requesting) > 0 &&
     coversHand(gameView.myResources, offering);
 
-  const offerFromPlayer = activeOffer
-    ? gameView.players.find((p) => p.playerId === activeOffer.fromPlayerId)
-    : undefined;
-  const offerToPlayer = activeOffer?.toPlayerId
-    ? gameView.players.find((p) => p.playerId === activeOffer.toPlayerId)
-    : undefined;
+  const selectBankGive = (key: ResourceKey) => {
+    setGiveRes(key);
+    if (key === receiveRes) {
+      setReceiveRes(firstDistinctResource(key));
+    }
+  };
 
-  const isProposer = activeOffer?.fromPlayerId === viewerId;
-  const isEligibleRecipient =
-    Boolean(activeOffer) &&
-    !isProposer &&
-    (activeOffer!.toPlayerId === null || activeOffer!.toPlayerId === viewerId);
-  const alreadyDeclined =
-    Boolean(activeOffer) && activeOffer!.declinedBy.includes(viewerId);
-  const canAcceptOffer =
-    isEligibleRecipient &&
-    !alreadyDeclined &&
-    gameView.phase === "MAIN" &&
-    coversHand(gameView.myResources, activeOffer!.requesting);
+  const selectBankReceive = (key: ResourceKey) => {
+    if (key === giveRes || gameView.bank[key] <= 0) {
+      return;
+    }
+    setReceiveRes(key);
+  };
+
+  const handleSwapBank = () => {
+    if (gameView.bank[giveRes] <= 0) {
+      return;
+    }
+    const prevGive = giveRes;
+    setGiveRes(receiveRes);
+    setReceiveRes(prevGive);
+  };
 
   const adjustOffer = (key: ResourceKey, delta: number) => {
     setOffering((prev) => {
@@ -151,262 +289,301 @@ export function TradePanel({
   };
 
   const handlePropose = () => {
-    if (!canPropose) {
+    if (!canPropose || mode.kind !== "player") {
       return;
     }
     onSendAction({
       type: "PROPOSE_TRADE",
-      toPlayerId: targetPlayerId === "all" ? null : targetPlayerId,
+      toPlayerId: mode.targetPlayerId === "all" ? null : mode.targetPlayerId,
       offering,
       requesting,
     });
     setOffering(emptyHand());
     setRequesting(emptyHand());
+    onClose();
   };
 
+  const targetPlayer =
+    mode.kind === "player" && mode.targetPlayerId !== "all"
+      ? opponents.find((p) => p.playerId === mode.targetPlayerId)
+      : undefined;
+
+  const giveLabel =
+    RESOURCE_META.find((r) => r.key === giveRes)?.label ?? "Recurso";
+  const receiveLabel =
+    RESOURCE_META.find((r) => r.key === receiveRes)?.label ?? "Recurso";
+
+  let bankHint: string | null = null;
+  if (!canTradeNow) {
+    bankHint = "Solo en tu fase principal.";
+  } else if (!hasEnoughForBank) {
+    bankHint = "Recursos insuficientes.";
+  } else if (!bankHasReceive) {
+    bankHint = "Sin stock en banco.";
+  }
+
+  let playerHint: string | null = null;
+  if (!canTradeNow) {
+    playerHint = "Solo en tu fase principal.";
+  } else if (activeOffer !== null) {
+    playerHint = "Hay una oferta activa.";
+  }
+
   return (
-    <section
-      className="hud-side-card trade-side-card"
-      data-testid="trade-panel"
-    >
-      <div className="hud-side-head">
-        <span className="panel-heading-row">
-          <SectionIcon kind="trade" size={16} />
-          <h3 className="panel-section-title">Comercio</h3>
-        </span>
-        {showTradeForms && (
-          <div className="trade-tabs">
-            <button
-              type="button"
-              className={`trade-tab-btn ${tab === "bank" ? "is-active" : ""}`}
-              data-testid="trade-tab-bank"
-              onClick={() => setTab("bank")}
-            >
-              Banco / Puertos
-            </button>
-            <button
-              type="button"
-              className={`trade-tab-btn ${tab === "players" ? "is-active" : ""}`}
-              data-testid="trade-tab-players"
-              onClick={() => setTab("players")}
-            >
-              Jugadores
-            </button>
-          </div>
-        )}
+    <section className="trade-drawer" data-testid="trade-panel">
+      <div className="trade-drawer-head">
+        <div className="trade-drawer-title-group">
+          {mode.kind === "bank" ? (
+            <>
+              <AnchorIcon size={16} />
+              <strong className="trade-drawer-title">Banco y puertos</strong>
+            </>
+          ) : (
+            <>
+              <SectionIcon kind="trade" size={16} />
+              <strong className="trade-drawer-title">
+                {targetPlayer ? `Comercio · ${targetPlayer.name}` : "Oferta general"}
+              </strong>
+              <div className="trade-target-pills">
+                <button
+                  type="button"
+                  className={`trade-tab-btn ${mode.targetPlayerId === "all" ? "is-active" : ""}`}
+                  onClick={() =>
+                    onChangeMode({ kind: "player", targetPlayerId: "all" })
+                  }
+                >
+                  Todos
+                </button>
+                {opponents.map((opp) => (
+                  <button
+                    key={opp.playerId}
+                    type="button"
+                    className={`trade-tab-btn ${
+                      mode.targetPlayerId === opp.playerId ? "is-active" : ""
+                    }`}
+                    onClick={() =>
+                      onChangeMode({
+                        kind: "player",
+                        targetPlayerId: opp.playerId,
+                      })
+                    }
+                  >
+                    {opp.name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="trade-drawer-close"
+          aria-label="Cerrar comercio"
+          data-testid="close-trade-drawer-btn"
+          onClick={onClose}
+        >
+          ×
+        </button>
       </div>
 
-      {activeOffer && (
-        <div className="active-offer-card" data-testid="active-trade-offer">
-          <p className="active-offer-title">
-            <strong>{offerFromPlayer?.name ?? "Jugador"}</strong> →{" "}
-            {offerToPlayer ? offerToPlayer.name : "Todos"}
-          </p>
-          <p className="active-offer-line">
-            <span>Ofrece:</span> {formatHandList(activeOffer.offering)}
-          </p>
-          <p className="active-offer-line">
-            <span>Pide:</span> {formatHandList(activeOffer.requesting)}
-          </p>
-          <div className="active-offer-actions">
-            {isProposer && (
-              <button
-                type="button"
-                className="btn btn-outline btn-xs"
-                data-testid="cancel-trade-btn"
-                onClick={() =>
-                  onSendAction({
-                    type: "CANCEL_TRADE",
-                    tradeId: activeOffer.id,
-                  })
-                }
-              >
-                Cancelar oferta
-              </button>
-            )}
-            {isEligibleRecipient && !alreadyDeclined && (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-xs"
-                  data-testid="accept-trade-btn"
-                  disabled={!canAcceptOffer}
-                  onClick={() =>
-                    onSendAction({
-                      type: "ACCEPT_TRADE",
-                      tradeId: activeOffer.id,
-                    })
-                  }
-                >
-                  Aceptar
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-xs"
-                  data-testid="decline-trade-btn"
-                  onClick={() =>
-                    onSendAction({
-                      type: "DECLINE_TRADE",
-                      tradeId: activeOffer.id,
-                    })
-                  }
-                >
-                  Rechazar
-                </button>
-              </>
-            )}
-            {isEligibleRecipient && alreadyDeclined && (
-              <span className="field-hint">Oferta rechazada</span>
-            )}
-          </div>
-        </div>
-      )}
-
-      {showTradeForms && tab === "bank" && (
-        <div className="trade-bank-body">
-          <div className="trade-rates-row">
+      {mode.kind === "bank" ? (
+        <div className="trade-drawer-body">
+          <div className="trade-section-label">Ofreces</div>
+          <div className="trade-cards-row">
             {RESOURCE_META.map((r) => {
               const rRate = gameView.tradeRates[r.key];
+              const isSelected = giveRes === r.key;
               return (
-                <span
-                  key={r.key}
+                <button
+                  key={`give-${r.key}`}
+                  type="button"
                   data-testid={`trade-rate-${r.key}`}
-                  className={`trade-rate-pill ${rRate < 4 ? "has-port" : ""}`}
+                  className={`trade-res-card res-${r.key} ${
+                    isSelected ? "is-selected" : ""
+                  } ${rRate < 4 ? "has-port" : ""}`}
+                  onClick={() => selectBankGive(r.key)}
                 >
-                  {r.short} {rRate}:1
-                </span>
+                  <ResourceIcon kind={r.key} size={22} />
+                  <span className="trade-res-name">{r.label}</span>
+                  <strong className="trade-res-qty">
+                    {gameView.myResources[r.key]}
+                  </strong>
+                  <span className="trade-res-rate">{rRate}:1</span>
+                </button>
               );
             })}
           </div>
 
-          <div className="trade-select-grid">
-            <label className="trade-select-label">
-              <span>Entregas ({rate})</span>
-              <select
-                value={giveRes}
-                data-testid="trade-bank-give"
-                disabled={!canShowControls}
-                onChange={(e) => setGiveRes(e.target.value as ResourceKey)}
-              >
-                {RESOURCE_META.map((r) => (
-                  <option key={r.key} value={r.key}>
-                    {r.label} ({gameView.tradeRates[r.key]}:1)
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="trade-select-label">
-              <span>Recibes (1)</span>
-              <select
-                value={receiveRes}
-                data-testid="trade-bank-receive"
-                disabled={!canShowControls}
-                onChange={(e) => setReceiveRes(e.target.value as ResourceKey)}
-              >
-                {RESOURCE_META.map((r) => (
-                  <option key={r.key} value={r.key}>
-                    {r.label} (banco {gameView.bank[r.key]})
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            data-testid="trade-bank-btn"
-            disabled={!canBankTrade}
-            onClick={handleBankTrade}
-          >
-            Intercambiar {rate}:1
-          </button>
-        </div>
-      )}
-
-      {showTradeForms && tab === "players" && (
-        <div className="trade-players-body">
-          <label className="trade-select-label">
-            <span>Destinatario</span>
-            <select
-              value={targetPlayerId}
-              data-testid="trade-target-select"
-              disabled={!canShowControls}
-              onChange={(e) => setTargetPlayerId(e.target.value)}
+          <div className="trade-swap-divider">
+            <button
+              type="button"
+              className="trade-swap-btn"
+              title="Invertir intercambio"
+              onClick={handleSwapBank}
             >
-              <option value="all">Cualquier jugador</option>
-              {opponents.map((p) => (
-                <option key={p.playerId} value={p.playerId}>
-                  {p.name} ({p.resourceCount} cartas)
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className="trade-counters-table">
-            {RESOURCE_META.map((r) => (
-              <div key={r.key} className="trade-counter-row">
-                <span className="trade-counter-res">{r.short}</span>
-                <div className="trade-stepper">
-                  <button
-                    type="button"
-                    aria-label={`Ofrecer menos ${r.label}`}
-                    data-testid={`trade-offer-minus-${r.key}`}
-                    disabled={!canShowControls || offering[r.key] <= 0}
-                    onClick={() => adjustOffer(r.key, -1)}
-                  >
-                    −
-                  </button>
-                  <span>{offering[r.key]}</span>
-                  <button
-                    type="button"
-                    aria-label={`Ofrecer más ${r.label}`}
-                    data-testid={`trade-offer-plus-${r.key}`}
-                    disabled={
-                      !canShowControls ||
-                      offering[r.key] >= gameView.myResources[r.key]
-                    }
-                    onClick={() => adjustOffer(r.key, 1)}
-                  >
-                    +
-                  </button>
-                </div>
-                <span className="trade-counter-arrow">⇄</span>
-                <div className="trade-stepper">
-                  <button
-                    type="button"
-                    aria-label={`Pedir menos ${r.label}`}
-                    data-testid={`trade-request-minus-${r.key}`}
-                    disabled={!canShowControls || requesting[r.key] <= 0}
-                    onClick={() => adjustRequest(r.key, -1)}
-                  >
-                    −
-                  </button>
-                  <span>{requesting[r.key]}</span>
-                  <button
-                    type="button"
-                    aria-label={`Pedir más ${r.label}`}
-                    data-testid={`trade-request-plus-${r.key}`}
-                    disabled={!canShowControls}
-                    onClick={() => adjustRequest(r.key, 1)}
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-            ))}
+              ⇅
+            </button>
           </div>
 
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            data-testid="propose-trade-btn"
-            disabled={!canPropose}
-            onClick={handlePropose}
-          >
-            Enviar oferta
-          </button>
+          <div className="trade-section-label">Recibes</div>
+          <div className="trade-cards-row">
+            {RESOURCE_META.map((r) => {
+              const isBlocked = giveRes === r.key || gameView.bank[r.key] <= 0;
+              const isSelected = !isBlocked && receiveRes === r.key;
+              return (
+                <button
+                  key={`recv-${r.key}`}
+                  type="button"
+                  disabled={isBlocked}
+                  data-testid={`trade-receive-${r.key}`}
+                  className={`trade-res-card res-${r.key} ${
+                    isSelected ? "is-selected" : ""
+                  } ${isBlocked ? "is-muted" : ""}`}
+                  onClick={() => selectBankReceive(r.key)}
+                >
+                  <ResourceIcon kind={r.key} size={22} />
+                  <span className="trade-res-name">{r.label}</span>
+                  <strong className="trade-res-qty">
+                    {isBlocked ? "—" : isSelected ? "1" : "+"}
+                  </strong>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="trade-drawer-footer">
+            <div className="trade-summary-equation">
+              <span className="trade-eq-item">
+                <ResourceIcon kind={giveRes} size={18} />
+                <strong>{rate}</strong> {giveLabel}
+              </span>
+              <span className="trade-eq-arrow">→</span>
+              <span className="trade-eq-item">
+                <ResourceIcon kind={receiveRes} size={18} />
+                <strong>1</strong> {receiveLabel}
+              </span>
+              {bankHint && <span className="trade-status-warn">{bankHint}</span>}
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-primary btn-sm trade-submit-btn"
+              data-testid="trade-bank-btn"
+              disabled={!canBankTrade}
+              onClick={handleBankTrade}
+            >
+              Realizar intercambio
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="trade-drawer-body">
+          <div className="trade-section-label">Ofreces</div>
+          <div className="trade-cards-row">
+            {RESOURCE_META.map((r) => {
+              const qty = offering[r.key];
+              const maxOwned = gameView.myResources[r.key];
+              return (
+                <div
+                  key={`p-give-${r.key}`}
+                  className={`trade-res-card trade-stepper-card res-${r.key} ${
+                    qty > 0 ? "is-selected" : ""
+                  }`}
+                >
+                  <ResourceIcon kind={r.key} size={20} />
+                  <span className="trade-res-name">
+                    {r.short} ({maxOwned})
+                  </span>
+                  <div className="trade-stepper">
+                    <button
+                      type="button"
+                      aria-label={`Ofrecer menos ${r.label}`}
+                      data-testid={`trade-offer-minus-${r.key}`}
+                      disabled={!canTradeNow || qty <= 0}
+                      onClick={() => adjustOffer(r.key, -1)}
+                    >
+                      −
+                    </button>
+                    <span>{qty}</span>
+                    <button
+                      type="button"
+                      aria-label={`Ofrecer más ${r.label}`}
+                      data-testid={`trade-offer-plus-${r.key}`}
+                      disabled={!canTradeNow || qty >= maxOwned}
+                      onClick={() => adjustOffer(r.key, 1)}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="trade-section-label">Recibes</div>
+          <div className="trade-cards-row">
+            {RESOURCE_META.map((r) => {
+              const qty = requesting[r.key];
+              return (
+                <div
+                  key={`p-req-${r.key}`}
+                  className={`trade-res-card trade-stepper-card res-${r.key} ${
+                    qty > 0 ? "is-selected" : ""
+                  }`}
+                >
+                  <ResourceIcon kind={r.key} size={20} />
+                  <span className="trade-res-name">{r.short}</span>
+                  <div className="trade-stepper">
+                    <button
+                      type="button"
+                      aria-label={`Pedir menos ${r.label}`}
+                      data-testid={`trade-request-minus-${r.key}`}
+                      disabled={!canTradeNow || qty <= 0}
+                      onClick={() => adjustRequest(r.key, -1)}
+                    >
+                      −
+                    </button>
+                    <span>{qty}</span>
+                    <button
+                      type="button"
+                      aria-label={`Pedir más ${r.label}`}
+                      data-testid={`trade-request-plus-${r.key}`}
+                      disabled={!canTradeNow}
+                      onClick={() => adjustRequest(r.key, 1)}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="trade-drawer-footer">
+            <div className="trade-summary-equation">
+              <span className="trade-eq-item">
+                Ofreces <strong>{sumHand(offering)}</strong>
+              </span>
+              <span className="trade-eq-arrow">⇄</span>
+              <span className="trade-eq-item">
+                Pides <strong>{sumHand(requesting)}</strong>
+              </span>
+              {playerHint && (
+                <span className="trade-status-warn">{playerHint}</span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm trade-submit-btn"
+              data-testid="propose-trade-btn"
+              disabled={!canPropose}
+              onClick={handlePropose}
+            >
+              Enviar oferta
+            </button>
+          </div>
         </div>
       )}
     </section>

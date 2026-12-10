@@ -166,7 +166,7 @@ test.describe("Hitos 6 y 7 — Turnos, dados, economía y construcción", () => 
       await rollToMain(pageA, [pageA, pageB, pageC]);
       await expect(pageA.getByTestId("end-turn-btn")).toBeEnabled();
       await expect(pageA.getByTestId("build-panel")).toBeVisible();
-      await expect(pageA.getByTestId("bank-summary")).toBeVisible();
+      await expect(pageA.getByTestId("open-bank-trade-btn")).toBeVisible();
 
       for (const page of [pageA, pageB, pageC]) {
         await expect(page.getByTestId("dice-readout")).toContainText("=");

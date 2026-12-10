@@ -127,8 +127,10 @@ test.describe("Hito 8 — Sistema de comercio", () => {
       await expect(pageA.getByTestId("turn-banner")).toContainText("2.º poblado");
       await placeSetupStep(pageA, 2);
 
-      // 3. Turno 1: Alicia tira los dados -> MAIN, aparece el panel Comercio con ratios
+      // 3. Turno 1: Alicia tira los dados -> MAIN, abre Comercio con el banco y muestra ratios
       await rollToMain(pageA, [pageA, pageB, pageC]);
+      await expect(pageA.getByTestId("open-bank-trade-btn")).toBeEnabled();
+      await pageA.getByTestId("open-bank-trade-btn").click();
       await expect(pageA.getByTestId("trade-panel")).toBeVisible();
       await expect(pageA.getByTestId("trade-rate-lumber")).toBeVisible();
 
@@ -245,7 +247,7 @@ test.describe("Hito 8 — Sistema de comercio", () => {
       const accepterBefore = await readHand(accepterPage);
 
       // 6. Proponer oferta abierta entre jugadores
-      await proposerPage.getByTestId("trade-tab-players").click();
+      await proposerPage.getByTestId("open-general-trade-btn").click();
       await proposerPage.getByTestId(`trade-offer-plus-${giveRes!}`).click();
       await proposerPage.getByTestId(`trade-request-plus-${reqRes!}`).click();
       await proposerPage.getByTestId("propose-trade-btn").click();

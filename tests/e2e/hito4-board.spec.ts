@@ -92,18 +92,23 @@ test.describe("Hito 4 — Motor geométrico y tablero interactivo", () => {
         "E:0,0:NE",
       );
 
-      // 4. Controles de zoom
-      const initialZoom = await pageHost
-        .getByTestId("board-zoom-label")
-        .innerText();
-      await pageHost.getByRole("button", { name: "Acercar tablero" }).click();
-      const zoomedIn = await pageHost
-        .getByTestId("board-zoom-label")
-        .innerText();
-      expect(zoomedIn).not.toBe(initialZoom);
-      await pageHost.getByRole("button", { name: "Centrar" }).click();
-      await expect(pageHost.getByTestId("board-zoom-label")).toHaveText(
-        initialZoom,
+      // 4. Controles de zoom con rueda y recentrado con doble clic
+      const boardStage = pageHost.getByTestId("hex-board-stage");
+      const initialZoom = await boardStage.getAttribute("data-zoom-percent");
+      const stageBox = await boardStage.boundingBox();
+      expect(stageBox).not.toBeNull();
+      const targetX = stageBox!.x + stageBox!.width * 0.42;
+      const targetY = stageBox!.y + stageBox!.height * 0.45;
+      await pageHost.mouse.move(targetX, targetY);
+      await pageHost.mouse.wheel(0, -240);
+      await expect(boardStage).not.toHaveAttribute(
+        "data-zoom-percent",
+        initialZoom ?? "",
+      );
+      await pageHost.mouse.dblclick(targetX, targetY);
+      await expect(boardStage).toHaveAttribute(
+        "data-zoom-percent",
+        initialZoom ?? "",
       );
 
       // 5. Recarga conserva el tablero y la sesión

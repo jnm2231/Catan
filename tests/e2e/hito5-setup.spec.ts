@@ -125,27 +125,31 @@ test.describe("Hito 5 — Estado de partida y colocación inicial", () => {
       await expect(pageB.getByTestId("ws-status")).toHaveText("En vivo");
 
       // 4. Hacer zoom en pageA y verificar que NO se reinicia al construir (y la rueda no hace scroll)
-      const initialZoom = await pageA.getByTestId("board-zoom-label").innerText();
-      await pageA.getByRole("button", { name: "Acercar tablero" }).click();
-      const zoomedLabel = await pageA.getByTestId("board-zoom-label").innerText();
-      expect(zoomedLabel).not.toBe(initialZoom);
+      const boardStage = pageA.getByTestId("hex-board-stage");
+      const initialZoom = await boardStage.getAttribute("data-zoom-percent");
 
       const boardBox = await pageA.locator(".board-svg").boundingBox();
       expect(boardBox).not.toBeNull();
       const scrollYBeforeWheel = await pageA.evaluate(() => window.scrollY);
       await pageA.mouse.move(
-        boardBox!.x + boardBox!.width / 2,
-        boardBox!.y + boardBox!.height / 2,
+        boardBox!.x + boardBox!.width * 0.42,
+        boardBox!.y + boardBox!.height * 0.45,
       );
-      await pageA.mouse.wheel(0, -180);
+      await pageA.mouse.wheel(0, -240);
       const scrollYAfterWheel = await pageA.evaluate(() => window.scrollY);
       expect(scrollYAfterWheel).toBe(scrollYBeforeWheel);
-      const wheelZoomedLabel = await pageA.getByTestId("board-zoom-label").innerText();
-      expect(wheelZoomedLabel).not.toBe(zoomedLabel);
+      await expect(boardStage).not.toHaveAttribute(
+        "data-zoom-percent",
+        initialZoom ?? "",
+      );
+      const wheelZoomed = await boardStage.getAttribute("data-zoom-percent");
 
       // Ronda 1 (ida): Alicia (en V:0,0:N) -> Bruno -> Clara
       await placeNextSetupTurn(pageA, "V:0,0:N");
-      await expect(pageA.getByTestId("board-zoom-label")).toHaveText(wheelZoomedLabel);
+      await expect(boardStage).toHaveAttribute(
+        "data-zoom-percent",
+        wheelZoomed ?? "",
+      );
 
       // Regla de distancia: V:0,0:N + sus 3 vecinos bloqueados => 50 vértices legales para Bruno
       await expect(pageB.getByTestId("turn-banner")).toContainText("Tu turno");
@@ -168,9 +172,8 @@ test.describe("Hito 5 — Estado de partida y colocación inicial", () => {
 
       // 6. Transición automática a Turno 1 (PRE_ROLL) en los 3 navegadores
       for (const page of [pageA, pageB, pageC]) {
-        await expect(page.getByTestId("turn-banner")).toContainText(
-          "Turno 1 · Tirar dados",
-        );
+        await expect(page.getByTestId("turn-controls")).toContainText("Turno 1");
+        await expect(page.getByTestId("turn-banner")).toContainText("Tirar dados");
         await expect(page.getByTestId("action-log")).toContainText(
           "Colocación inicial completada",
         );
@@ -195,15 +198,15 @@ test.describe("Hito 5 — Estado de partida y colocación inicial", () => {
 
       // 7. Recarga de Bruno conserva piezas, PV y recursos iniciales
       await pageB.reload();
-      await expect(pageB.getByTestId("turn-banner")).toContainText("Turno 1");
+      await expect(pageB.getByTestId("turn-controls")).toContainText("Turno 1");
       await expect(pageB.locator("[data-piece-settlement]")).toHaveCount(6);
       await expect(pageB.locator("[data-piece-road]")).toHaveCount(6);
-      await expect(pageB.getByTestId("my-hand-panel")).toContainText(
-        "Poblados: 3",
-      );
-      await expect(pageB.getByTestId("my-hand-panel")).toContainText(
-        "Caminos: 13",
-      );
+      await expect(
+        pageB.getByTestId("build-settlement-btn").locator(".cost-action-supply"),
+      ).toHaveText("3");
+      await expect(
+        pageB.getByTestId("build-road-btn").locator(".cost-action-supply"),
+      ).toHaveText("13");
     } finally {
       await Promise.all([
         ctxAlicia.close(),

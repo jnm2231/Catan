@@ -110,8 +110,13 @@ test.describe("Hitos 9, 10 y 11 — Ladrón, cartas de desarrollo y bonificacion
       for (const page of [pageA, pageB, pageC]) {
         await expect(page.getByTestId("dev-cards-panel")).toBeVisible();
         await expect(page.getByTestId("dev-deck-count")).toContainText("25");
-        await expect(page.getByTestId("game-player-Alicia")).toContainText(
-          "(0C · 1R)",
+        await expect(page.getByTestId("game-player-Alicia")).toHaveAttribute(
+          "data-knights-played",
+          "0",
+        );
+        await expect(page.getByTestId("game-player-Alicia")).toHaveAttribute(
+          "data-road-length",
+          "1",
         );
       }
 

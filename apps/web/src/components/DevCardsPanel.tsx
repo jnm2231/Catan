@@ -17,6 +17,7 @@ import {
   buildDevCardStacks,
   type DevCardStack,
 } from "../lib/dev-card-stacks.js";
+import { SectionIcon } from "./icons/GameIcons.js";
 
 export interface DraggedDevCardState {
   readonly kind: DevCardTypeDto;
@@ -249,11 +250,6 @@ export function DevCardsPanel({
     };
   }, [hasDragSession, updateDragSession]);
 
-  const isSetupPhase =
-    !gameView ||
-    gameView.phase === "SETUP_FORWARD" ||
-    gameView.phase === "SETUP_REVERSE";
-
   const handleCloseModal = () => {
     setSelectedStackKey(null);
     setDragTriggeredModal(false);
@@ -261,15 +257,22 @@ export function DevCardsPanel({
 
   const handlePlayAction = (action: GameActionDto) => {
     onSendAction(action);
-    setSelectedStackKey(null);
+    handleCloseModal();
+  };
+
+  const handleStackClick = (stackKey: string) => {
+    if (suppressNextClickRef.current) {
+      return;
+    }
     setDragTriggeredModal(false);
+    setSelectedStackKey(stackKey);
   };
 
   const handleStackPointerDown = (
     event: ReactPointerEvent<HTMLButtonElement>,
     stack: DevCardStack,
   ) => {
-    if (!stack.status.playable || event.button !== 0) {
+    if (event.button !== 0 || !stack.status.playable) {
       return;
     }
     updateDragSession({
@@ -286,39 +289,30 @@ export function DevCardsPanel({
     });
   };
 
-  const handleStackClick = (stackKey: string) => {
-    if (suppressNextClickRef.current) {
-      return;
-    }
-    setDragTriggeredModal(false);
-    setSelectedStackKey(stackKey);
-  };
-
   const selectedIsPlayed = selectedStack?.bucket === "played";
 
   return (
     <section
-      className="hud-zone hud-zone-cards dev-hand-panel"
+      className="hud-side-card dev-hand-panel"
       data-testid="dev-cards-panel"
     >
-      <div className="hud-zone-header">
-        <span className="hud-zone-label">Mis cartas</span>
+      <div className="hud-side-head">
+        <span className="panel-heading-row">
+          <SectionIcon kind="dev_card" size={16} />
+          <h3 className="panel-section-title">Mis cartas de desarrollo</h3>
+        </span>
         <span className="roll-pill">
-          {cards.length} en mano
-          {myKnightsPlayed > 0 ? ` · ${myKnightsPlayed} cab.` : ""}
+          {cards.length}
+          {myKnightsPlayed > 0 ? ` · ${myKnightsPlayed}C` : ""}
         </span>
       </div>
 
       {stacks.length === 0 ? (
         <div className="dev-hand-empty">
-          <span>
-            {isSetupPhase
-              ? "Disponible tras la colocación inicial."
-              : "Sin cartas en mano · Arrastra aquí al obtenerlas."}
-          </span>
+          <span>Sin cartas</span>
         </div>
       ) : (
-        <div className="dev-hud-tray" role="list">
+        <div className="dev-portrait-grid" role="list">
           {stacks.map((stack) => {
             const bucketClass =
               stack.bucket === "playable"
@@ -342,11 +336,7 @@ export function DevCardsPanel({
                 }
                 data-stack-bucket={stack.bucket}
                 data-stack-count={stack.count}
-                title={`${stack.meta.title} (${stack.status.pillLabel})${
-                  stack.status.playable
-                    ? " · Arrastra al tablero o pulsa para detalles"
-                    : " · Pulsa para ver detalles"
-                }`}
+                title={`${stack.meta.title} · ${stack.status.pillLabel}`}
                 className={`dev-physical-card ${bucketClass} ${
                   stack.count > 1 ? "has-stack" : ""
                 } ${isDraggingThis ? "is-dragging-source" : ""}`}

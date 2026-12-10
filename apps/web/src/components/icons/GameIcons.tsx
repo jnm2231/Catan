@@ -532,3 +532,30 @@ export function PipDieFace({
     </span>
   );
 }
+
+/**
+ * Maritime port / bank anchor icon for the bottom trade trigger button.
+ */
+export function AnchorIcon({ size = 20 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="game-icon"
+    >
+      <circle cx="12" cy="5.5" r="2.2" />
+      <line x1="12" y1="7.7" x2="12" y2="19.5" />
+      <line x1="8.2" y1="11" x2="15.8" y2="11" />
+      <path d="M5.5 14.5 C5.5 18.2 8.4 20 12 20 C15.6 20 18.5 18.2 18.5 14.5" />
+      <polyline points="4.3 15.8 5.5 14 7 15.5" />
+      <polyline points="17 15.5 18.5 14 19.7 15.8" />
+    </svg>
+  );
+}
