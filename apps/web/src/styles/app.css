@@ -762,10 +762,11 @@
 
 .board-sidebar {
   position: absolute;
-  top: 46px;
-  right: 0.75rem;
-  bottom: 0.65rem;
-  width: clamp(264px, 21vw, 310px);
+  top: 44px;
+  right: 0.4rem;
+  bottom: 0.35rem;
+  width: clamp(276px, calc(21vw + 12px), 322px);
+  padding: 6px;
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -1381,7 +1382,7 @@
     calc(100vw - clamp(264px, 21vw, 310px) * 2 - 3.2rem),
     1080px
   );
-  min-width: 560px;
+  min-width: 440px;
   z-index: 25;
   display: flex;
   flex-direction: column;
@@ -1855,7 +1856,7 @@
 @keyframes turnCardBorderPulse {
   0%,
   100% {
-    opacity: 0.35;
+    opacity: 0.22;
   }
   50% {
     opacity: 1;
@@ -1871,21 +1872,26 @@
   flex-shrink: 0;
 }
 
+.dice-card .panel-section-title,
+.dice-card .roll-pill {
+  white-space: nowrap;
+}
+
 .dice-card.is-my-turn-glow {
-  border-color: var(--accent-gold);
+  border-color: #e2a22c;
 }
 
 .dice-card.is-my-turn-glow::after {
   content: "";
   position: absolute;
   inset: -3px;
-  border-radius: calc(var(--radius-md) + 2px);
-  border: 2px solid #eab349;
+  border-radius: calc(var(--radius-md) + 3px);
+  border: 2.5px solid #ffd166;
   box-shadow:
-    0 0 0 3px rgba(234, 179, 73, 0.28),
-    0 0 14px rgba(234, 179, 73, 0.35);
+    0 0 0 3px rgba(255, 209, 102, 0.45),
+    0 0 16px 2px rgba(234, 179, 73, 0.65);
   pointer-events: none;
-  animation: turnCardBorderPulse 2.2s ease-in-out infinite;
+  animation: turnCardBorderPulse 1.8s ease-in-out infinite;
 }
 
 .dice-card .hud-side-head {
@@ -3488,6 +3494,7 @@
   }
 
   .game-topbar {
+    order: 1;
     position: static;
     height: auto;
     flex-wrap: wrap;
@@ -3496,18 +3503,23 @@
   }
 
   .players-strip-grid {
+    order: 2;
     position: static;
+    width: 100%;
+    max-width: none;
   }
 
   .robber-panel {
+    order: 3;
     position: static;
     transform: none;
-    width: auto;
+    width: 100%;
     max-width: none;
     max-height: none;
   }
 
   .board-stage-wrapper {
+    order: 4;
     position: relative;
     height: min(56vh, 460px);
     min-height: 320px;
@@ -3515,31 +3527,41 @@
     overflow: hidden;
   }
 
-  .board-sidebar {
+  .board-award-rack {
+    order: 5;
     position: static;
-    width: 100%;
-    height: auto;
-    overflow-y: visible;
-    pointer-events: auto;
+    flex-wrap: wrap;
   }
 
   .bottom-hud-bar {
+    order: 6;
     position: static;
     left: auto;
     transform: none;
     width: 100%;
+    min-width: 0;
     max-width: none;
+  }
+
+  .board-sidebar {
+    order: 7;
+    position: static;
+    width: 100%;
+    height: auto;
+    padding: 4px;
+    overflow-y: visible;
+    pointer-events: auto;
   }
 
   .players-strip-grid,
   .players-strip-grid.players-count-4,
   .players-strip-grid.players-count-5,
   .players-strip-grid.players-count-6 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 640px) {
   .lobby-columns {
     grid-template-columns: 1fr;
   }

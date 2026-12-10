@@ -1085,13 +1085,6 @@ export function BoardScreen({
           </section>
         )}
 
-        {gameView && (
-          <ActiveTradeOfferCard
-            gameView={gameView}
-            onSendAction={sendGameAction}
-          />
-        )}
-
         <DevCardsPanel
           gameView={gameView}
           isMyTurn={isMyTurn}
@@ -1099,6 +1092,13 @@ export function BoardScreen({
           boardDropZoneRef={boardDropZoneRef}
           onDragStateChange={setDraggedDevCard}
         />
+
+        {gameView && (
+          <ActiveTradeOfferCard
+            gameView={gameView}
+            onSendAction={sendGameAction}
+          />
+        )}
 
         {gameView && (
           <ActionLogDrawer events={gameView.events} visuallyHidden />
