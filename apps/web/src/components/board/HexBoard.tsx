@@ -129,12 +129,12 @@ export function HexBoard({
 
   const computeInitialCamera = useCallback(() => {
     const fitScale = Math.min(
-      1.25,
+      1.42,
       Math.max(
         MIN_ZOOM,
         Math.min(
-          (VIEWPORT_W - 40) / bounds.width,
-          (VIEWPORT_H - 40) / bounds.height,
+          (VIEWPORT_W - 22) / bounds.width,
+          (VIEWPORT_H - 22) / bounds.height,
         ),
       ),
     );
@@ -467,14 +467,6 @@ export function HexBoard({
         role="img"
         aria-label="Tablero hexagonal de Hexia"
       >
-        <rect
-          x="0"
-          y="0"
-          width={VIEWPORT_W}
-          height={VIEWPORT_H}
-          fill="#0c2a3e"
-        />
-
         <g
           ref={worldGroupRef}
           transform={`translate(${camera.x.toFixed(2)}, ${camera.y.toFixed(2)}) scale(${camera.scale.toFixed(4)})`}

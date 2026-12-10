@@ -165,13 +165,13 @@ export function TradePanel({
   };
 
   return (
-    <section className="lobby-card compact-card" data-testid="trade-panel">
-      <div
-        className="room-title-row"
-        style={{ justifyContent: "space-between", marginBottom: "0.5rem" }}
-      >
+    <section
+      className="hud-side-card trade-side-card"
+      data-testid="trade-panel"
+    >
+      <div className="hud-side-head">
         <span className="panel-heading-row">
-          <SectionIcon kind="trade" size={18} />
+          <SectionIcon kind="trade" size={16} />
           <h3 className="panel-section-title">Comercio</h3>
         </span>
         {showTradeForms && (

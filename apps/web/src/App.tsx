@@ -92,46 +92,60 @@ export function App() {
     leaveLocalView();
   }, [leaveLocalView]);
 
+  const isInGame = Boolean(
+    routeCode &&
+      room &&
+      session &&
+      (room.status === "PLAYING" || room.status === "FINISHED") &&
+      room.board,
+  );
+
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <a
-          href="/"
-          className="brand"
-          onClick={(e) => {
-            e.preventDefault();
-            navigateHome();
-          }}
-        >
-          <HexiaEmblem />
-          <div className="brand-text">
-            <h1>Hexia</h1>
-            <p>Juego de mesa hexagonal multijugador</p>
-          </div>
-        </a>
+    <div className={`app-shell ${isInGame ? "is-in-game" : ""}`}>
+      {!isInGame && (
+        <header className="topbar">
+          <a
+            href="/"
+            className="brand"
+            onClick={(e) => {
+              e.preventDefault();
+              navigateHome();
+            }}
+          >
+            <HexiaEmblem />
+            <div className="brand-text">
+              <h1>Hexia</h1>
+              <p>Juego de mesa hexagonal multijugador</p>
+            </div>
+          </a>
 
-        <div
-          className={`server-pill ${
-            serverOnline === true
-              ? "online"
+          <div
+            className={`server-pill ${
+              serverOnline === true
+                ? "online"
+                : serverOnline === false
+                  ? "offline"
+                  : ""
+            }`}
+            data-testid="server-status"
+          >
+            <span className="status-dot" aria-hidden="true" />
+            {serverOnline === true
+              ? `Servidor activo · v${protocolVersion ?? 1}`
               : serverOnline === false
-                ? "offline"
-                : ""
-          }`}
-          data-testid="server-status"
-        >
-          <span className="status-dot" aria-hidden="true" />
-          {serverOnline === true
-            ? `Servidor activo · v${protocolVersion ?? 1}`
-            : serverOnline === false
-              ? "Servidor sin conexión"
-              : "Conectando..."}
-        </div>
-      </header>
+                ? "Servidor sin conexión"
+                : "Conectando..."}
+          </div>
+        </header>
+      )}
 
-      <main className="main-container">
+      <main className={`main-container ${isInGame ? "is-in-game" : ""}`}>
         {error && (
-          <div className="error-banner" role="alert" data-testid="error-banner">
+          <div
+            className={`error-banner ${isInGame ? "is-floating" : ""}`}
+            role="alert"
+            data-testid="error-banner"
+          >
             <span>{error}</span>
             <button
               type="button"
@@ -156,6 +170,7 @@ export function App() {
             gameView={gameView}
             session={session}
             onLeaveRoom={navigateHome}
+            onNavigateHome={navigateHome}
           />
         ) : room && session ? (
           <RoomScreen

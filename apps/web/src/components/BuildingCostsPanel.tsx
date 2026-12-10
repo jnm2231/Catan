@@ -47,9 +47,9 @@ const COST_ITEMS: readonly CostItem[] = [
   },
   {
     key: "settlement",
-    title: "Poblado (+1 PV)",
+    title: "Poblado",
     icon: "settlement",
-    subtitle: "1 Mad. + 1 Arc. + 1 Lan. + 1 Tri.",
+    subtitle: "1 Mad. + 1 Arc. + 1 Lan. + 1 Tri. (+1 PV)",
     formula: [
       { kind: "lumber", count: 1 },
       { kind: "brick", count: 1 },
@@ -60,9 +60,9 @@ const COST_ITEMS: readonly CostItem[] = [
   },
   {
     key: "city",
-    title: "Ciudad (+1 PV)",
+    title: "Ciudad",
     icon: "city",
-    subtitle: "2 Trigo + 3 Mineral",
+    subtitle: "2 Trigo + 3 Mineral (+1 PV)",
     formula: [
       { kind: "grain", count: 2 },
       { kind: "ore", count: 3 },
@@ -71,7 +71,7 @@ const COST_ITEMS: readonly CostItem[] = [
   },
   {
     key: "dev_card",
-    title: "Carta de desarrollo",
+    title: "Desarrollo",
     icon: "dev_card",
     subtitle: "1 Lana + 1 Trigo + 1 Mineral",
     formula: [
@@ -101,19 +101,19 @@ function getPhaseReason(
     gameView.phase === "SETUP_FORWARD" ||
     gameView.phase === "SETUP_REVERSE"
   ) {
-    return "Colocación inicial";
+    return "Colocación";
   }
   if (gameView.phase === "FINISHED") {
-    return "Partida finalizada";
+    return "Finalizada";
   }
   if (!isMyTurn) {
-    return "Espera tu turno";
+    return "Tu turno";
   }
   if (gameView.phase === "PRE_ROLL") {
-    return "Tira los dados";
+    return "Tira dados";
   }
   if (gameView.phase !== "MAIN") {
-    return "No disponible";
+    return "En pausa";
   }
   return null;
 }
@@ -135,9 +135,22 @@ export function BuildingCostsPanel({
 
   return (
     <section
-      className="lobby-card compact-card costs-panel"
+      className="hud-zone hud-zone-build costs-panel"
       data-testid="build-panel"
     >
+      <div className="hud-zone-header">
+        <span className="hud-zone-label">Construcción</span>
+        {buildMode !== "none" && (
+          <button
+            type="button"
+            className="hud-cancel-build-pill"
+            onClick={() => onToggleBuildMode(buildMode)}
+          >
+            Cancelar modo
+          </button>
+        )}
+      </div>
+
       <div className="costs-action-grid">
         {COST_ITEMS.map((item) => {
           const hasResources = gameView
@@ -146,12 +159,14 @@ export function BuildingCostsPanel({
 
           let enabled = false;
           let isActive = false;
-          let availabilityText = "";
-          let ctaLabel = "No disponible";
+          let countNumber = 0;
+          let countTitle = "";
+          let ctaLabel = "Bloqueado";
 
           if (item.key === "dev_card") {
             const deckCount = gameView?.devCardDeckCount ?? 25;
-            availabilityText = `${deckCount} en el mazo`;
+            countNumber = deckCount;
+            countTitle = `${deckCount} en el mazo`;
             enabled = Boolean(gameView?.canBuyDevCard);
             if (enabled) {
               ctaLabel = "Comprar";
@@ -160,7 +175,7 @@ export function BuildingCostsPanel({
             } else if (deckCount <= 0) {
               ctaLabel = "Mazo vacío";
             } else if (!hasResources) {
-              ctaLabel = "Recursos insuficientes";
+              ctaLabel = "Sin recursos";
             }
           } else {
             const supplyCount = meInGame
@@ -174,7 +189,8 @@ export function BuildingCostsPanel({
                 : item.key === "settlement"
                   ? 5
                   : 4;
-            availabilityText = `${supplyCount} disponibles`;
+            countNumber = supplyCount;
+            countTitle = `${supplyCount} disponibles`;
             enabled =
               item.key === "road"
                 ? canBuildRoad
@@ -184,17 +200,19 @@ export function BuildingCostsPanel({
             isActive = buildMode === item.key;
 
             if (isActive) {
-              ctaLabel = "Colocando · Cancelar";
+              ctaLabel = "Cancelar";
             } else if (enabled) {
-              ctaLabel = gameView?.previewTools?.freeBuild ? "Construir gratis" : "Construir";
+              ctaLabel = gameView?.previewTools?.freeBuild
+                ? "Gratis"
+                : "Construir";
             } else if (phaseReason) {
               ctaLabel = phaseReason;
             } else if (supplyCount <= 0) {
               ctaLabel = "Sin piezas";
             } else if (!hasResources && !gameView?.previewTools?.freeBuild) {
-              ctaLabel = "Recursos insuficientes";
+              ctaLabel = "Sin recursos";
             } else {
-              ctaLabel = "Sin huecos legales";
+              ctaLabel = "Sin huecos";
             }
           }
 
@@ -205,6 +223,7 @@ export function BuildingCostsPanel({
               data-testid={item.testId}
               disabled={!enabled}
               aria-pressed={item.key !== "dev_card" ? isActive : undefined}
+              title={`${item.title}: ${item.subtitle} · ${countTitle} (${ctaLabel})`}
               className={`cost-action-card ${enabled ? "is-available" : ""} ${isActive ? "is-active" : ""}`}
               onClick={() => {
                 if (item.key === "dev_card") {
@@ -216,21 +235,19 @@ export function BuildingCostsPanel({
             >
               <div className="cost-action-head">
                 <span className="cost-card-icon">
-                  <BuildingIcon kind={item.icon} size={20} />
+                  <BuildingIcon kind={item.icon} size={17} />
                 </span>
                 <strong className="cost-action-title">{item.title}</strong>
+                <span
+                  className="cost-action-supply"
+                  data-testid={
+                    item.key === "dev_card" ? "dev-deck-count" : undefined
+                  }
+                  title={countTitle}
+                >
+                  {countNumber}
+                </span>
               </div>
-
-              <span
-                className="cost-action-supply"
-                data-testid={
-                  item.key === "dev_card" ? "dev-deck-count" : undefined
-                }
-              >
-                {availabilityText}
-              </span>
-
-              <span className="cost-action-subtitle">{item.subtitle}</span>
 
               <div className="cost-formula" aria-hidden="true">
                 {item.formula.map((group, gIdx) => (
@@ -241,7 +258,7 @@ export function BuildingCostsPanel({
                         <ResourceIcon
                           key={`${group.kind}-${idx}`}
                           kind={group.kind}
-                          size={16}
+                          size={15}
                         />
                       ))}
                     </span>
