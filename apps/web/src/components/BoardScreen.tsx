@@ -1033,7 +1033,7 @@ export function BoardScreen({
               <span>{turnStatusShort}</span>
             </div>
 
-            {isPlayPhase && (
+            {isPlayPhase ? (
               <>
                 <div className="dice-stage">
                   <DiceAnimation
@@ -1065,6 +1065,10 @@ export function BoardScreen({
                   </button>
                 )}
               </>
+            ) : (
+              <div className="dice-setup-placeholder" aria-hidden="true">
+                <SectionIcon kind="dice" size={26} />
+              </div>
             )}
           </section>
         )}

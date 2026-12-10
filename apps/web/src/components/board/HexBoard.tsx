@@ -339,23 +339,85 @@ const InteractiveEdgesLayer = memo(function InteractiveEdgesLayer({
         const isSelected = selection?.kind === "edge" && selection.id === eId;
         const isLegal = legalEdgeSet.has(eId);
         const isHoveredLegal = isLegal && hoveredLegalEdge === eId;
+        const dx = pB.x - pA.x;
+        const dy = pB.y - pA.y;
+        const inset = 0.17;
+        const lx1 = pA.x + dx * inset;
+        const ly1 = pA.y + dy * inset;
+        const lx2 = pB.x - dx * inset;
+        const ly2 = pB.y - dy * inset;
+        const mx = (pA.x + pB.x) / 2;
+        const my = (pA.y + pB.y) / 2;
 
         return (
           <g key={eId} className="board-edge-node">
-            <line
-              className={`edge-hover-visual ${isLegal ? "is-legal" : ""} ${isSelected ? "is-selected" : ""}`}
-              x1={pA.x}
-              y1={pA.y}
-              x2={pB.x}
-              y2={pB.y}
-              stroke={
-                isSelected ? "#ffd166" : isLegal ? "#ffe082" : "#ffffff"
-              }
-              strokeWidth={isLegal ? 8 : isSelected ? 7 : 5}
-              strokeLinecap="round"
-              strokeDasharray={isLegal && !isHoveredLegal ? "6 4" : undefined}
-              pointerEvents="none"
-            />
+            {isLegal && !isHoveredLegal && (
+              <g className="edge-legal-guide" pointerEvents="none">
+                <line
+                  x1={lx1}
+                  y1={ly1}
+                  x2={lx2}
+                  y2={ly2}
+                  stroke="#102a40"
+                  strokeWidth={13.5}
+                  strokeLinecap="round"
+                  opacity={0.88}
+                />
+                <line
+                  x1={lx1}
+                  y1={ly1}
+                  x2={lx2}
+                  y2={ly2}
+                  stroke="#ffd166"
+                  strokeWidth={8.5}
+                  strokeLinecap="round"
+                />
+                <line
+                  x1={lx1}
+                  y1={ly1}
+                  x2={lx2}
+                  y2={ly2}
+                  stroke="#9b2f13"
+                  strokeWidth={2.4}
+                  strokeLinecap="round"
+                  strokeDasharray="4 6"
+                />
+                <circle
+                  cx={mx}
+                  cy={my}
+                  r={4.2}
+                  fill="#fff8e1"
+                  stroke="#9b2f13"
+                  strokeWidth={1.8}
+                />
+              </g>
+            )}
+            {isLegal && isHoveredLegal && (
+              <line
+                x1={lx1}
+                y1={ly1}
+                x2={lx2}
+                y2={ly2}
+                stroke="#102a40"
+                strokeWidth={13}
+                strokeLinecap="round"
+                opacity={0.55}
+                pointerEvents="none"
+              />
+            )}
+            {!isLegal && (
+              <line
+                className={`edge-hover-visual ${isSelected ? "is-selected" : ""}`}
+                x1={pA.x}
+                y1={pA.y}
+                x2={pB.x}
+                y2={pB.y}
+                stroke={isSelected ? "#ffd166" : "#ffffff"}
+                strokeWidth={isSelected ? 7 : 5}
+                strokeLinecap="round"
+                pointerEvents="none"
+              />
+            )}
             {isHoveredLegal && (
               <RoadPiece25D pA={pA} pB={pB} colorHex={viewerColorHex} ghost />
             )}

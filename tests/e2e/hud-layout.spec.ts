@@ -201,6 +201,13 @@ async function assertHudLayoutAtViewport(
   expect(
     rectsOverlap(metrics.bottomRows[0]!, metrics.bottomRows[1]!),
   ).toBe(false);
+
+  // Right sidebar cards keep stable fixed dimensions between Setup and Main phases
+  const turnControlsHeight = await page
+    .getByTestId("turn-controls")
+    .evaluate((el) => el.getBoundingClientRect().height);
+  expect(Math.abs(turnControlsHeight - 198)).toBeLessThanOrEqual(4);
+  expect(Math.abs(metrics.devCardsPanel!.height - 224)).toBeLessThanOrEqual(4);
 }
 
 test.describe("HUD estratégico en partida — Validación multi-resolución", () => {
@@ -243,7 +250,16 @@ test.describe("HUD estratégico en partida — Validación multi-resolución", (
         await expect(page.getByTestId("board-screen")).toBeVisible();
       }
 
-      await placeNextSetupTurn(p1!);
+      await p1!.locator('[data-legal-vertex="true"]').first().click({ force: true });
+      await expect(p1!.locator('[data-legal-edge="true"]').first()).toBeAttached();
+      if (captureScreenshots) {
+        await p1!.setViewportSize({ width: 1366, height: 768 });
+        await p1!.waitForTimeout(100);
+        await p1!.screenshot({
+          path: `${SCREENSHOT_DIR}/hud-legal-roads-1366x768.png`,
+        });
+      }
+      await p1!.locator('[data-legal-edge="true"]').first().click({ force: true });
       await placeNextSetupTurn(p2!);
       await placeNextSetupTurn(p3!);
       await placeNextSetupTurn(p3!);
