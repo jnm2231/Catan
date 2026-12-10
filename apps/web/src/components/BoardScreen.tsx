@@ -25,6 +25,7 @@ import type { StoredRoomSession } from "../lib/session-storage.js";
 import { isSoundEnabled, setSoundEnabled } from "../lib/sound.js";
 import { useRoomStore } from "../store/useRoomStore.js";
 import { ActionLogDrawer } from "./ActionLogDrawer.js";
+import { BoardAwardCards } from "./BoardAwardCards.js";
 import { BuildingCostsPanel } from "./BuildingCostsPanel.js";
 import {
   DevCardsPanel,
@@ -860,17 +861,17 @@ export function BoardScreen({
                     {p.hasLongestRoad && (
                       <span
                         className="award-badge award-road"
-                        title="Gran Ruta Comercial"
+                        title={`Gran Ruta Comercial · ${p.roadLength} tramos · +2 puntos de victoria`}
                       >
-                        Ruta +2
+                        Gran Ruta +2
                       </span>
                     )}
                     {p.hasLargestArmy && (
                       <span
                         className="award-badge award-army"
-                        title="Gran Ejército"
+                        title={`Gran Ejército · ${p.knightsPlayed} caballeros jugados · +2 puntos de victoria`}
                       >
-                        Ejército +2
+                        Gran Ejército +2
                       </span>
                     )}
                   </span>
@@ -929,6 +930,7 @@ export function BoardScreen({
             onPlaceFreeRoad={handlePlaceFreeRoad}
             onRegisterBridge={registerHexBridge}
           />
+          {gameView && <BoardAwardCards view={gameView} />}
           {draggedDevCard && (
             <div
               className={`board-drop-overlay ${
