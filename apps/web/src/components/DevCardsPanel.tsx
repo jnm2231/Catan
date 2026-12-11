@@ -26,6 +26,8 @@ export interface DraggedDevCardState {
 }
 
 interface DevCardsPanelProps {
+  hidden?: boolean;
+  onClose?: (() => void) | undefined;
   gameView: PlayerViewDto | null;
   isMyTurn: boolean;
   onSendAction: (action: GameActionDto) => void;
@@ -75,6 +77,8 @@ function isPointInsideRect(
 }
 
 export function DevCardsPanel({
+  hidden,
+  onClose,
   gameView,
   isMyTurn,
   onSendAction,
@@ -129,11 +133,11 @@ export function DevCardsPanel({
   }, []);
 
   useEffect(() => {
-    if (selectedStackKey && !selectedStack) {
+    if (selectedStackKey && (hidden || !selectedStack)) {
       setSelectedStackKey(null);
       setDragTriggeredModal(false);
     }
-  }, [selectedStackKey, selectedStack]);
+  }, [hidden, selectedStackKey, selectedStack]);
 
   useEffect(() => {
     if (!selectedStack) {
@@ -258,6 +262,7 @@ export function DevCardsPanel({
   const handlePlayAction = (action: GameActionDto) => {
     onSendAction(action);
     handleCloseModal();
+    onClose?.();
   };
 
   const handleStackClick = (stackKey: string) => {
@@ -272,7 +277,7 @@ export function DevCardsPanel({
     event: ReactPointerEvent<HTMLButtonElement>,
     stack: DevCardStack,
   ) => {
-    if (event.button !== 0 || !stack.status.playable) {
+    if (onClose || event.button !== 0 || !stack.status.playable) {
       return;
     }
     updateDragSession({
@@ -295,6 +300,8 @@ export function DevCardsPanel({
     <section
       className="hud-side-card dev-hand-panel"
       data-testid="dev-cards-panel"
+      id="development-hand"
+      hidden={hidden}
     >
       <div className="hud-side-head">
         <span className="panel-heading-row">
@@ -305,6 +312,11 @@ export function DevCardsPanel({
           {cards.length}
           {myKnightsPlayed > 0 ? ` · ${myKnightsPlayed}C` : ""}
         </span>
+        {onClose && (
+          <button type="button" className="btn btn-outline btn-xs" onClick={onClose}>
+            Cerrar
+          </button>
+        )}
       </div>
 
       {stacks.length === 0 ? (
@@ -312,7 +324,7 @@ export function DevCardsPanel({
           <span>Sin cartas</span>
         </div>
       ) : (
-        <div className="dev-portrait-grid" role="list">
+        <div className="dev-portrait-grid" role={onClose ? undefined : "list"}>
           {stacks.map((stack) => {
             const bucketClass =
               stack.bucket === "playable"
@@ -328,7 +340,7 @@ export function DevCardsPanel({
               <button
                 key={stack.key}
                 type="button"
-                role="listitem"
+                role={onClose ? undefined : "listitem"}
                 data-testid={
                   stack.bucket === "played"
                     ? "dev-card-knight-played"

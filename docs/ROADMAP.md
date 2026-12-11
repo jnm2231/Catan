@@ -35,6 +35,7 @@ Seguimiento oficial de fases e hitos. Un hito solo se marca como completado (`[x
 
 - [ ] **Hito 13 — Robustez multijugador** (reconexiones en cualquier fase, idempotencia, revisiones, rate limiting, caducidad, migraciones de estado).
 - [ ] **Hito 14 — Pulido gráfico y experiencia de usuario** (ilustraciones y piezas 2.5D finales, animaciones, sonidos opcionales, chat sencillo, accesibilidad, rendimiento <300 KB gzip / ~60 FPS / 1366×768).
+  - HUD táctil de partida en vertical y horizontal, con controles contextuales, mano privada bajo demanda y adaptación a las áreas seguras del navegador.
 - [ ] **Hito 15 — Publicación de la versión 1.0** (batería completa 3–6p, auditoría básica, despliegue y etiqueta `v1.0.0`).
 
 ## Fase VI — Expansión Navegantes

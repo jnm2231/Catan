@@ -60,7 +60,7 @@ export function DiceAnimation({ lastRoll, diceAnim }: DiceAnimationProps) {
 
   if (!lastRoll) {
     return (
-      <div
+      <span
         className="dice-readout is-unrolled"
         data-testid="dice-readout"
         data-dice-animating="false"
@@ -73,7 +73,7 @@ export function DiceAnimation({ lastRoll, diceAnim }: DiceAnimationProps) {
         </span>
         <span className="dice-equals dice-equals-unrolled" aria-hidden="true" />
         <span className="dice-total-box is-unrolled">—</span>
-      </div>
+      </span>
     );
   }
 
@@ -87,7 +87,7 @@ export function DiceAnimation({ lastRoll, diceAnim }: DiceAnimationProps) {
     : lastRoll.die2;
 
   return (
-    <div
+    <span
       className={`dice-readout ${isRolling ? "is-rolling" : ""} ${
         isSettled ? "is-settled" : ""
       }`}
@@ -115,6 +115,6 @@ export function DiceAnimation({ lastRoll, diceAnim }: DiceAnimationProps) {
       >
         {lastRoll.total}
       </span>
-    </div>
+    </span>
   );
 }

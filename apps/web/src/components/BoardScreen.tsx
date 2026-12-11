@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import {
   type EdgeId,
@@ -83,6 +84,19 @@ const RESOURCE_ORDER = [
   { key: "ore", short: "Min", label: "Mineral" },
 ] as const;
 
+const MOBILE_HUD_QUERY =
+  "(max-width: 700px), (max-width: 1023px) and (max-height: 520px), (max-width: 1180px) and (pointer: coarse)";
+
+function subscribeToMobileHud(onChange: () => void) {
+  const media = window.matchMedia(MOBILE_HUD_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+function isMobileHud() {
+  return window.matchMedia(MOBILE_HUD_QUERY).matches;
+}
+
 function asPlayerColor(value: string | undefined): PlayerColor {
   switch (value) {
     case "terracotta":
@@ -105,6 +119,13 @@ export function BoardScreen({
   onLeaveRoom,
   onNavigateHome,
 }: BoardScreenProps) {
+  const mobileHud = useSyncExternalStore(subscribeToMobileHud, isMobileHud);
+  const [showCards, setShowCards] = useState(false);
+  const [rollPending, setRollPending] = useState(false);
+  const rollPendingRef = useRef(false);
+  const cardsButtonRef = useRef<HTMLButtonElement | null>(null);
+  const boardPageRef = useRef<HTMLDivElement | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
   const [selection, setSelection] = useState<BoardSelection>(null);
   const [buildMode, setBuildMode] = useState<BuildMode>("none");
   const [tradeDrawer, setTradeDrawer] = useState<TradeDrawerState>(null);
@@ -138,6 +159,7 @@ export function BoardScreen({
   const anim = useAnimationManager(gameView, animMode, hexBridgeRef);
 
   const wsState = useRoomStore((s) => s.wsState);
+  const actionError = useRoomStore((s) => s.error);
   const sendGameAction = useRoomStore((s) => s.sendGameAction);
   const returnToLobby = useRoomStore((s) => s.returnToLobby);
   const leaveRoomPermanently = useRoomStore((s) => s.leaveRoomPermanently);
@@ -214,15 +236,49 @@ export function BoardScreen({
   }, [gameView]);
 
   useEffect(() => {
+    if (gameView?.phase === "DISCARD" || gameView?.phase === "FINISHED") {
+      setShowCards(false);
+    }
+  }, [gameView?.phase]);
+
+  useEffect(() => {
     if (gameView?.phase !== "FINISHED") {
       setHideVictoryOverlay(false);
     }
   }, [gameView?.phase]);
 
+  useEffect(() => {
+    const syncFullscreen = () => {
+      setFullscreen(document.fullscreenElement === boardPageRef.current);
+    };
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
+
+  const closeCards = useCallback(() => {
+    setShowCards(false);
+    cardsButtonRef.current?.focus();
+  }, []);
+
+  const toggleTrade = (next: NonNullable<TradeDrawerState>) => {
+    setShowCards(false);
+    setTradeDrawer((current) => {
+      if (
+        current?.kind === next.kind &&
+        (next.kind === "bank" ||
+          (current.kind === "player" &&
+            current.targetPlayerId === next.targetPlayerId))
+      ) {
+        return null;
+      }
+      return next;
+    });
+  };
+
   const hasOpenHeaderPopover = showSettings || showInfoHelp || showDevTools;
 
   useEffect(() => {
-    if (!hasOpenHeaderPopover && tradeDrawer === null) {
+    if (!hasOpenHeaderPopover && tradeDrawer === null && !showCards) {
       return;
     }
     const handlePointerDown = (event: MouseEvent) => {
@@ -255,6 +311,7 @@ export function BoardScreen({
         setShowInfoHelp(false);
         setShowDevTools(false);
         setTradeDrawer(null);
+        if (showCards) closeCards();
       }
     };
     window.addEventListener("mousedown", handlePointerDown);
@@ -269,6 +326,8 @@ export function BoardScreen({
     showInfoHelp,
     showDevTools,
     tradeDrawer,
+    showCards,
+    closeCards,
   ]);
 
   const handleToggleSound = () => {
@@ -301,13 +360,10 @@ export function BoardScreen({
     [sendGameAction],
   );
 
-  const handleRollDice = useCallback(() => {
-    sendGameAction({ type: "ROLL_DICE" });
-  }, [sendGameAction]);
-
   const handleEndTurn = useCallback(() => {
     setBuildMode("none");
     setTradeDrawer(null);
+    setShowCards(false);
     sendGameAction({ type: "END_TURN" });
   }, [sendGameAction]);
 
@@ -424,6 +480,28 @@ export function BoardScreen({
     gameView.phase !== "SETUP_FORWARD" &&
     gameView.phase !== "SETUP_REVERSE";
   const canRoll = Boolean(isMyTurn && gameView?.phase === "PRE_ROLL");
+  const turnNumber = gameView?.turnNumber;
+  const rollAllowed = canRoll && wsState === "connected";
+
+  useEffect(() => {
+    rollPendingRef.current = false;
+    setRollPending(false);
+  }, [rollAllowed, turnNumber]);
+
+  useEffect(() => {
+    if (actionError) {
+      rollPendingRef.current = false;
+      setRollPending(false);
+    }
+  }, [actionError]);
+
+  const handleRollDice = () => {
+    if (!rollAllowed || rollPendingRef.current) return;
+    rollPendingRef.current = true;
+    setRollPending(true);
+    sendGameAction({ type: "ROLL_DICE" });
+  };
+
   const canEndTurn = Boolean(isMyTurn && gameView?.phase === "MAIN");
   const canBuildRoad = Boolean(
     isMyTurn &&
@@ -441,7 +519,10 @@ export function BoardScreen({
       (gameView.legalCityVertices.length ?? 0) > 0,
   );
   const canOpenTradeDock = Boolean(
-    gameView && isPlayPhase && gameView.phase !== "FINISHED",
+    gameView &&
+      isPlayPhase &&
+      gameView.phase !== "FINISHED" &&
+      (!mobileHud || gameView.phase !== "DISCARD"),
   );
 
   const standings = useMemo(() => {
@@ -487,9 +568,31 @@ export function BoardScreen({
     anim.displayedResources.grain +
     anim.displayedResources.ore;
 
+  const roomActions = (
+    <>
+      {isHost && (
+        <button
+          type="button"
+          className="btn btn-outline btn-xs game-top-btn"
+          onClick={returnToLobby}
+        >
+          Volver al lobby
+        </button>
+      )}
+      <button
+        type="button"
+        className="btn btn-danger-outline btn-xs game-top-btn"
+        onClick={handleLeave}
+      >
+        Salir
+      </button>
+    </>
+  );
+
   return (
     <div
-      className="board-page"
+      className={mobileHud ? "board-page is-mobile-hud" : "board-page"}
+      ref={boardPageRef}
       data-testid="board-screen"
       data-hud-scale={hudScale}
       style={{ "--hud-scale": HUD_SCALE_VALUES[hudScale] } as CSSProperties}
@@ -519,6 +622,7 @@ export function BoardScreen({
           onMoveRobber={handleMoveRobber}
           onPlaceFreeRoad={handlePlaceFreeRoad}
           onRegisterBridge={registerHexBridge}
+          showRecenter={mobileHud}
         />
         {draggedDevCard && (
           <div
@@ -576,7 +680,7 @@ export function BoardScreen({
 
           <button
             type="button"
-            className="btn btn-outline btn-xs game-top-btn"
+            className="btn btn-outline btn-xs game-top-btn desktop-sound-toggle"
             data-testid="sound-toggle-btn"
             onClick={handleToggleSound}
             aria-pressed={soundOn}
@@ -634,7 +738,7 @@ export function BoardScreen({
                     </button>
                   </div>
                 </div>
-                <div className="settings-section">
+                <div className="settings-section desktop-hud-scale">
                   <span className="settings-label">Tamaño del HUD</span>
                   <div className="settings-scale-group">
                     <button
@@ -679,6 +783,25 @@ export function BoardScreen({
                   />
                   <span>Efectos de sonido</span>
                 </label>
+                {mobileHud && (
+                  <div className="mobile-settings-actions">
+                    {document.fullscreenEnabled && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-xs game-top-btn"
+                        onClick={() => {
+                          const operation = fullscreen
+                            ? document.exitFullscreen()
+                            : boardPageRef.current?.requestFullscreen();
+                          void operation?.catch(() => setFullscreen(false));
+                        }}
+                      >
+                        {fullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
+                      </button>
+                    )}
+                    {roomActions}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -868,22 +991,7 @@ export function BoardScreen({
             </div>
           )}
 
-          {isHost && (
-            <button
-              type="button"
-              className="btn btn-outline btn-xs game-top-btn"
-              onClick={returnToLobby}
-            >
-              Volver al lobby
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn btn-danger-outline btn-xs game-top-btn"
-            onClick={handleLeave}
-          >
-            Salir
-          </button>
+          {!mobileHud && roomActions}
         </div>
       </header>
 
@@ -1004,12 +1112,7 @@ export function BoardScreen({
                       disabled={!canOpenTradeDock}
                       className={`player-trade-btn ${isTradeSelected ? "is-active" : ""}`}
                       onClick={() =>
-                        setTradeDrawer((curr) =>
-                          curr?.kind === "player" &&
-                          curr.targetPlayerId === "all"
-                            ? null
-                            : { kind: "player", targetPlayerId: "all" },
-                        )
+                        toggleTrade({ kind: "player", targetPlayerId: "all" })
                       }
                     >
                       Oferta general
@@ -1021,12 +1124,7 @@ export function BoardScreen({
                       disabled={!canOpenTradeDock}
                       className={`player-trade-btn ${isTradeSelected ? "is-active" : ""}`}
                       onClick={() =>
-                        setTradeDrawer((curr) =>
-                          curr?.kind === "player" &&
-                          curr.targetPlayerId === p.playerId
-                            ? null
-                            : { kind: "player", targetPlayerId: p.playerId },
-                        )
+                        toggleTrade({ kind: "player", targetPlayerId: p.playerId })
                       }
                     >
                       Comerciar
@@ -1058,47 +1156,65 @@ export function BoardScreen({
             }`}
             data-testid="turn-controls"
           >
-            <div className="hud-side-head">
-              <span className="panel-heading-row">
-                <SectionIcon kind="dice" size={16} />
-                <h3 className="panel-section-title">Dados y turno</h3>
-              </span>
-              <div className="hud-turn-meta">
-                <span className="roll-pill">Turno {gameView.turnNumber}</span>
+            <div className="game-turn-readout">
+              <div className="hud-side-head">
+                <span className="panel-heading-row">
+                  <SectionIcon kind="dice" size={16} />
+                  <h3 className="panel-section-title">Dados y turno</h3>
+                </span>
+                <div className="hud-turn-meta">
+                  <span className="roll-pill">Turno {gameView.turnNumber}</span>
+                </div>
               </div>
-            </div>
 
-            <div
-              className={`sidebar-turn-status ${isMyTurn && gameView.phase !== "FINISHED" ? "is-my-turn" : ""}`}
-              data-testid="turn-banner"
-            >
-              {activePlayer && (
-                <PlayerColorSymbol
-                  color={asPlayerColor(activePlayer.color)}
-                  size={15}
-                />
+              <div
+                className={`sidebar-turn-status ${isMyTurn && gameView.phase !== "FINISHED" ? "is-my-turn" : ""}`}
+                data-testid="turn-banner"
+              >
+                {activePlayer && (
+                  <PlayerColorSymbol
+                    color={asPlayerColor(activePlayer.color)}
+                    size={15}
+                  />
+                )}
+                <span>{turnStatusShort}</span>
+              </div>
+
+              {mobileHud && gameView.phase === "PRE_ROLL" ? (
+                <button
+                  type="button"
+                  className="dice-stage mobile-dice-button"
+                  data-testid="roll-dice-btn"
+                  aria-label="Tirar dados"
+                  disabled={!rollAllowed || rollPending}
+                  onClick={handleRollDice}
+                >
+                  <DiceAnimation
+                    lastRoll={gameView.lastRoll}
+                    diceAnim={anim.diceAnim}
+                  />
+                </button>
+              ) : (
+                <div className="dice-stage">
+                  <DiceAnimation
+                    lastRoll={gameView.lastRoll}
+                    diceAnim={anim.diceAnim}
+                  />
+                </div>
               )}
-              <span>{turnStatusShort}</span>
             </div>
 
-            <div className="dice-stage">
-              <DiceAnimation
-                lastRoll={gameView.lastRoll}
-                diceAnim={anim.diceAnim}
-              />
-            </div>
-
-            {isPlayPhase && gameView.phase === "PRE_ROLL" ? (
+            {!mobileHud && isPlayPhase && gameView.phase === "PRE_ROLL" ? (
               <button
                 type="button"
                 className="btn btn-primary btn-sm dice-cta-btn"
                 data-testid="roll-dice-btn"
-                disabled={!canRoll}
+                disabled={!rollAllowed || rollPending}
                 onClick={handleRollDice}
               >
                 Tirar dados
               </button>
-            ) : isPlayPhase && gameView.phase === "MAIN" ? (
+            ) : mobileHud || (isPlayPhase && gameView.phase === "MAIN") ? (
               <button
                 type="button"
                 className="btn btn-secondary btn-sm dice-cta-btn"
@@ -1122,7 +1238,26 @@ export function BoardScreen({
           </section>
         )}
 
+        {mobileHud && (
+          <button
+            type="button"
+            className="btn btn-outline mobile-cards-button"
+            ref={cardsButtonRef}
+            data-testid="open-dev-cards-btn"
+            disabled={gameView?.phase === "DISCARD"}
+            aria-expanded={showCards}
+            aria-controls="development-hand"
+            onClick={() => {
+              setTradeDrawer(null);
+              setShowCards((open) => !open);
+            }}
+          >
+            Mis cartas{gameView ? ` (${gameView.myDevCards.length})` : ""}
+          </button>
+        )}
         <DevCardsPanel
+          hidden={mobileHud && !showCards}
+          onClose={mobileHud ? closeCards : undefined}
           gameView={gameView}
           isMyTurn={isMyTurn}
           onSendAction={sendGameAction}
@@ -1201,34 +1336,36 @@ export function BoardScreen({
           </div>
 
           <div className="resource-bank-grid">
-            {RESOURCE_ORDER.map((res) => {
-              const resBadges = anim.spendBadges.filter(
-                (b) => b.resource === res.key,
-              );
-              const pulseKey = anim.resourcePulses[res.key];
-              const hasSpend = resBadges.some((b) => b.delta < 0);
-              const hasGain = resBadges.some((b) => b.delta > 0);
-              return (
-                <div
-                  key={res.key}
-                  className={`resource-chip resource-bar-card res-${res.key} ${
-                    hasSpend ? "is-spending" : ""
-                  } ${hasGain ? "is-gaining" : ""}`}
-                  data-testid={`my-resource-${res.key}`}
-                  title={res.label}
-                >
-                  <div className="resource-bar-top">
-                    <ResourceIcon kind={res.key} size={22} />
-                    <CounterAnimation
-                      value={anim.displayedResources[res.key]}
-                      pulseKey={pulseKey ?? 0}
-                      badges={resBadges}
-                    />
+            <div className="resource-cards">
+              {RESOURCE_ORDER.map((res) => {
+                const resBadges = anim.spendBadges.filter(
+                  (b) => b.resource === res.key,
+                );
+                const pulseKey = anim.resourcePulses[res.key];
+                const hasSpend = resBadges.some((b) => b.delta < 0);
+                const hasGain = resBadges.some((b) => b.delta > 0);
+                return (
+                  <div
+                    key={res.key}
+                    className={`resource-chip resource-bar-card res-${res.key} ${
+                      hasSpend ? "is-spending" : ""
+                    } ${hasGain ? "is-gaining" : ""}`}
+                    data-testid={`my-resource-${res.key}`}
+                    title={res.label}
+                  >
+                    <div className="resource-bar-top">
+                      <ResourceIcon kind={res.key} size={22} />
+                      <CounterAnimation
+                        value={anim.displayedResources[res.key]}
+                        pulseKey={pulseKey ?? 0}
+                        badges={resBadges}
+                      />
+                    </div>
+                    <span className="resource-bar-name">{res.label}</span>
                   </div>
-                  <span className="resource-bar-name">{res.label}</span>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
 
             <button
               type="button"
@@ -1239,17 +1376,26 @@ export function BoardScreen({
                 tradeDrawer?.kind === "bank" ? "is-open" : ""
               }`}
               title="Banco / Puertos"
-              onClick={() =>
-                setTradeDrawer((curr) =>
-                  curr?.kind === "bank" ? null : { kind: "bank" },
-                )
-              }
+              onClick={() => toggleTrade({ kind: "bank" })}
             >
               <AnchorIcon size={20} />
               <span className="bank-trade-label">Banco</span>
             </button>
           </div>
         </section>
+
+        {mobileHud && (
+          <button
+            type="button"
+            data-testid="mobile-trade-btn"
+            className="btn btn-outline mobile-trade-button"
+            aria-expanded={tradeDrawer?.kind === "player" && tradeDrawer.targetPlayerId === "all"}
+            disabled={!canOpenTradeDock}
+            onClick={() => toggleTrade({ kind: "player", targetPlayerId: "all" })}
+          >
+            Comercio
+          </button>
+        )}
 
         <BuildingCostsPanel
           gameView={gameView}

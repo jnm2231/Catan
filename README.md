@@ -110,20 +110,15 @@ Este comando arranca automáticamente:
 
 ## Cómo probar lo nuevo
 
-> *Esta sección se actualiza en cada iteración para probar funcionalmente las novedades de la versión más reciente.*
+### Interfaz de partida en móvil
 
-### Rediseño V3, iconos clásicos y sistema de animaciones fluidas
+1. Ejecuta `pnpm dev`, abre [http://localhost:5173](http://localhost:5173) y crea una partida con tres perfiles de navegador independientes. Usa un móvil o la emulación táctil del navegador para el anfitrión y al menos un invitado.
+2. **Vertical**. Desliza la franja de jugadores si no caben todas las fichas. Abre el comercio directo desde la ficha de un rival. Debajo del tablero, consulta los cinco recursos y los cuatro costes de construcción, abre **Banco**, **Comercio** o **Mis cartas** y usa **Terminar turno** al pie.
+3. **Horizontal**. Comprueba las fichas a la izquierda, los recursos, los costes y el banco abajo al centro, y los dados, **Terminar turno** y **Mis cartas** a la derecha. La oferta general sigue en tu ficha.
+4. Arrastra y pellizca el tablero y pulsa **Recentrar tablero** para volver al encuadre inicial. Toca los dados en la fase de tirada de tu turno. Abre una carta de desarrollo y usa su acción cuando esté disponible. Gira el móvil con un panel abierto para comprobar que conservas la partida.
+5. Comprueba que los avisos del ladrón y los descartes aparecen cuando corresponda, y que cada galardón aparece en la ficha de su propietario. **Ajustes** permite cambiar las animaciones y el sonido, y ofrece pantalla completa si el navegador la admite.
 
-1. Arranca en local con `pnpm dev` (o abre el despliegue público en `https://hexia-catan.juannicolasmiro.workers.dev`) y entra en [http://localhost:5173](http://localhost:5173) con **3 ventanas independientes** (`Alicia`, `Bruno` y `Clara`).
-2. **Distribución V3 y nueva iconografía**:
-   - Arriba verás la franja horizontal con los jugadores, sus PV, cartas y bonificaciones (**Ruta +2** / **Ejército +2**).
-   - Debajo del tablero aparecen tu **barra horizontal de recursos** (con iconos ilustrados de troncos, ladrillo 3D, lana, trigo y mineral) y el **panel interactivo de costes**, desde el que puedes pulsar directamente para construir **Camino**, **Poblado**, **Ciudad** o comprar una **Carta de desarrollo**.
-   - En la columna derecha dispones de **Dados**, tu mano física horizontal de **Mis cartas de desarrollo** (púlsalas para ampliarlas y jugarlas), **Comercio** y la franja **Historial** desplegable hacia arriba (`Ampliar ↗`) sin mover el tablero.
-3. **Animaciones sincronizadas en tiempo real**:
-   - Al pulsar **Tirar dados**, todos los jugadores ven rodar los dados con sonido de mesa; al detenerse, las losetas productoras se iluminan y los recursos producidos (**1** por poblado, **2** escalonados por ciudad) vuelan siguiendo trayectorias curvas Bézier hacia tu barra de recursos o hacia las tarjetas superiores de los rivales.
-   - Al construir, las piezas rebotan con un pulso en el tablero; al comprar cartas de desarrollo vuelan a tu mano; y el ladrón se desliza de la loseta de origen a la nueva tanto con `7` como con **Caballero**.
-4. **Ajustes de rendimiento y accesibilidad**:
-   - Pulsa **Ajustes** en la barra superior de la partida para cambiar en vivo entre animaciones **Completas**, **Reducidas** o **Desactivadas** y activar o silenciar los efectos de sonido.
+La regresión móvil básica se ejecuta con `pnpm test:e2e tests/e2e/mobile-hud.spec.ts` después de `pnpm build`. Para verificar además las transacciones, cartas, descartes y galardones, inicia el Worker local con `pnpm --filter @catan/worker dev --var APP_ENV:preview` y ejecuta la misma prueba con la variable de entorno `HEXIA_E2E_PREVIEW=1`.
 
 ### 3.3. Acceder desde otros dispositivos de la misma red Wi-Fi
 Si quieres probar desde un móvil u otro ordenador conectado a la misma red local:

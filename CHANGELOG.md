@@ -5,6 +5,7 @@ Todos los cambios relevantes del proyecto se documentan en este archivo siguiend
 ## [Unreleased]
 
 ### Added
+- Interfaz táctil de partida adaptada a vertical y horizontal, con gestos y recentrado del tablero, recursos y costes a la vista, tirada sobre los dados y paneles temporales para el comercio y la mano privada.
 - **Rediseño visual V3 y sistema de animaciones en cliente**:
   - Nueva distribución **V3** en `BoardScreen`: franja horizontal superior de jugadores, panel interactivo de construcción desde costes (`BuildingCostsPanel`), mano física de cartas de desarrollo con modal ampliado (`DevCardsPanel`) e historial desplegable flotante (`ActionLogDrawer`).
   - Iconografía ilustrada original estilo clásico (`GameIcons`) y carteles `3:1` limpios sin icono de brújula en `PortAsset`.

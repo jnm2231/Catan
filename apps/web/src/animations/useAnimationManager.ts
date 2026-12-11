@@ -510,7 +510,9 @@ export function useAnimationManager(
     // 6. Development card draw flight (cost deck -> local hand) & opponent pulse
     if (diff.viewerBoughtDevCard) {
       const startPoint = getElementCenter('[data-testid="buy-dev-card-btn"]');
-      const endPoint = getElementCenter('[data-testid="dev-cards-panel"]');
+      const endPoint =
+        getElementCenter('[data-testid="dev-cards-panel"]') ??
+        getElementCenter('[data-testid="open-dev-cards-btn"]');
       if (startPoint && endPoint) {
         const cardId = `card-draw-${diff.revision}-${nextSeq()}`;
         setCardDraws((prev) => [

@@ -57,3 +57,7 @@ El sistema de animaciones es 100 % visual y reactivo a diferencias entre instant
 - **`diffGameSnapshots` y `useAnimationManager`** (`apps/web/src/animations/`): comparan revisiones incrementales del servidor (`revision > lastRevision`), suprimiendo repeticiones en reconexiones o mensajes duplicados y separando deltas visuales temporales (`pendingViewerDelta`, `pendingPlayerDelta`) de `gameView` para actualizar los contadores al impacto.
 - **Puente SVG → HTML**: `HexBoard` expone un bridge basado en `getScreenCTM()` para convertir centros de loseta al viewport independientemente de zoom, pan o tamaño de ventana.
 - **Rendimiento y accesibilidad**: animaciones compuestas sobre `transform` y `opacity` mediante CSS y bucles `requestAnimationFrame` bajo demanda (inactivos cuando no hay vuelos), más selector de preferencias en cliente (`Completas`, `Reducidas`, `Desactivadas`) respetando `prefers-reduced-motion`.
+
+## 7. Interfaz de partida adaptable
+
+El HUD móvil y el de escritorio comparten la vista autoritativa y los controles de partida de `BoardScreen`. La distribución cambia con el tamaño y la orientación del viewport. El SVG se mantiene montado y conserva la cámara al rotar. Los gestos de puntero actualizan esa cámara local y los paneles temporales reutilizan la mano privada y los flujos de comercio existentes.

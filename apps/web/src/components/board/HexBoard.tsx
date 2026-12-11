@@ -68,6 +68,7 @@ interface HexBoardProps {
   onBuildCity?: (vertexId: VertexId) => void;
   onMoveRobber?: (hexId: HexId) => void;
   onPlaceFreeRoad?: (edgeId: EdgeId) => void;
+  showRecenter?: boolean;
   onRegisterBridge?: (bridge: HexScreenBridge | null) => void;
 }
 
@@ -742,6 +743,7 @@ export const HexBoard = memo(function HexBoard({
   onMoveRobber,
   onPlaceFreeRoad,
   onRegisterBridge,
+  showRecenter = false,
 }: HexBoardProps) {
   const boardKey = `${board.layoutId}:${board.seed}:${board.generationMode}:${board.hexes.length}:${board.ports.length}:${board.hexes.map((h) => `${h.terrain[0] ?? ""}${h.numberToken ?? ""}`).join(",")}`;
 
@@ -843,6 +845,17 @@ export const HexBoard = memo(function HexBoard({
     }
   }, [boardKey, computeInitialCamera, applyCameraDom]);
 
+  const touchPointers = useRef(new Map<number, Point2D>());
+  const touchMoved = useRef(false);
+
+  const recenter = () => {
+    touchPointers.current.clear();
+    touchMoved.current = false;
+    const nextCam = computeInitialCamera();
+    cameraRef.current = nextCam;
+    applyCameraDom(nextCam);
+  };
+
   const dragStateRef = useRef<{
     pointerId: number;
     startX: number;
@@ -936,6 +949,14 @@ export const HexBoard = memo(function HexBoard({
     if (event.button !== 0) {
       return;
     }
+    const touches = touchPointers.current;
+    if (touches.size === 0) touchMoved.current = false;
+
+    if (event.pointerType === "touch") {
+      touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (touches.size > 1) touchMoved.current = true;
+      return;
+    }
     const svg = svgRef.current;
     if (!svg) {
       return;
@@ -956,7 +977,53 @@ export const HexBoard = memo(function HexBoard({
     };
   };
 
+  const handleTouchMove = (event: PointerEvent<SVGSVGElement>) => {
+    const touches = touchPointers.current;
+    const [first, second] = touches.keys();
+    const previous = touches.get(event.pointerId);
+    const matrix = event.currentTarget.getScreenCTM()?.inverse();
+    if (!previous || !matrix || (event.pointerId !== first && event.pointerId !== second)) {
+      return;
+    }
+
+    const next = { x: event.clientX, y: event.clientY };
+    if (!touchMoved.current && Math.hypot(next.x - previous.x, next.y - previous.y) <= 5) {
+      return;
+    }
+
+    const otherId = event.pointerId === first ? second : first;
+    const other = otherId === undefined ? undefined : touches.get(otherId);
+    const previousCenter = other
+      ? new DOMPoint((previous.x + other.x) / 2, (previous.y + other.y) / 2)
+      : new DOMPoint(previous.x, previous.y);
+    const nextCenter = other
+      ? new DOMPoint((next.x + other.x) / 2, (next.y + other.y) / 2)
+      : new DOMPoint(next.x, next.y);
+    const pivot = previousCenter.matrixTransform(matrix);
+    const destination = nextCenter.matrixTransform(matrix);
+
+    if (other) {
+      const previousDistance = Math.hypot(previous.x - other.x, previous.y - other.y);
+      const nextDistance = Math.hypot(next.x - other.x, next.y - other.y);
+      if (previousDistance > 0 && nextDistance > 0) {
+        zoomByFactor(nextDistance / previousDistance, pivot.x, pivot.y);
+      }
+    }
+    cameraRef.current = {
+      ...cameraRef.current,
+      x: cameraRef.current.x + destination.x - pivot.x,
+      y: cameraRef.current.y + destination.y - pivot.y,
+    };
+    touches.set(event.pointerId, next);
+    touchMoved.current = true;
+    scheduleCameraApply();
+  };
+
   const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
+    if (event.pointerType === "touch") {
+      handleTouchMove(event);
+      return;
+    }
     const drag = dragStateRef.current;
     if (!drag || drag.pointerId !== event.pointerId) {
       return;
@@ -975,7 +1042,8 @@ export const HexBoard = memo(function HexBoard({
     scheduleCameraApply();
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (event: PointerEvent<SVGSVGElement>) => {
+    touchPointers.current.delete(event.pointerId);
     dragStateRef.current = null;
   };
 
@@ -1134,11 +1202,11 @@ export const HexBoard = memo(function HexBoard({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        onDoubleClick={() => {
-          const nextCam = computeInitialCamera();
-          cameraRef.current = nextCam;
-          applyCameraDom(nextCam);
+        onLostPointerCapture={handlePointerUp}
+        onClickCapture={(event) => {
+          if (touchMoved.current && event.detail > 0) event.stopPropagation();
         }}
+        onDoubleClick={recenter}
         role="img"
         aria-label="Tablero hexagonal de Hexia"
       >
@@ -1210,6 +1278,17 @@ export const HexBoard = memo(function HexBoard({
           />
         </g>
       </svg>
+      {showRecenter && (
+        <button
+          type="button"
+          className="mobile-recenter-button"
+          data-testid="recenter-board-btn"
+          aria-label="Recentrar tablero"
+          onClick={recenter}
+        >
+          <span aria-hidden="true">⊙</span>
+        </button>
+      )}
     </div>
   );
 });
