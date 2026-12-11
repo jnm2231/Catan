@@ -104,6 +104,7 @@ export interface CreateInitialGameStateOptions {
   readonly players: readonly InitialPlayerInput[];
   readonly randomTurnOrder: boolean;
   readonly seed: string;
+  readonly devCardSeed?: string;
   readonly nowIso: string;
   readonly victoryPointsToWin?: number;
   readonly friendlyRobber?: boolean;
@@ -189,7 +190,7 @@ export function createInitialGameState(
     pendingDiscards: {},
     robberReturnPhase: null,
     robberVictimIds: [],
-    devCardDeck: createShuffledDevCardDeck(options.seed),
+    devCardDeck: createShuffledDevCardDeck(options.devCardSeed ?? options.seed),
     playedDevCardThisTurn: false,
     freeRoadsRemaining: 0,
     longestRoadHolderId: null,

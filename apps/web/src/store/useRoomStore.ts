@@ -50,6 +50,7 @@ interface RoomStoreState {
   selectColor: (color: PlayerColor) => void;
   toggleReady: () => void;
   updateConfig: (config: LobbyConfigPatch) => void;
+  setBotCount: (count: number) => void;
   kickPlayer: (targetPlayerId: string) => void;
   transferHost: (targetPlayerId: string) => void;
   startGame: () => void;
@@ -458,6 +459,11 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
         set({ error: null });
       }
       sendWsAction({ type: "LOBBY_UPDATE_CONFIG", config });
+    },
+
+    setBotCount: (count) => {
+      set({ error: null });
+      sendWsAction({ type: "LOBBY_SET_BOTS", count });
     },
 
     kickPlayer: (targetPlayerId) => {

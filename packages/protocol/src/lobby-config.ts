@@ -1,5 +1,15 @@
 import { z } from "zod";
 
+export const MAX_LOBBY_BOTS = 4;
+
+export function lobbyBotLimit(capacity: number, humans: number): number {
+  return Math.max(0, Math.min(MAX_LOBBY_BOTS, capacity - humans));
+}
+
+export function botGameMinimum(capacity: number): number {
+  return capacity >= 5 ? 5 : 3;
+}
+
 export const PLAYER_COLORS = [
   "terracotta",
   "navy",

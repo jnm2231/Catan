@@ -29,7 +29,7 @@ function appendCappedEvents(
  * branches, and interruption by opponent settlements or cities.
  */
 export function computeLongestRoadLength(
-  state: GameState,
+  state: Pick<GameState, "edgePieces" | "vertexPieces">,
   playerId: string,
   topology: BoardTopology,
 ): number {

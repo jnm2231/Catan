@@ -35,6 +35,9 @@ export {
 } from "./rooms.js";
 
 export {
+  MAX_LOBBY_BOTS,
+  lobbyBotLimit,
+  botGameMinimum,
   PLAYER_COLORS,
   PlayerColorSchema,
   type PlayerColor,

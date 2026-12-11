@@ -34,6 +34,7 @@ Seguimiento oficial de fases e hitos. Un hito solo se marca como completado (`[x
 ## Fase V — Primera versión estable
 
 - [ ] **Hito 13 — Robustez multijugador** (reconexiones en cualquier fase, idempotencia, revisiones, rate limiting, caducidad, migraciones de estado).
+  - Piloto de bots en preview. Admite partidas mixtas y usa las revisiones, proyecciones privadas y alarmas del servidor. La fuerza de juego queda por medir con partidas humanas.
 - [ ] **Hito 14 — Pulido gráfico y experiencia de usuario** (ilustraciones y piezas 2.5D finales, animaciones, sonidos opcionales, chat sencillo, accesibilidad, rendimiento <300 KB gzip / ~60 FPS / 1366×768).
   - HUD táctil de partida en vertical y horizontal, con controles contextuales, mano privada bajo demanda y adaptación a las áreas seguras del navegador.
   - Encuadre móvil sin recorte lateral, paneles de comercio con desplazamiento interno y botón de turno adaptado a la fase.

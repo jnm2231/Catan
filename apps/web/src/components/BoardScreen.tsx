@@ -217,6 +217,10 @@ export function BoardScreen({
     ? gameView.players.find((p) => p.playerId === gameView.winnerPlayerId)
     : undefined;
   const isMyTurn = gameView?.activePlayerId === session.playerId;
+  const botIds = useMemo(
+    () => new Set(room.players.filter((player) => player.isBot).map((player) => player.playerId)),
+    [room.players],
+  );
   const connectedById = useMemo(
     () => new Map(room.players.map((p) => [p.playerId, p.connected])),
     [room.players],
@@ -1096,6 +1100,7 @@ export function BoardScreen({
                     />
                     <strong className="player-strip-name">
                       {p.name}
+                      {botIds.has(p.playerId) ? " · Bot" : ""}
                       {isSelf ? " · Tú" : ""}
                     </strong>
                     {isActive && gameView?.phase !== "FINISHED" && (

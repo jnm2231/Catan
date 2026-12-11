@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PLAYER_COLORS, type RoomInfo } from "@catan/protocol";
+import { botGameMinimum, lobbyBotLimit, MAX_LOBBY_BOTS, PLAYER_COLORS, type RoomInfo } from "@catan/protocol";
 import { PLAYER_COLOR_META } from "../lib/player-colors.js";
 import type { StoredRoomSession } from "../lib/session-storage.js";
 import { useRoomStore } from "../store/useRoomStore.js";
@@ -25,6 +25,7 @@ export function RoomScreen({ room, session, onLeaveRoom }: RoomScreenProps) {
   const wsState = useRoomStore((s) => s.wsState);
   const selectColor = useRoomStore((s) => s.selectColor);
   const toggleReady = useRoomStore((s) => s.toggleReady);
+  const setBotCount = useRoomStore((s) => s.setBotCount);
   const kickPlayer = useRoomStore((s) => s.kickPlayer);
   const transferHost = useRoomStore((s) => s.transferHost);
   const startGame = useRoomStore((s) => s.startGame);
@@ -32,6 +33,10 @@ export function RoomScreen({ room, session, onLeaveRoom }: RoomScreenProps) {
 
   const me = room.players.find((p) => p.playerId === session.playerId);
   const isHost = room.hostPlayerId === session.playerId;
+  const bots = room.players.filter((player) => player.isBot).length;
+  const availableBots = lobbyBotLimit(room.maxPlayers, room.players.length - bots);
+  const minimumPlayers = botGameMinimum(room.maxPlayers);
+  const needsPlayers = bots > 0 && room.players.length < minimumPlayers;
   const readyCount = room.players.filter((p) => p.isReady).length;
   const inviteUrl = `${window.location.origin}/room/${room.roomCode}`;
 
@@ -209,7 +214,7 @@ export function RoomScreen({ room, session, onLeaveRoom }: RoomScreenProps) {
                           <span
                             className={`presence-tag ${player.connected ? "online" : "offline"}`}
                           >
-                            {player.connected ? "En línea" : "Desconectado"}
+                            {player.isBot ? "Bot" : player.connected ? "En línea" : "Desconectado"}
                           </span>
                         </div>
                         <div className="badges-row" style={{ marginTop: "0.25rem" }}>
@@ -226,7 +231,7 @@ export function RoomScreen({ room, session, onLeaveRoom }: RoomScreenProps) {
                       </div>
                     </div>
 
-                    {isHost && !isSelf && (
+                    {isHost && !isSelf && !player.isBot && (
                       <div className="player-host-actions">
                         <button
                           type="button"
@@ -258,11 +263,41 @@ export function RoomScreen({ room, session, onLeaveRoom }: RoomScreenProps) {
             isHost={isHost}
           />
 
+          {room.botsEnabled && (
+            <section className="lobby-card" aria-labelledby="lobby-bots-heading">
+              <h3 id="lobby-bots-heading">Bots de Hexia</h3>
+              <div className="field-group">
+                <label className="field-label" htmlFor="lobby-bot-count">Cantidad de bots</label>
+                <select
+                  id="lobby-bot-count"
+                  className="select-input"
+                  value={bots}
+                  disabled={!isHost || wsState !== "connected" || availableBots === 0}
+                  aria-describedby="lobby-bot-hint"
+                  onChange={(event) => setBotCount(Number(event.target.value))}
+                >
+                  {Array.from({ length: MAX_LOBBY_BOTS + 1 }, (_, count) => (
+                    <option key={count} value={count} disabled={count > availableBots}>
+                      {count}{count > availableBots ? " (sin plazas)" : ""}
+                    </option>
+                  ))}
+                </select>
+                <p id="lobby-bot-hint" className="field-hint">
+                  {isHost
+                    ? availableBots > 0
+                      ? "Los bots están listos al añadirse y ocupan una plaza cada uno. Puedes cambiar la cantidad antes de iniciar."
+                      : "Todas las plazas están ocupadas por jugadores humanos."
+                    : "Solo el anfitrión puede cambiar la cantidad de bots."}
+                </p>
+              </div>
+            </section>
+          )}
+
           <section className="lobby-card start-card">
             <button
               type="button"
               className="btn btn-primary"
-              disabled={!isHost || wsState !== "connected"}
+              disabled={!isHost || wsState !== "connected" || needsPlayers}
               onClick={startGame}
               data-testid="start-game-btn"
             >
@@ -271,8 +306,9 @@ export function RoomScreen({ room, session, onLeaveRoom }: RoomScreenProps) {
                 : "Esperando a que el anfitrión inicie"}
             </button>
             <p className="field-hint" style={{ margin: 0 }}>
-              Hito 5: genera el tablero oficial e inicia la fase reglamentaria
-              de colocación inicial por turnos (ida y vuelta).
+              {needsPlayers
+                ? "Con bots, este tablero necesita al menos " + minimumPlayers + " jugadores."
+                : "Empieza con la colocación inicial por turnos, de ida y vuelta."}
             </p>
           </section>
         </div>

@@ -110,14 +110,16 @@ Este comando arranca automáticamente:
 
 ## Cómo probar lo nuevo
 
-### Tablero, comercio y turno en móvil
+### Partidas con bots experimentales
 
-1. Ejecuta `pnpm dev`, abre [http://localhost:5173](http://localhost:5173) y crea una partida con tres perfiles de navegador independientes. En el móvil, prueba en vertical y en horizontal con la barra del navegador visible.
-2. En horizontal, pellizca el tablero para acercarlo y arrástralo hacia la izquierda. Las fichas flotan sobre el tablero y el espacio vacío de su columna admite gestos. Gira el móvil para comprobar que la cámara se conserva y pulsa **Recentrar tablero** para volver al encuadre inicial.
-3. Abre **Banco**, **Comerciar** en una ficha rival y **Oferta general** en tu ficha horizontal o **Comercio** en vertical. Completa una operación de cada tipo. Si falta altura, desplaza los recursos dentro del panel. El cierre y la confirmación permanecen a la vista.
-4. En tu fase de tirada, toca el botón naranja **Tirar dados** o los dados. Tras la tirada, comprueba el resultado y usa **Terminar turno** cuando se habilite. Si se activa el ladrón o un descarte, completa su indicación antes de terminar el turno.
+1. Abre el [preview de Hexia](https://experimental-hexia-catan.juannicolasmiro.workers.dev/) y crea una sala de cuatro plazas. En local, ejecuta `pnpm build` y `pnpm --filter @catan/worker dev --var APP_ENV:preview`, y abre [http://127.0.0.1:8787](http://127.0.0.1:8787).
+2. En **Bots de Hexia**, selecciona **3** para jugar sin invitados. Puedes reducir la cantidad a **0** antes de iniciar. Para una sala mixta, comparte el enlace y deja plazas libres. El máximo es cuatro bots y cada uno ocupa un asiento y tiene su propio color.
+3. Pulsa **Iniciar partida**. Coloca tus dos poblados y caminos cuando corresponda. Los bots colocan sus piezas, resuelven sus tiradas y decisiones y te devuelven el turno. Si sale un siete, sigue los avisos del ladrón y de descarte.
+4. Usa **Comerciar** en la ficha de un bot cuando estés en tu fase principal. Puede aceptar si el trato mejora su plan o rechazarlo. Si un bot te propone un trato, puedes responder durante su turno. Sus propuestas caducan tras unos seis segundos.
 
-La regresión móvil se ejecuta con `pnpm test:e2e tests/e2e/mobile-hud.spec.ts` después de `pnpm build`. Para cubrir también las transacciones, cartas, descartes y galardones, inicia el Worker local con `pnpm --filter @catan/worker dev --var APP_ENV:preview` y ejecuta la misma prueba con la variable `HEXIA_E2E_PREVIEW=1`.
+Con bots, el tablero estándar requiere tres participantes y el ampliado cinco. El tablero ampliado usa el flujo base que ya ejecuta el motor. Las variantes de jugadores emparejados y fase especial siguen en el roadmap. La opción está habilitada en el entorno experimental.
+
+La prueba E2E del lobby y los bots se ejecuta con `HEXIA_E2E_PREVIEW=1 pnpm test:e2e tests/e2e/bots.spec.ts` contra el Worker local en preview. La misma prueba sin esa variable comprueba el lobby y la reconexión con la configuración de producción local.
 
 ### 3.3. Acceder desde otros dispositivos de la misma red Wi-Fi
 Si quieres probar desde un móvil u otro ordenador conectado a la misma red local:

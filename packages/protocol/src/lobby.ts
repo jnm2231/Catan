@@ -2,11 +2,15 @@ import { z } from "zod";
 import { GameActionSchema, PlayerViewSchema } from "./game.js";
 import {
   LobbyConfigPatchSchema,
+  MAX_LOBBY_BOTS,
   PlayerColorSchema,
 } from "./lobby-config.js";
 import { RoomInfoSchema } from "./rooms.js";
 
 export {
+  MAX_LOBBY_BOTS,
+  lobbyBotLimit,
+  botGameMinimum,
   PLAYER_COLORS,
   PlayerColorSchema,
   type PlayerColor,
@@ -62,6 +66,10 @@ export const ClientWsMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("LOBBY_UPDATE_CONFIG"),
     config: LobbyConfigPatchSchema,
+  }),
+  z.object({
+    type: z.literal("LOBBY_SET_BOTS"),
+    count: z.number().int().min(0).max(MAX_LOBBY_BOTS),
   }),
   z.object({
     type: z.literal("LOBBY_KICK_PLAYER"),

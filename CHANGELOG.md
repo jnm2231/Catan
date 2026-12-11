@@ -8,6 +8,7 @@ Todos los cambios relevantes del proyecto se documentan en este archivo siguiend
 - El tablero móvil se renderiza por debajo de las fichas al acercar o arrastrar. Banco y comercio mantienen sus acciones a la vista en pantallas bajas. El marco de los dados admite totales de dos dígitos y el botón principal alterna entre tirar y terminar el turno.
 
 ### Added
+- Hasta cuatro bots autónomos en los lobbies experimentales. El anfitrión ajusta la cantidad antes de empezar y el servidor ejecuta sus acciones por el motor con el mismo estado y eventos de una partida humana.
 - Interfaz táctil de partida adaptada a vertical y horizontal, con gestos y recentrado del tablero, recursos y costes a la vista, tirada sobre los dados y paneles temporales para el comercio y la mano privada.
 - **Rediseño visual V3 y sistema de animaciones en cliente**:
   - Nueva distribución **V3** en `BoardScreen`: franja horizontal superior de jugadores, panel interactivo de construcción desde costes (`BuildingCostsPanel`), mano física de cartas de desarrollo con modal ampliado (`DevCardsPanel`) e historial desplegable flotante (`ActionLogDrawer`).

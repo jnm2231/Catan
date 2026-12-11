@@ -4,6 +4,7 @@ import {
   type LegacyGameStateInput,
   applyGameAction,
   createInitialGameState,
+  createSeededRng,
   generateBoard,
   normalizeGameState,
   projectStateForPlayer,
@@ -16,6 +17,8 @@ import {
   CreateRoomRequestSchema,
   type CreateRoomResponse,
   DEFAULT_LOBBY_CONFIG,
+  botGameMinimum,
+  lobbyBotLimit,
   type GameActionDto,
   JoinRoomRequestSchema,
   type JoinRoomResponse,
@@ -32,6 +35,9 @@ import {
   type WsErrorCode,
 } from "@catan/protocol";
 import { z } from "zod";
+import { observeBot } from "../bots/bot-board.js";
+import { chooseBotActions } from "../bots/bot-policy.js";
+import { BOT_STEP_MS, nextBotWork } from "../bots/bot-scheduler.js";
 import {
   createCryptoRng,
   generateSessionToken,
@@ -91,6 +97,7 @@ type PlayerRow = {
   session_token_hash: string;
   is_host: number;
   is_ready: number;
+  is_bot: number;
   joined_at: string;
 };
 
@@ -183,6 +190,7 @@ export class GameRoom extends DurableObject<Env> {
         session_token_hash TEXT NOT NULL,
         is_host INTEGER NOT NULL,
         is_ready INTEGER NOT NULL DEFAULT 0,
+        is_bot INTEGER NOT NULL DEFAULT 0,
         joined_at TEXT NOT NULL
       );
 
@@ -200,6 +208,7 @@ export class GameRoom extends DurableObject<Env> {
     this.ensureColumn("room_meta", "game_state_json", "TEXT NULL");
     this.ensureColumn("players", "color", "TEXT NOT NULL DEFAULT 'terracotta'");
     this.ensureColumn("players", "is_ready", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("players", "is_bot", "INTEGER NOT NULL DEFAULT 0");
   }
 
   private ensureColumn(table: string, column: string, definition: string): void {
@@ -217,7 +226,7 @@ export class GameRoom extends DurableObject<Env> {
     return parseLobbyTtlMs(this.env.LOBBY_TTL_MINUTES);
   }
 
-  private getRoomMeta(): RoomMetaRow | null {
+  private getRoomMeta(includeExpired = false): RoomMetaRow | null {
     const rows = this.ctx.storage.sql
       .exec<RoomMetaRow>(
         "SELECT id, room_code, status, host_player_id, max_players, config_json, board_json, game_state_json, revision, created_at, updated_at, expires_at FROM room_meta WHERE id = 1",
@@ -227,7 +236,7 @@ export class GameRoom extends DurableObject<Env> {
     if (!meta) {
       return null;
     }
-    if (isExpiredIso(meta.expires_at, Date.now())) {
+    if (!includeExpired && isExpiredIso(meta.expires_at, Date.now())) {
       this.ctx.storage.sql.exec("DELETE FROM players; DELETE FROM room_meta;");
       return null;
     }
@@ -237,7 +246,7 @@ export class GameRoom extends DurableObject<Env> {
   private getPlayerRows(): PlayerRow[] {
     return this.ctx.storage.sql
       .exec<PlayerRow>(
-        "SELECT player_id, seat_index, name, name_normalized, color, session_token_hash, is_host, is_ready, joined_at FROM players ORDER BY seat_index ASC",
+        "SELECT player_id, seat_index, name, name_normalized, color, session_token_hash, is_host, is_ready, is_bot, joined_at FROM players ORDER BY seat_index ASC",
       )
       .toArray();
   }
@@ -269,7 +278,8 @@ export class GameRoom extends DurableObject<Env> {
       color: isPlayerColor(row.color) ? row.color : PLAYER_COLORS[0],
       isHost: row.is_host === 1,
       isReady: row.is_ready === 1,
-      connected: connectedIds.has(row.player_id),
+      isBot: row.is_bot === 1,
+      connected: row.is_bot === 1 || connectedIds.has(row.player_id),
       joinedAt: row.joined_at,
     }));
 
@@ -289,6 +299,7 @@ export class GameRoom extends DurableObject<Env> {
       hostPlayerId: meta.host_player_id,
       revision: meta.revision,
       config,
+      botsEnabled: this.env.APP_ENV === "preview",
       players,
       board: parsedBoard,
       createdAt: meta.created_at,
@@ -373,34 +384,67 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
-  private async scheduleLobbyExpiration(nowMs: number): Promise<string> {
-    const { expiresMs, expiresIso } = computeExpiresAt(
-      nowMs,
-      this.getLobbyTtlMs(),
+  private getBotIds(): string[] {
+    return this.ctx.storage.sql
+      .exec<{ player_id: string }>("SELECT player_id FROM players WHERE is_bot = 1 ORDER BY seat_index")
+      .toArray().map((row) => row.player_id);
+  }
+
+  private async scheduleRoomAlarm(): Promise<void> {
+    const meta = this.getRoomMeta();
+    if (!meta) return;
+    const now = Date.now();
+    const expires = Date.parse(meta.expires_at);
+    const botIds = this.env.APP_ENV === "preview" && meta.status === "PLAYING" ? this.getBotIds() : [];
+    const state = botIds.length > 0 ? this.parseGameState(meta) : null;
+    const work = state ? nextBotWork(state, botIds, now) : undefined;
+    await this.ctx.storage.setAlarm(
+      work
+        ? Math.min(expires, Math.max(now + 1, Date.parse(meta.updated_at) + BOT_STEP_MS, work.earliestAt))
+        : expires,
     );
-    await this.ctx.storage.setAlarm(expiresMs);
-    return expiresIso;
   }
 
   override async alarm(): Promise<void> {
     this.ensureSchema();
-    const meta = this.getRoomMeta();
-    if (!meta) {
-      await this.clearAllStorage();
-      return;
-    }
-    if (isExpiredIso(meta.expires_at, Date.now())) {
+    const meta = this.getRoomMeta(true);
+    if (!meta || isExpiredIso(meta.expires_at, Date.now())) {
       for (const ws of this.ctx.getWebSockets()) {
         try {
           ws.close(WS_CLOSE_CODES.NORMAL_LEAVE, "Sala caducada por inactividad");
         } catch {
-          // Ignore
+          // Ignore already closed sockets.
         }
       }
-      logInfo("room_expired_deleted", { roomCode: meta.room_code });
+      if (meta) logInfo("room_expired_deleted", { roomCode: meta.room_code });
       await this.clearAllStorage();
       return;
     }
+
+    const now = Date.now();
+    const botIds = this.env.APP_ENV === "preview" && meta.status === "PLAYING" ? this.getBotIds() : [];
+    const state = botIds.length > 0 ? this.parseGameState(meta) : null;
+    const work = state ? nextBotWork(state, botIds, now) : undefined;
+    if (!state || !work || Math.max(Date.parse(meta.updated_at) + BOT_STEP_MS, work.earliestAt) > now) {
+      await this.scheduleRoomAlarm();
+      return;
+    }
+
+    // The alarm reads the latest revision and applies at most one action without
+    // an intervening await. A retry computes its next intent from the saved state.
+    const observation = observeBot(projectStateForPlayer(state, work.playerId));
+    const rng = createSeededRng(`bot:${meta.room_code}:${state.revision}:${work.playerId}`);
+    const actionId = `bot:${state.revision}:${work.playerId}`;
+    const candidates = chooseBotActions(observation, () => rng.next());
+    for (const action of candidates) {
+      if (this.applyAndStoreGameAction(meta, state, work.playerId, actionId, action, false, true) === null) {
+        await this.scheduleRoomAlarm();
+        this.broadcastRoomSnapshot();
+        return;
+      }
+    }
+    // An unsupported or damaged mandatory state must not create a hot alarm loop.
+    logError("bot_no_legal_intent", { roomCode: meta.room_code, phase: state.phase, revision: state.revision });
     await this.ctx.storage.setAlarm(Date.parse(meta.expires_at));
   }
 
@@ -560,6 +604,9 @@ export class GameRoom extends DurableObject<Env> {
         case "LOBBY_UPDATE_CONFIG":
           await this.handleWsUpdateConfig(ws, meta, players, actor, msg.config);
           break;
+        case "LOBBY_SET_BOTS":
+          await this.handleWsSetBots(ws, meta, players, actor, msg.count);
+          break;
         case "LOBBY_KICK_PLAYER":
           await this.handleWsKickPlayer(ws, players, actor, msg.targetPlayerId);
           break;
@@ -629,17 +676,17 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
 
+
+    const tokenHash = await hashSessionToken(sessionToken);
     const meta = this.getRoomMeta();
     if (!meta) {
       sendWsError(ws, "ROOM_NOT_FOUND", "La sala ya no existe.", true);
       ws.close(WS_CLOSE_CODES.NORMAL_LEAVE, "Sala inexistente");
       return;
     }
-
-    const tokenHash = await hashSessionToken(sessionToken);
     const rows = this.ctx.storage.sql
       .exec<PlayerRow>(
-        "SELECT player_id, seat_index, name, name_normalized, color, session_token_hash, is_host, is_ready, joined_at FROM players WHERE session_token_hash = ?",
+        "SELECT player_id, seat_index, name, name_normalized, color, session_token_hash, is_host, is_ready, is_bot, joined_at FROM players WHERE is_bot = 0 AND session_token_hash = ?",
         tokenHash,
       )
       .toArray();
@@ -692,6 +739,9 @@ export class GameRoom extends DurableObject<Env> {
       gameView: this.buildProjectedView(gameState, player.player_id, player.is_host === 1),
     });
     this.broadcastRoomSnapshot(ws);
+    if (this.env.APP_ENV === "preview" && meta.status === "PLAYING") {
+      await this.scheduleRoomAlarm();
+    }
   }
 
   private async handleWsSelectColor(
@@ -743,7 +793,7 @@ export class GameRoom extends DurableObject<Env> {
       );
     });
 
-    await this.scheduleLobbyExpiration(nowMs);
+    await this.scheduleRoomAlarm();
     this.broadcastRoomSnapshot();
   }
 
@@ -777,7 +827,7 @@ export class GameRoom extends DurableObject<Env> {
       );
     });
 
-    await this.scheduleLobbyExpiration(nowMs);
+    await this.scheduleRoomAlarm();
     this.broadcastRoomSnapshot();
   }
 
@@ -833,7 +883,62 @@ export class GameRoom extends DurableObject<Env> {
       );
     });
 
-    await this.scheduleLobbyExpiration(nowMs);
+    await this.scheduleRoomAlarm();
+    this.broadcastRoomSnapshot();
+  }
+
+  private async handleWsSetBots(
+    ws: WebSocket,
+    meta: RoomMetaRow,
+    players: PlayerRow[],
+    actor: PlayerRow,
+    count: number,
+  ): Promise<void> {
+    if (this.env.APP_ENV !== "preview" || meta.status !== "LOBBY" || actor.is_host !== 1) {
+      sendWsError(ws, "UNAUTHORIZED", "Solo el anfitrión puede ajustar los bots en el lobby experimental.");
+      return;
+    }
+    const bots = players.filter((p) => p.is_bot === 1);
+    const limit = lobbyBotLimit(meta.max_players, players.length - bots.length);
+    if (count > limit) {
+      sendWsError(ws, "INVALID_CONFIG", `La sala admite hasta ${limit} bots con sus jugadores actuales.`);
+      return;
+    }
+    if (count === bots.length) return;
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
+    const names = new Set(players.map((p) => p.name_normalized));
+    const colors = players.map((p) => p.color).filter(isPlayerColor);
+    let seat = players.reduce((last, p) => Math.max(last, p.seat_index), -1) + 1;
+    let ordinal = 1;
+
+    this.ctx.storage.transactionSync(() => {
+      for (const bot of bots.slice(count)) {
+        this.ctx.storage.sql.exec("DELETE FROM players WHERE player_id = ?", bot.player_id);
+      }
+      for (let index = bots.length; index < count; index += 1) {
+        let name: string;
+        let key: string;
+        do {
+          name = `Bot ${ordinal++}`;
+          key = normalizePlayerNameKey(name);
+        } while (names.has(key));
+        names.add(key);
+        const color = pickFirstFreeColor(colors);
+        colors.push(color);
+        this.ctx.storage.sql.exec(
+          "INSERT INTO players (player_id, seat_index, name, name_normalized, color, session_token_hash, is_host, is_ready, is_bot, joined_at) VALUES (?, ?, ?, ?, ?, '', 0, 1, 1, ?)",
+          crypto.randomUUID(), seat++, name, key, color, nowIso,
+        );
+      }
+      this.ctx.storage.sql.exec(
+        "UPDATE room_meta SET revision = revision + 1, updated_at = ?, expires_at = ? WHERE id = 1",
+        nowIso, expiresIso,
+      );
+    });
+    await this.scheduleRoomAlarm();
     this.broadcastRoomSnapshot();
   }
 
@@ -870,6 +975,11 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
 
+    if (target.is_bot === 1) {
+      sendWsError(ws, "UNAUTHORIZED", "Cambia la cantidad de bots desde el selector del lobby.");
+      return;
+    }
+
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
     const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
@@ -892,7 +1002,7 @@ export class GameRoom extends DurableObject<Env> {
       "Has sido expulsado de la sala por el anfitrión.",
       true,
     );
-    await this.scheduleLobbyExpiration(nowMs);
+    await this.scheduleRoomAlarm();
     this.broadcastRoomSnapshot();
   }
 
@@ -923,6 +1033,11 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
 
+    if (target.is_bot === 1) {
+      sendWsError(ws, "UNAUTHORIZED", "Un bot no puede ser anfitrión.");
+      return;
+    }
+
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
     const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
@@ -940,7 +1055,7 @@ export class GameRoom extends DurableObject<Env> {
       );
     });
 
-    await this.scheduleLobbyExpiration(nowMs);
+    await this.scheduleRoomAlarm();
     this.broadcastRoomSnapshot();
   }
 
@@ -963,6 +1078,12 @@ export class GameRoom extends DurableObject<Env> {
     }
 
     const config = parseStoredLobbyConfig(meta.config_json, meta.max_players);
+    const hasBots = players.some((player) => player.is_bot === 1);
+    const minimum = botGameMinimum(config.maxPlayers);
+    if (hasBots && (this.env.APP_ENV !== "preview" || players.length < minimum)) {
+      sendWsError(ws, "INVALID_CONFIG", `Este tablero necesita al menos ${minimum} jugadores para iniciar con bots.`);
+      return;
+    }
     const seed =
       config.seed.trim() || `${meta.room_code}-${generateRoomCode()}`;
     const layoutId =
@@ -987,6 +1108,7 @@ export class GameRoom extends DurableObject<Env> {
       })),
       randomTurnOrder: config.randomTurnOrder,
       seed,
+      ...(hasBots ? { devCardSeed: generateSessionToken() } : {}),
       nowIso,
       victoryPointsToWin: config.victoryPointsToWin,
       friendlyRobber: config.friendlyRobber,
@@ -1016,7 +1138,7 @@ export class GameRoom extends DurableObject<Env> {
       seed,
     });
 
-    await this.scheduleLobbyExpiration(nowMs);
+    await this.scheduleRoomAlarm();
     this.broadcastRoomSnapshot();
   }
 
@@ -1050,7 +1172,7 @@ export class GameRoom extends DurableObject<Env> {
       );
     });
 
-    await this.scheduleLobbyExpiration(nowMs);
+    await this.scheduleRoomAlarm();
     this.broadcastRoomSnapshot();
   }
 
@@ -1061,6 +1183,16 @@ export class GameRoom extends DurableObject<Env> {
     actionId: string,
     actionDto: GameActionDto,
   ): Promise<void> {
+    if (actionId.startsWith("bot:")) {
+      sendWs(ws, {
+        type: "ACTION_REJECTED",
+        actionId,
+        code: "INVALID_MESSAGE",
+        message: "Identificador reservado.",
+        currentRevision: meta.revision,
+      });
+      return;
+    }
     const existingAction = this.ctx.storage.sql
       .exec<{ action_id: string }>(
         "SELECT action_id FROM action_log WHERE action_id = ?",
@@ -1094,32 +1226,51 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
 
-    const nowMs = Date.now();
-    const nowIso = new Date(nowMs).toISOString();
-    const actionOptions =
-      actionDto.type === "ROLL_DICE"
-        ? { diceRoll: rollCryptoDicePair() }
-        : actionDto.type === "STEAL_RESOURCE"
-          ? { rng: createCryptoRng() }
-          : undefined;
-    const result = applyGameAction(
-      currentState,
-      actor.player_id,
-      actionDto as GameAction,
-      nowIso,
-      { ...actionOptions, previewTools: this.canUsePreviewTools(actor.is_host === 1) },
+    const rejection = this.applyAndStoreGameAction(
+      meta, currentState, actor.player_id, actionId, actionDto as GameAction,
+      this.canUsePreviewTools(actor.is_host === 1), false,
     );
-
-    if (!result.ok) {
+    if (rejection !== null) {
       sendWs(ws, {
         type: "ACTION_REJECTED",
         actionId,
         code: "ILLEGAL_ACTION",
-        message: result.message,
+        message: rejection,
         currentRevision: meta.revision,
       });
       return;
     }
+
+    await this.scheduleRoomAlarm();
+    this.broadcastRoomSnapshot();
+  }
+
+  private applyAndStoreGameAction(
+    meta: RoomMetaRow,
+    currentState: GameState,
+    playerId: string,
+    actionId: string,
+    action: GameAction,
+    previewTools: boolean,
+    bot: boolean,
+  ): string | null {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const actionOptions =
+      action.type === "ROLL_DICE"
+        ? { diceRoll: rollCryptoDicePair() }
+        : action.type === "STEAL_RESOURCE"
+          ? { rng: createCryptoRng() }
+          : undefined;
+    const result = applyGameAction(
+      currentState,
+      playerId,
+      action,
+      nowIso,
+      { ...actionOptions, previewTools: previewTools },
+    );
+
+    if (!result.ok) return result.message;
 
     const nextRevision = meta.revision + 1;
     const syncedNextState: GameState = {
@@ -1128,7 +1279,7 @@ export class GameRoom extends DurableObject<Env> {
     };
     const nextRoomStatus: RoomStatus =
       syncedNextState.phase === "FINISHED" ? "FINISHED" : "PLAYING";
-    const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
+    const expiresIso = bot ? meta.expires_at : computeExpiresAt(nowMs, this.getLobbyTtlMs()).expiresIso;
 
     this.ctx.storage.transactionSync(() => {
       this.ctx.storage.sql.exec(
@@ -1143,14 +1294,13 @@ export class GameRoom extends DurableObject<Env> {
         "INSERT INTO action_log (action_id, revision, player_id, action_json, created_at) VALUES (?, ?, ?, ?, ?)",
         actionId,
         nextRevision,
-        actor.player_id,
-        JSON.stringify(actionDto),
+        playerId,
+        JSON.stringify(action),
         nowIso,
       );
     });
 
-    await this.scheduleLobbyExpiration(nowMs);
-    this.broadcastRoomSnapshot();
+    return null;
   }
 
   private async handleWsLeave(
@@ -1159,10 +1309,11 @@ export class GameRoom extends DurableObject<Env> {
     actor: PlayerRow,
   ): Promise<void> {
     const connectedIds = this.getConnectedPlayerIds(ws);
+    const humans = players.filter((player) => player.is_bot === 0);
     const nextHostId =
       actor.is_host === 1
         ? selectNextHostId(
-            players.map((p) => ({
+            humans.map((p) => ({
               playerId: p.player_id,
               seatIndex: p.seat_index,
               connected: connectedIds.has(p.player_id),
@@ -1171,7 +1322,7 @@ export class GameRoom extends DurableObject<Env> {
           )
         : null;
 
-    const remainingCount = players.length - 1;
+    const remainingCount = humans.length - 1;
     ws.serializeAttachment({
       playerId: null,
       authenticated: false,
@@ -1222,7 +1373,7 @@ export class GameRoom extends DurableObject<Env> {
       // Ignore
     }
 
-    await this.scheduleLobbyExpiration(nowMs);
+    await this.scheduleRoomAlarm();
     this.broadcastRoomSnapshot(ws);
   }
 
@@ -1290,7 +1441,7 @@ export class GameRoom extends DurableObject<Env> {
       );
     });
 
-    await this.scheduleLobbyExpiration(nowMs);
+    await this.scheduleRoomAlarm();
     logInfo("room_created", {
       roomCode,
       maxPlayers: parsed.data.maxPlayers,
@@ -1314,6 +1465,25 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   private async handleJoin(request: Request): Promise<Response> {
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return jsonError(400, "INVALID_REQUEST", "Cuerpo JSON inválido.");
+    }
+
+    const parsed = JoinRoomRequestSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return jsonError(
+        400,
+        "INVALID_PLAYER_NAME",
+        parsed.error.issues[0]?.message ?? "El nombre del jugador no es válido.",
+      );
+    }
+
+    const playerId = crypto.randomUUID();
+    const sessionToken = generateSessionToken();
+    const tokenHash = await hashSessionToken(sessionToken);
     const meta = this.getRoomMeta();
     if (!meta) {
       return jsonError(
@@ -1328,22 +1498,6 @@ export class GameRoom extends DurableObject<Env> {
         409,
         "ROOM_FULL",
         "La partida ya ha comenzado y no admite nuevos jugadores.",
-      );
-    }
-
-    let rawBody: unknown;
-    try {
-      rawBody = await request.json();
-    } catch {
-      return jsonError(400, "INVALID_REQUEST", "Cuerpo JSON inválido.");
-    }
-
-    const parsed = JoinRoomRequestSchema.safeParse(rawBody);
-    if (!parsed.success) {
-      return jsonError(
-        400,
-        "INVALID_PLAYER_NAME",
-        parsed.error.issues[0]?.message ?? "El nombre del jugador no es válido.",
       );
     }
 
@@ -1368,9 +1522,6 @@ export class GameRoom extends DurableObject<Env> {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
     const { expiresIso } = computeExpiresAt(nowMs, this.getLobbyTtlMs());
-    const playerId = crypto.randomUUID();
-    const sessionToken = generateSessionToken();
-    const tokenHash = await hashSessionToken(sessionToken);
     const nextSeat =
       existingPlayers.reduce(
         (maxSeat, p) => Math.max(maxSeat, p.seat_index),
@@ -1402,7 +1553,7 @@ export class GameRoom extends DurableObject<Env> {
       );
     });
 
-    await this.scheduleLobbyExpiration(nowMs);
+    await this.scheduleRoomAlarm();
     this.broadcastRoomSnapshot();
 
     const updatedMeta = this.getRoomMeta();
@@ -1423,14 +1574,6 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   private async handleSession(request: Request): Promise<Response> {
-    const meta = this.getRoomMeta();
-    if (!meta) {
-      return jsonError(
-        404,
-        "ROOM_NOT_FOUND",
-        "La sala ya no existe o ha caducado.",
-      );
-    }
 
     const token = request.headers.get("X-Session-Token")?.trim();
     if (!token) {
@@ -1442,9 +1585,17 @@ export class GameRoom extends DurableObject<Env> {
     }
 
     const tokenHash = await hashSessionToken(token);
+    const meta = this.getRoomMeta();
+    if (!meta) {
+      return jsonError(
+        404,
+        "ROOM_NOT_FOUND",
+        "La sala ya no existe o ha caducado.",
+      );
+    }
     const rows = this.ctx.storage.sql
       .exec<PlayerRow>(
-        "SELECT player_id, seat_index, name, name_normalized, color, session_token_hash, is_host, is_ready, joined_at FROM players WHERE session_token_hash = ?",
+        "SELECT player_id, seat_index, name, name_normalized, color, session_token_hash, is_host, is_ready, is_bot, joined_at FROM players WHERE is_bot = 0 AND session_token_hash = ?",
         tokenHash,
       )
       .toArray();

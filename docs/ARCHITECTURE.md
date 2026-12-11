@@ -63,3 +63,11 @@ El sistema de animaciones es 100 % visual y reactivo a diferencias entre instant
 El HUD móvil y el de escritorio comparten la vista autoritativa y los controles de partida de `BoardScreen`. La distribución cambia con el tamaño y la orientación del viewport. El SVG se mantiene montado y conserva la cámara al rotar. Los gestos de puntero actualizan esa cámara local y los paneles temporales reutilizan la mano privada y los flujos de comercio existentes.
 
 En móvil, el espacio entre los controles define el encuadre de la cámara y el `viewBox` se extiende hasta cubrir el lienzo completo. Los gestos y las animaciones usan la transformación de pantalla del SVG. En los paneles de comercio, los recursos se desplazan de forma independiente de la cabecera y la confirmación.
+
+## 8. Bots experimentales
+
+En `APP_ENV=preview` el anfitrión puede asignar hasta cuatro plazas del lobby a bots. Se guardan como jugadores sin credenciales ni WebSocket, y el servidor los excluye de la elección de anfitrión. La validación de plazas y la escritura de los asientos ocurren en el mismo turno síncrono del Durable Object.
+
+La política en `apps/worker/src/bots/` recibe la proyección del propio jugador, geometría pública y un generador seudoaleatorio independiente. Su observación omite la semilla del mapa y los textos de eventos. En partidas con bots, el servidor genera también una semilla privada e independiente para el mazo de desarrollo. La política puntúa producción y complementariedad inicial, compara costes y probabilidad de completar proyectos, estima amenazas y recursos rivales mediante información pública y mantiene un presupuesto de acciones. Es una primera heurística. Su fuerza frente a jugadores humanos se desconoce.
+
+`GameRoom` usa la misma alarma persistente para caducidad y trabajo pendiente de bots. Cada paso consulta la revisión guardada, elige a un bot con una decisión legal pendiente y persiste como máximo una acción usando el mismo motor y registro que las acciones humanas. Las ofertas a humanos solo retrasan el turno del bot hasta el vencimiento de la oferta. La actividad de un bot no amplía la caducidad de la sala.

@@ -79,6 +79,7 @@ export const RoomPlayerSummarySchema = z.object({
   color: PlayerColorSchema,
   isHost: z.boolean(),
   isReady: z.boolean(),
+  isBot: z.boolean().default(false),
   connected: z.boolean(),
   joinedAt: z.string().datetime(),
 });
@@ -93,6 +94,7 @@ export const RoomInfoSchema = z.object({
   revision: z.number().int().nonnegative(),
   config: LobbyConfigSchema,
   players: z.array(RoomPlayerSummarySchema),
+  botsEnabled: z.boolean().default(false),
   board: BoardStateSchema.nullable().default(null),
   createdAt: z.string().datetime(),
 });
