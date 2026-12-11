@@ -4,6 +4,9 @@ Todos los cambios relevantes del proyecto se documentan en este archivo siguiend
 
 ## [Unreleased]
 
+### Fixed
+- El tablero móvil se renderiza por debajo de las fichas al acercar o arrastrar. Banco y comercio mantienen sus acciones a la vista en pantallas bajas. El marco de los dados admite totales de dos dígitos y el botón principal alterna entre tirar y terminar el turno.
+
 ### Added
 - Interfaz táctil de partida adaptada a vertical y horizontal, con gestos y recentrado del tablero, recursos y costes a la vista, tirada sobre los dados y paneles temporales para el comercio y la mano privada.
 - **Rediseño visual V3 y sistema de animaciones en cliente**:

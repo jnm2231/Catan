@@ -2424,7 +2424,8 @@
   cursor: pointer;
 }
 
-.trade-drawer-body {
+.trade-drawer-body,
+.trade-drawer-fields {
   display: flex;
   flex-direction: column;
   gap: 0.28rem;

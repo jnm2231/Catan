@@ -110,15 +110,14 @@ Este comando arranca automáticamente:
 
 ## Cómo probar lo nuevo
 
-### Interfaz de partida en móvil
+### Tablero, comercio y turno en móvil
 
-1. Ejecuta `pnpm dev`, abre [http://localhost:5173](http://localhost:5173) y crea una partida con tres perfiles de navegador independientes. Usa un móvil o la emulación táctil del navegador para el anfitrión y al menos un invitado.
-2. **Vertical**. Desliza la franja de jugadores si no caben todas las fichas. Abre el comercio directo desde la ficha de un rival. Debajo del tablero, consulta los cinco recursos y los cuatro costes de construcción, abre **Banco**, **Comercio** o **Mis cartas** y usa **Terminar turno** al pie.
-3. **Horizontal**. Comprueba las fichas a la izquierda, los recursos, los costes y el banco abajo al centro, y los dados, **Terminar turno** y **Mis cartas** a la derecha. La oferta general sigue en tu ficha.
-4. Arrastra y pellizca el tablero y pulsa **Recentrar tablero** para volver al encuadre inicial. Toca los dados en la fase de tirada de tu turno. Abre una carta de desarrollo y usa su acción cuando esté disponible. Gira el móvil con un panel abierto para comprobar que conservas la partida.
-5. Comprueba que los avisos del ladrón y los descartes aparecen cuando corresponda, y que cada galardón aparece en la ficha de su propietario. **Ajustes** permite cambiar las animaciones y el sonido, y ofrece pantalla completa si el navegador la admite.
+1. Ejecuta `pnpm dev`, abre [http://localhost:5173](http://localhost:5173) y crea una partida con tres perfiles de navegador independientes. En el móvil, prueba en vertical y en horizontal con la barra del navegador visible.
+2. En horizontal, pellizca el tablero para acercarlo y arrástralo hacia la izquierda. Las fichas flotan sobre el tablero y el espacio vacío de su columna admite gestos. Gira el móvil para comprobar que la cámara se conserva y pulsa **Recentrar tablero** para volver al encuadre inicial.
+3. Abre **Banco**, **Comerciar** en una ficha rival y **Oferta general** en tu ficha horizontal o **Comercio** en vertical. Completa una operación de cada tipo. Si falta altura, desplaza los recursos dentro del panel. El cierre y la confirmación permanecen a la vista.
+4. En tu fase de tirada, toca el botón naranja **Tirar dados** o los dados. Tras la tirada, comprueba el resultado y usa **Terminar turno** cuando se habilite. Si se activa el ladrón o un descarte, completa su indicación antes de terminar el turno.
 
-La regresión móvil básica se ejecuta con `pnpm test:e2e tests/e2e/mobile-hud.spec.ts` después de `pnpm build`. Para verificar además las transacciones, cartas, descartes y galardones, inicia el Worker local con `pnpm --filter @catan/worker dev --var APP_ENV:preview` y ejecuta la misma prueba con la variable de entorno `HEXIA_E2E_PREVIEW=1`.
+La regresión móvil se ejecuta con `pnpm test:e2e tests/e2e/mobile-hud.spec.ts` después de `pnpm build`. Para cubrir también las transacciones, cartas, descartes y galardones, inicia el Worker local con `pnpm --filter @catan/worker dev --var APP_ENV:preview` y ejecuta la misma prueba con la variable `HEXIA_E2E_PREVIEW=1`.
 
 ### 3.3. Acceder desde otros dispositivos de la misma red Wi-Fi
 Si quieres probar desde un móvil u otro ordenador conectado a la misma red local:

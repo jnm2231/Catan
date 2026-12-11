@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type {
   GameActionDto,
   PlayerViewDto,
@@ -198,6 +198,7 @@ export function TradeDrawer({
   onClose,
   onSendAction,
 }: TradeDrawerProps) {
+  const titleId = useId();
   const [giveRes, setGiveRes] = useState<ResourceKey>("lumber");
   const [receiveRes, setReceiveRes] = useState<ResourceKey>("brick");
   const [offering, setOffering] = useState<ResourceHandDto>(emptyHand);
@@ -330,18 +331,18 @@ export function TradeDrawer({
   }
 
   return (
-    <section className="trade-drawer" data-testid="trade-panel">
+    <section className="trade-drawer" aria-labelledby={titleId} data-testid="trade-panel">
       <div className="trade-drawer-head">
         <div className="trade-drawer-title-group">
           {mode.kind === "bank" ? (
             <>
               <AnchorIcon size={16} />
-              <strong className="trade-drawer-title">Banco y puertos</strong>
+              <strong id={titleId} className="trade-drawer-title">Banco y puertos</strong>
             </>
           ) : (
             <>
               <SectionIcon kind="trade" size={16} />
-              <strong className="trade-drawer-title">
+              <strong id={titleId} className="trade-drawer-title">
                 {targetPlayer ? `Comercio · ${targetPlayer.name}` : "Oferta general"}
               </strong>
               <div className="trade-target-pills">
@@ -389,67 +390,69 @@ export function TradeDrawer({
 
       {mode.kind === "bank" ? (
         <div className="trade-drawer-body">
-          <div className="trade-section-label">Ofreces</div>
-          <div className="trade-cards-row">
-            {RESOURCE_META.map((r) => {
-              const rRate = gameView.tradeRates[r.key];
-              const isSelected = giveRes === r.key;
-              return (
-                <button
-                  key={`give-${r.key}`}
-                  type="button"
-                  data-testid={`trade-rate-${r.key}`}
-                  className={`trade-res-card res-${r.key} ${
-                    isSelected ? "is-selected" : ""
-                  } ${rRate < 4 ? "has-port" : ""}`}
-                  onClick={() => selectBankGive(r.key)}
-                >
-                  <ResourceIcon kind={r.key} size={22} />
-                  <span className="trade-res-name">{r.label}</span>
-                  <strong className="trade-res-qty">
-                    {gameView.myResources[r.key]}
-                  </strong>
-                  <span className="trade-res-rate">{rRate}:1</span>
-                </button>
-              );
-            })}
-          </div>
+          <div className="trade-drawer-fields" data-testid="trade-drawer-fields">
+            <div className="trade-section-label">Ofreces</div>
+            <div className="trade-cards-row">
+              {RESOURCE_META.map((r) => {
+                const rRate = gameView.tradeRates[r.key];
+                const isSelected = giveRes === r.key;
+                return (
+                  <button
+                    key={`give-${r.key}`}
+                    type="button"
+                    data-testid={`trade-rate-${r.key}`}
+                    className={`trade-res-card res-${r.key} ${
+                      isSelected ? "is-selected" : ""
+                    } ${rRate < 4 ? "has-port" : ""}`}
+                    onClick={() => selectBankGive(r.key)}
+                  >
+                    <ResourceIcon kind={r.key} size={22} />
+                    <span className="trade-res-name">{r.label}</span>
+                    <strong className="trade-res-qty">
+                      {gameView.myResources[r.key]}
+                    </strong>
+                    <span className="trade-res-rate">{rRate}:1</span>
+                  </button>
+                );
+              })}
+            </div>
 
-          <div className="trade-swap-divider">
-            <button
-              type="button"
-              className="trade-swap-btn"
-              title="Invertir intercambio"
-              onClick={handleSwapBank}
-            >
-              ⇅
-            </button>
-          </div>
+            <div className="trade-swap-divider">
+              <button
+                type="button"
+                className="trade-swap-btn"
+                title="Invertir intercambio"
+                onClick={handleSwapBank}
+              >
+                ⇅
+              </button>
+            </div>
 
-          <div className="trade-section-label">Recibes</div>
-          <div className="trade-cards-row">
-            {RESOURCE_META.map((r) => {
-              const isBlocked = giveRes === r.key || gameView.bank[r.key] <= 0;
-              const isSelected = !isBlocked && receiveRes === r.key;
-              return (
-                <button
-                  key={`recv-${r.key}`}
-                  type="button"
-                  disabled={isBlocked}
-                  data-testid={`trade-receive-${r.key}`}
-                  className={`trade-res-card res-${r.key} ${
-                    isSelected ? "is-selected" : ""
-                  } ${isBlocked ? "is-muted" : ""}`}
-                  onClick={() => selectBankReceive(r.key)}
-                >
-                  <ResourceIcon kind={r.key} size={22} />
-                  <span className="trade-res-name">{r.label}</span>
-                  <strong className="trade-res-qty">
-                    {isBlocked ? "—" : isSelected ? "1" : "+"}
-                  </strong>
-                </button>
-              );
-            })}
+            <div className="trade-section-label">Recibes</div>
+            <div className="trade-cards-row">
+              {RESOURCE_META.map((r) => {
+                const isBlocked = giveRes === r.key || gameView.bank[r.key] <= 0;
+                const isSelected = !isBlocked && receiveRes === r.key;
+                return (
+                  <button
+                    key={`recv-${r.key}`}
+                    type="button"
+                    disabled={isBlocked}
+                    data-testid={`trade-receive-${r.key}`}
+                    className={`trade-res-card res-${r.key} ${
+                      isSelected ? "is-selected" : ""
+                    } ${isBlocked ? "is-muted" : ""}`}
+                    onClick={() => selectBankReceive(r.key)}
+                  >
+                    <ResourceIcon kind={r.key} size={22} />
+                    <span className="trade-res-name">{r.label}</span>
+                    <strong className="trade-res-qty">
+                      {isBlocked ? "—" : isSelected ? "1" : "+"}
+                    </strong>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="trade-drawer-footer">
@@ -479,85 +482,87 @@ export function TradeDrawer({
         </div>
       ) : (
         <div className="trade-drawer-body">
-          <div className="trade-section-label">Ofreces</div>
-          <div className="trade-cards-row">
-            {RESOURCE_META.map((r) => {
-              const qty = offering[r.key];
-              const maxOwned = gameView.myResources[r.key];
-              return (
-                <div
-                  key={`p-give-${r.key}`}
-                  className={`trade-res-card trade-stepper-card res-${r.key} ${
-                    qty > 0 ? "is-selected" : ""
-                  }`}
-                >
-                  <ResourceIcon kind={r.key} size={20} />
-                  <span className="trade-res-name">
-                    {r.short} ({maxOwned})
-                  </span>
-                  <div className="trade-stepper">
-                    <button
-                      type="button"
-                      aria-label={`Ofrecer menos ${r.label}`}
-                      data-testid={`trade-offer-minus-${r.key}`}
-                      disabled={!canTradeNow || qty <= 0}
-                      onClick={() => adjustOffer(r.key, -1)}
-                    >
-                      −
-                    </button>
-                    <span>{qty}</span>
-                    <button
-                      type="button"
-                      aria-label={`Ofrecer más ${r.label}`}
-                      data-testid={`trade-offer-plus-${r.key}`}
-                      disabled={!canTradeNow || qty >= maxOwned}
-                      onClick={() => adjustOffer(r.key, 1)}
-                    >
-                      +
-                    </button>
+          <div className="trade-drawer-fields" data-testid="trade-drawer-fields">
+            <div className="trade-section-label">Ofreces</div>
+            <div className="trade-cards-row">
+              {RESOURCE_META.map((r) => {
+                const qty = offering[r.key];
+                const maxOwned = gameView.myResources[r.key];
+                return (
+                  <div
+                    key={`p-give-${r.key}`}
+                    className={`trade-res-card trade-stepper-card res-${r.key} ${
+                      qty > 0 ? "is-selected" : ""
+                    }`}
+                  >
+                    <ResourceIcon kind={r.key} size={20} />
+                    <span className="trade-res-name">
+                      {r.short} ({maxOwned})
+                    </span>
+                    <div className="trade-stepper">
+                      <button
+                        type="button"
+                        aria-label={`Ofrecer menos ${r.label}`}
+                        data-testid={`trade-offer-minus-${r.key}`}
+                        disabled={!canTradeNow || qty <= 0}
+                        onClick={() => adjustOffer(r.key, -1)}
+                      >
+                        −
+                      </button>
+                      <span>{qty}</span>
+                      <button
+                        type="button"
+                        aria-label={`Ofrecer más ${r.label}`}
+                        data-testid={`trade-offer-plus-${r.key}`}
+                        disabled={!canTradeNow || qty >= maxOwned}
+                        onClick={() => adjustOffer(r.key, 1)}
+                      >
+                        +
+                      </button>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
 
-          <div className="trade-section-label">Recibes</div>
-          <div className="trade-cards-row">
-            {RESOURCE_META.map((r) => {
-              const qty = requesting[r.key];
-              return (
-                <div
-                  key={`p-req-${r.key}`}
-                  className={`trade-res-card trade-stepper-card res-${r.key} ${
-                    qty > 0 ? "is-selected" : ""
-                  }`}
-                >
-                  <ResourceIcon kind={r.key} size={20} />
-                  <span className="trade-res-name">{r.short}</span>
-                  <div className="trade-stepper">
-                    <button
-                      type="button"
-                      aria-label={`Pedir menos ${r.label}`}
-                      data-testid={`trade-request-minus-${r.key}`}
-                      disabled={!canTradeNow || qty <= 0}
-                      onClick={() => adjustRequest(r.key, -1)}
-                    >
-                      −
-                    </button>
-                    <span>{qty}</span>
-                    <button
-                      type="button"
-                      aria-label={`Pedir más ${r.label}`}
-                      data-testid={`trade-request-plus-${r.key}`}
-                      disabled={!canTradeNow}
-                      onClick={() => adjustRequest(r.key, 1)}
-                    >
-                      +
-                    </button>
+            <div className="trade-section-label">Recibes</div>
+            <div className="trade-cards-row">
+              {RESOURCE_META.map((r) => {
+                const qty = requesting[r.key];
+                return (
+                  <div
+                    key={`p-req-${r.key}`}
+                    className={`trade-res-card trade-stepper-card res-${r.key} ${
+                      qty > 0 ? "is-selected" : ""
+                    }`}
+                  >
+                    <ResourceIcon kind={r.key} size={20} />
+                    <span className="trade-res-name">{r.short}</span>
+                    <div className="trade-stepper">
+                      <button
+                        type="button"
+                        aria-label={`Pedir menos ${r.label}`}
+                        data-testid={`trade-request-minus-${r.key}`}
+                        disabled={!canTradeNow || qty <= 0}
+                        onClick={() => adjustRequest(r.key, -1)}
+                      >
+                        −
+                      </button>
+                      <span>{qty}</span>
+                      <button
+                        type="button"
+                        aria-label={`Pedir más ${r.label}`}
+                        data-testid={`trade-request-plus-${r.key}`}
+                        disabled={!canTradeNow}
+                        onClick={() => adjustRequest(r.key, 1)}
+                      >
+                        +
+                      </button>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
 
           <div className="trade-drawer-footer">

@@ -2,6 +2,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -68,7 +69,7 @@ interface HexBoardProps {
   onBuildCity?: (vertexId: VertexId) => void;
   onMoveRobber?: (hexId: HexId) => void;
   onPlaceFreeRoad?: (edgeId: EdgeId) => void;
-  showRecenter?: boolean;
+  mobileHud?: boolean;
   onRegisterBridge?: (bridge: HexScreenBridge | null) => void;
 }
 
@@ -82,6 +83,7 @@ const MIN_ZOOM = 0.55;
 const MAX_ZOOM = 2.4;
 const VIEWPORT_W = 860;
 const VIEWPORT_H = 660;
+const DESKTOP_VIEWBOX = `0 0 ${VIEWPORT_W} ${VIEWPORT_H}`;
 
 const HEX_CORNER_POINTS_STR = pointsToSvgString(
   getHexCornerPoints({ x: 0, y: 0 }, HEX_SIZE),
@@ -743,7 +745,7 @@ export const HexBoard = memo(function HexBoard({
   onMoveRobber,
   onPlaceFreeRoad,
   onRegisterBridge,
-  showRecenter = false,
+  mobileHud = false,
 }: HexBoardProps) {
   const boardKey = `${board.layoutId}:${board.seed}:${board.generationMode}:${board.hexes.length}:${board.ports.length}:${board.hexes.map((h) => `${h.terrain[0] ?? ""}${h.numberToken ?? ""}`).join(",")}`;
 
@@ -803,6 +805,47 @@ export const HexBoard = memo(function HexBoard({
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const viewportFitRef = useRef<HTMLDivElement | null>(null);
+  const [mobileViewBox, setMobileViewBox] = useState(DESKTOP_VIEWBOX);
+
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const fit = viewportFitRef.current;
+    if (!mobileHud || !stage || !fit) return;
+
+    const fitBoardToHud = () => {
+      const stageRect = stage.getBoundingClientRect();
+      const fitRect = fit.getBoundingClientRect();
+      const pixelsPerUnit = Math.min(
+        fitRect.width / VIEWPORT_W,
+        fitRect.height / VIEWPORT_H,
+      );
+      if (pixelsPerUnit <= 0) return;
+
+      // Keep the camera in the same coordinates as the desktop board. Extending
+      // its viewBox to the whole stage lets the world render behind the HUD.
+      const centerX = fitRect.left - stageRect.left + fitRect.width / 2;
+      const centerY = fitRect.top - stageRect.top + fitRect.height / 2;
+      setMobileViewBox([
+        VIEWPORT_W / 2 - centerX / pixelsPerUnit,
+        VIEWPORT_H / 2 - centerY / pixelsPerUnit,
+        stageRect.width / pixelsPerUnit,
+        stageRect.height / pixelsPerUnit,
+      ].join(" "));
+    };
+
+    fitBoardToHud();
+    const observer = new ResizeObserver(fitBoardToHud);
+    observer.observe(stage);
+    observer.observe(fit);
+    window.addEventListener("resize", fitBoardToHud);
+    window.screen.orientation?.addEventListener("change", fitBoardToHud);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", fitBoardToHud);
+      window.screen.orientation?.removeEventListener("change", fitBoardToHud);
+    };
+  }, [mobileHud]);
   const worldGroupRef = useRef<SVGGElement | null>(null);
   const robberGroupRef = useRef<SVGGElement | null>(null);
 
@@ -847,6 +890,7 @@ export const HexBoard = memo(function HexBoard({
 
   const touchPointers = useRef(new Map<number, Point2D>());
   const touchMoved = useRef(false);
+  const recenterTouch = useRef<{ id: number; x: number; y: number } | null>(null);
 
   const recenter = () => {
     touchPointers.current.clear();
@@ -932,18 +976,21 @@ export const HexBoard = memo(function HexBoard({
       if (rect.width <= 0 || rect.height <= 0) {
         return;
       }
-      const scaleX = VIEWPORT_W / rect.width;
-      const scaleY = VIEWPORT_H / rect.height;
-      const pivotX = (event.clientX - rect.left) * scaleX;
-      const pivotY = (event.clientY - rect.top) * scaleY;
       const factor = event.deltaY < 0 ? 1.12 : 0.89;
-      zoomByFactor(factor, pivotX, pivotY, false);
+      const matrix = mobileHud ? svg.getScreenCTM()?.inverse() : undefined;
+      const pivot = matrix
+        ? new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix)
+        : {
+            x: (event.clientX - rect.left) * VIEWPORT_W / rect.width,
+            y: (event.clientY - rect.top) * VIEWPORT_H / rect.height,
+          };
+      zoomByFactor(factor, pivot.x, pivot.y);
     };
     svg.addEventListener("wheel", onNativeWheel, { passive: false });
     return () => {
       svg.removeEventListener("wheel", onNativeWheel);
     };
-  }, [zoomByFactor]);
+  }, [mobileHud, zoomByFactor]);
 
   const handlePointerDown = (event: PointerEvent<SVGSVGElement>) => {
     if (event.button !== 0) {
@@ -965,14 +1012,15 @@ export const HexBoard = memo(function HexBoard({
     if (rect.width <= 0 || rect.height <= 0) {
       return;
     }
+    const matrix = mobileHud ? svg.getScreenCTM()?.inverse() : undefined;
     dragStateRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
       camX: cameraRef.current.x,
       camY: cameraRef.current.y,
-      scaleX: VIEWPORT_W / rect.width,
-      scaleY: VIEWPORT_H / rect.height,
+      scaleX: matrix?.a ?? VIEWPORT_W / rect.width,
+      scaleY: matrix?.d ?? VIEWPORT_H / rect.height,
       moved: false,
     };
   };
@@ -1194,10 +1242,13 @@ export const HexBoard = memo(function HexBoard({
       data-testid="hex-board-stage"
       data-zoom-percent={Math.round(cameraRef.current.scale * 100)}
     >
+      {mobileHud && (
+        <div ref={viewportFitRef} className="mobile-board-fit" aria-hidden="true" />
+      )}
       <svg
         ref={svgRef}
         className="board-svg"
-        viewBox={`0 0 ${VIEWPORT_W} ${VIEWPORT_H}`}
+        viewBox={mobileHud ? mobileViewBox : DESKTOP_VIEWBOX}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -1278,12 +1329,26 @@ export const HexBoard = memo(function HexBoard({
           />
         </g>
       </svg>
-      {showRecenter && (
+      {mobileHud && (
         <button
           type="button"
           className="mobile-recenter-button"
           data-testid="recenter-board-btn"
           aria-label="Recentrar tablero"
+          onPointerDown={(event) => {
+            if (event.pointerType !== "touch" || !event.isPrimary) return;
+            recenterTouch.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+          }}
+          onPointerUp={(event) => {
+            const start = recenterTouch.current;
+            if (!start || start.id !== event.pointerId) return;
+            recenterTouch.current = null;
+            // A browser can suppress the compatibility click after a board gesture.
+            if (Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 8) {
+              recenter();
+            }
+          }}
+          onPointerCancel={() => { recenterTouch.current = null; }}
           onClick={recenter}
         >
           <span aria-hidden="true">⊙</span>

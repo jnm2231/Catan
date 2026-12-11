@@ -2,6 +2,7 @@ import {
   type CSSProperties,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -84,6 +85,8 @@ const RESOURCE_ORDER = [
   { key: "ore", short: "Min", label: "Mineral" },
 ] as const;
 
+const MOBILE_END_TURN_DELAY_MS = 400;
+
 const MOBILE_HUD_QUERY =
   "(max-width: 700px), (max-width: 1023px) and (max-height: 520px), (max-width: 1180px) and (pointer: coarse)";
 
@@ -123,6 +126,8 @@ export function BoardScreen({
   const [showCards, setShowCards] = useState(false);
   const [rollPending, setRollPending] = useState(false);
   const rollPendingRef = useRef(false);
+  const [mobileEndTurnReady, setMobileEndTurnReady] = useState(false);
+  const tradeTriggerRef = useRef<HTMLButtonElement | null>(null);
   const cardsButtonRef = useRef<HTMLButtonElement | null>(null);
   const boardPageRef = useRef<HTMLDivElement | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
@@ -260,7 +265,16 @@ export function BoardScreen({
     cardsButtonRef.current?.focus();
   }, []);
 
-  const toggleTrade = (next: NonNullable<TradeDrawerState>) => {
+  const closeTrade = useCallback(() => {
+    setTradeDrawer(null);
+    if (mobileHud) tradeTriggerRef.current?.focus({ preventScroll: true });
+  }, [mobileHud]);
+
+  const toggleTrade = (
+    next: NonNullable<TradeDrawerState>,
+    trigger: HTMLButtonElement,
+  ) => {
+    tradeTriggerRef.current = trigger;
     setShowCards(false);
     setTradeDrawer((current) => {
       if (
@@ -310,7 +324,7 @@ export function BoardScreen({
         setShowSettings(false);
         setShowInfoHelp(false);
         setShowDevTools(false);
-        setTradeDrawer(null);
+        if (tradeDrawer) closeTrade();
         if (showCards) closeCards();
       }
     };
@@ -328,6 +342,7 @@ export function BoardScreen({
     tradeDrawer,
     showCards,
     closeCards,
+    closeTrade,
   ]);
 
   const handleToggleSound = () => {
@@ -503,6 +518,21 @@ export function BoardScreen({
   };
 
   const canEndTurn = Boolean(isMyTurn && gameView?.phase === "MAIN");
+  const mobileCanEndTurn =
+    canEndTurn && wsState === "connected" && mobileEndTurnReady;
+
+  useLayoutEffect(() => {
+    // The same button changes action on the server response. Give a second tap
+    // from the roll gesture time to finish before arming the end-turn action.
+    setMobileEndTurnReady(false);
+    if (!mobileHud || !canEndTurn) return;
+    const timeout = window.setTimeout(
+      () => setMobileEndTurnReady(true),
+      MOBILE_END_TURN_DELAY_MS,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [mobileHud, canEndTurn, turnNumber]);
+
   const canBuildRoad = Boolean(
     isMyTurn &&
       gameView?.phase === "MAIN" &&
@@ -622,7 +652,7 @@ export function BoardScreen({
           onMoveRobber={handleMoveRobber}
           onPlaceFreeRoad={handlePlaceFreeRoad}
           onRegisterBridge={registerHexBridge}
-          showRecenter={mobileHud}
+          mobileHud={mobileHud}
         />
         {draggedDevCard && (
           <div
@@ -1111,8 +1141,8 @@ export function BoardScreen({
                       data-testid="open-general-trade-btn"
                       disabled={!canOpenTradeDock}
                       className={`player-trade-btn ${isTradeSelected ? "is-active" : ""}`}
-                      onClick={() =>
-                        toggleTrade({ kind: "player", targetPlayerId: "all" })
+                      onClick={(event) =>
+                        toggleTrade({ kind: "player", targetPlayerId: "all" }, event.currentTarget)
                       }
                     >
                       Oferta general
@@ -1123,8 +1153,8 @@ export function BoardScreen({
                       data-testid={`trade-player-${p.name}`}
                       disabled={!canOpenTradeDock}
                       className={`player-trade-btn ${isTradeSelected ? "is-active" : ""}`}
-                      onClick={() =>
-                        toggleTrade({ kind: "player", targetPlayerId: p.playerId })
+                      onClick={(event) =>
+                        toggleTrade({ kind: "player", targetPlayerId: p.playerId }, event.currentTarget)
                       }
                     >
                       Comerciar
@@ -1184,8 +1214,8 @@ export function BoardScreen({
                 <button
                   type="button"
                   className="dice-stage mobile-dice-button"
-                  data-testid="roll-dice-btn"
-                  aria-label="Tirar dados"
+                  data-testid="roll-dice-readout-btn"
+                  aria-label="Tirar dados desde el marcador"
                   disabled={!rollAllowed || rollPending}
                   onClick={handleRollDice}
                 >
@@ -1204,7 +1234,21 @@ export function BoardScreen({
               )}
             </div>
 
-            {!mobileHud && isPlayPhase && gameView.phase === "PRE_ROLL" ? (
+            {mobileHud ? (
+              <button
+                type="button"
+                className={`btn btn-sm dice-cta-btn mobile-turn-action ${
+                  gameView.phase === "PRE_ROLL" ? "btn-primary" : "btn-secondary"
+                }`}
+                data-testid={gameView.phase === "PRE_ROLL" ? "roll-dice-btn" : "end-turn-btn"}
+                disabled={gameView.phase === "PRE_ROLL"
+                  ? !rollAllowed || rollPending
+                  : !mobileCanEndTurn}
+                onClick={gameView.phase === "PRE_ROLL" ? handleRollDice : handleEndTurn}
+              >
+                {gameView.phase === "PRE_ROLL" ? "Tirar dados" : "Terminar turno"}
+              </button>
+            ) : isPlayPhase && gameView.phase === "PRE_ROLL" ? (
               <button
                 type="button"
                 className="btn btn-primary btn-sm dice-cta-btn"
@@ -1214,7 +1258,7 @@ export function BoardScreen({
               >
                 Tirar dados
               </button>
-            ) : mobileHud || (isPlayPhase && gameView.phase === "MAIN") ? (
+            ) : isPlayPhase && gameView.phase === "MAIN" ? (
               <button
                 type="button"
                 className="btn btn-secondary btn-sm dice-cta-btn"
@@ -1289,7 +1333,7 @@ export function BoardScreen({
             isMyTurn={isMyTurn}
             mode={tradeDrawer}
             onChangeMode={setTradeDrawer}
-            onClose={() => setTradeDrawer(null)}
+            onClose={closeTrade}
             onSendAction={sendGameAction}
           />
         )}
@@ -1376,7 +1420,7 @@ export function BoardScreen({
                 tradeDrawer?.kind === "bank" ? "is-open" : ""
               }`}
               title="Banco / Puertos"
-              onClick={() => toggleTrade({ kind: "bank" })}
+              onClick={(event) => toggleTrade({ kind: "bank" }, event.currentTarget)}
             >
               <AnchorIcon size={20} />
               <span className="bank-trade-label">Banco</span>
@@ -1391,7 +1435,9 @@ export function BoardScreen({
             className="btn btn-outline mobile-trade-button"
             aria-expanded={tradeDrawer?.kind === "player" && tradeDrawer.targetPlayerId === "all"}
             disabled={!canOpenTradeDock}
-            onClick={() => toggleTrade({ kind: "player", targetPlayerId: "all" })}
+            onClick={(event) =>
+              toggleTrade({ kind: "player", targetPlayerId: "all" }, event.currentTarget)
+            }
           >
             Comercio
           </button>
