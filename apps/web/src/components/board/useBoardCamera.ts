@@ -1,0 +1,174 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, type PointerEvent } from "react";
+import type { HexScreenBridge } from "../../animations/animation-types.js";
+import type { Point2D } from "../../lib/hex-projection.js";
+import type { Island } from "../../lib/island-projection.js";
+
+interface Camera extends Point2D {
+  scale: number;
+}
+const HOME: Camera = { x: 0, y: 0, scale: 1 };
+
+function zoomAt(camera: Camera, pivot: Point2D, factor: number) {
+  const scale = Math.min(4, Math.max(.78, camera.scale * factor));
+  const ratio = scale / camera.scale;
+  return {
+    scale,
+    x: pivot.x - (pivot.x - camera.x) * ratio,
+    y: pivot.y - (pivot.y - camera.y) * ratio,
+  };
+}
+
+function midpoint(a: Point2D, b: Point2D) {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+const distance = (a: Point2D, b: Point2D) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** The frame follows the HUD. World coordinates survive resizes and orientation changes. */
+export function useBoardCamera(
+  boardKey: string,
+  { bounds: { width, height }, centers }: Island,
+  register: ((bridge: HexScreenBridge | null) => void) | undefined,
+) {
+  const stage = useRef<HTMLDivElement>(null);
+  const fit = useRef<HTMLDivElement>(null);
+  const svg = useRef<SVGSVGElement>(null);
+  const world = useRef<SVGGElement>(null);
+  const camera = useRef(HOME);
+  const frame = useRef(0);
+  const pointers = useRef(new Map<number, Point2D>());
+  const moved = useRef(false);
+  const viewport = useRef({ x: 0, y: 0, units: 1 });
+
+  useLayoutEffect(() => {
+    const node = svg.current!;
+    const windowOnMap = fit.current!;
+    const measure = () => {
+      const area = node.getBoundingClientRect();
+      const bounds = windowOnMap.getBoundingClientRect();
+      const scale = Math.min(bounds.width / width, bounds.height / height);
+      if (scale <= 0) return;
+      const x = bounds.left + bounds.width / 2;
+      const y = bounds.top + bounds.height / 2;
+      viewport.current = { x, y, units: 1 / scale };
+      node.setAttribute("viewBox", [
+        (area.left - x) / scale, (area.top - y) / scale, area.width / scale, area.height / scale,
+      ].join(" "));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    observer.observe(windowOnMap);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [width, height]);
+
+  const draw = useCallback(() => {
+    frame.current = 0;
+    const { x, y, scale } = camera.current;
+    world.current?.setAttribute("transform", `translate(${x.toFixed(2)}, ${y.toFixed(2)}) scale(${scale.toFixed(4)})`);
+    stage.current?.setAttribute("data-zoom-percent", String(Math.round(scale * 100)));
+    stage.current?.toggleAttribute("data-panned", scale !== 1 || x !== 0 || y !== 0);
+  }, []);
+
+  const setCamera = useCallback((next: Camera) => {
+    // Keep at least part of the island within reach, even after a very long pan.
+    const limit = (size: number, value: number) => {
+      const extent = size * (.18 + .4 * next.scale);
+      return Math.max(-extent, Math.min(extent, value));
+    };
+    camera.current = { x: limit(width, next.x), y: limit(height, next.y), scale: next.scale };
+    if (!frame.current) frame.current = requestAnimationFrame(draw);
+  }, [draw, width, height]);
+
+  const recenter = useCallback(() => {
+    pointers.current.clear();
+    moved.current = false;
+    camera.current = HOME;
+    cancelAnimationFrame(frame.current);
+    draw();
+  }, [draw]);
+
+  useLayoutEffect(() => {
+    recenter();
+    return () => cancelAnimationFrame(frame.current);
+  }, [boardKey, recenter]);
+
+  useEffect(() => {
+    if (!register) return;
+    register({
+      hexToScreen: (id) => {
+        const center = centers.get(id);
+        const matrix = world.current?.getScreenCTM();
+        return center && matrix ? new DOMPoint(center.x, center.y).matrixTransform(matrix) : null;
+      },
+    });
+    return () => register(null);
+  }, [register, centers]);
+
+  function toWorld(point: Point2D) {
+    const { x, y, units } = viewport.current;
+    return { x: (point.x - x) * units, y: (point.y - y) * units };
+  }
+
+  useEffect(() => {
+    const node = svg.current!;
+    function wheel(event: WheelEvent) {
+      event.preventDefault();
+      if (!event.deltaY) return;
+      const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1);
+      const factor = Math.exp(-Math.max(-200, Math.min(200, pixels)) * .0016);
+      setCamera(zoomAt(camera.current, toWorld({ x: event.clientX, y: event.clientY }), factor));
+    }
+    node.addEventListener("wheel", wheel, { passive: false });
+    return () => node.removeEventListener("wheel", wheel);
+  }, [setCamera]);
+
+  function pointerDown(event: PointerEvent<SVGSVGElement>) {
+    if (event.button !== 0) return;
+    const active = pointers.current;
+    if (active.size >= 2) return;
+    moved.current = active.size > 0;
+    active.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    // Preserve the actual hit target for a click while listening outside its bounds during a drag.
+    if (event.target instanceof Element) event.target.setPointerCapture(event.pointerId);
+  }
+
+  function pointerMove(event: PointerEvent<SVGSVGElement>) {
+    const active = pointers.current;
+    const previous = active.get(event.pointerId);
+    if (!previous) return;
+    const next = { x: event.clientX, y: event.clientY };
+    if (!moved.current && distance(next, previous) <= 5) return;
+    moved.current = true;
+    const other = [...active.values()].find((point) => point !== previous);
+    const pivot = toWorld(other ? midpoint(previous, other) : previous);
+    const destination = toWorld(other ? midpoint(next, other) : next);
+    const cameraNow = other && distance(previous, other) > 2
+      ? zoomAt(camera.current, pivot, distance(next, other) / distance(previous, other))
+      : camera.current;
+    active.set(event.pointerId, next);
+    setCamera({
+      x: cameraNow.x + destination.x - pivot.x,
+      y: cameraNow.y + destination.y - pivot.y,
+      scale: cameraNow.scale,
+    });
+  }
+
+  function pointerEnd(event: PointerEvent<SVGSVGElement>) {
+    pointers.current.delete(event.pointerId);
+  }
+
+  return {
+    stage, fit, world, svg, moved, recenter,
+    zoom: (factor: number) => setCamera(zoomAt(camera.current, HOME, factor)),
+    gestures: {
+      onPointerDown: pointerDown, onPointerMove: pointerMove,
+      onPointerUp: pointerEnd, onPointerCancel: pointerEnd, onLostPointerCapture: pointerEnd,
+      onDoubleClick: recenter,
+    },
+  };
+}

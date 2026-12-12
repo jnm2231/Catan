@@ -710,11 +710,17 @@
   contain: layout style paint;
   border: none;
   box-shadow: none;
-  background:
-    radial-gradient(circle at 46% 45%, rgba(28, 84, 120, 0.62) 0%, #0b293d 75%);
+  background: var(--sea);
 }
 
+.board-fit {
+  position: absolute;
+  pointer-events: none;
+  inset: 44px calc(clamp(276px, 23vw, 332px) * var(--hud-scale))
+    calc(165px * var(--hud-scale)) calc(clamp(226px, 17vw, 266px) * var(--hud-scale));
+}
 .board-svg {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
@@ -2303,7 +2309,7 @@
 }
 
 .number-token-chit.is-highlighted {
-  transform: scale(1.18);
+  transform: scale(1.04);
 }
 
 .trade-tabs {

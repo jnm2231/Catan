@@ -67,6 +67,18 @@ test.describe("Hito 4 — Motor geométrico y tablero interactivo", () => {
         }
         await expect(page.locator("[data-hex-id]")).toHaveCount(19);
         await expect(page.locator("[data-port-id]")).toHaveCount(9);
+        await expect(page.locator('[data-layer="ocean"] path')).toHaveCount(6);
+        await expect(page.locator('[data-layer="terrain"] use')).toHaveCount(19);
+        await expect(page.locator('[aria-label="Puerto de piedra, dos por uno"]')).toBeVisible();
+        const frame = await page.locator(".board-fit").boundingBox();
+        expect(frame).not.toBeNull();
+        for (const label of await page.locator("[data-port-id] rect").all()) {
+          const box = (await label.boundingBox())!;
+          expect(box.x).toBeGreaterThanOrEqual(frame!.x);
+          expect(box.y).toBeGreaterThanOrEqual(frame!.y);
+          expect(box.x + box.width).toBeLessThanOrEqual(frame!.x + frame!.width);
+          expect(box.y + box.height).toBeLessThanOrEqual(frame!.y + frame!.height);
+        }
         await expect(page.locator("[data-vertex-id]")).toHaveCount(54);
         await expect(page.locator("[data-edge-id]")).toHaveCount(72);
       }

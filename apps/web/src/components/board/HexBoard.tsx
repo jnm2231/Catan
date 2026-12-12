@@ -1,20 +1,16 @@
 import {
   memo,
-  useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type PointerEvent,
   type RefObject,
 } from "react";
-import { NUMBER_PIPS } from "@catan/engine";
+import type { BoardHex } from "@catan/engine";
 import {
   type EdgeId,
   type HexId,
   type VertexId,
-  buildBoardTopology,
 } from "@catan/geometry";
 import type {
   BoardStateDto,
@@ -32,19 +28,14 @@ import {
   easeInOutCubic,
   evalQuadraticBezier,
 } from "../../animations/animation-utils.js";
-import {
-  HEX_SIZE,
-  axialToPixel,
-  computeBoardBounds,
-  getHexCornerPoints,
-  pointsToSvgString,
-  vertexIdToPixel,
-  type Point2D,
-} from "../../lib/hex-projection.js";
+import type { Point2D } from "../../lib/hex-projection.js";
+import { projectIsland } from "../../lib/island-projection.js";
 import { PLAYER_COLOR_META } from "../../lib/player-colors.js";
-import { CityPiece25D, RoadPiece25D, SettlementPiece25D } from "./PieceArt.js";
-import { PortAsset } from "./PortAsset.js";
-import { TERRAIN_FILLS, TerrainMotif } from "./TerrainArt.js";
+import { RobberMark } from "../icons/PieceMarks.js";
+import { Sea } from "../art/Sea.js";
+import { RoadPiece, TownPiece } from "./PieceArt.js";
+import { useBoardCamera } from "./useBoardCamera.js";
+import { IslandArt } from "./IslandArt.js";
 
 export type BoardSelection =
   | { kind: "vertex"; id: VertexId }
@@ -73,22 +64,6 @@ interface HexBoardProps {
   onRegisterBridge?: (bridge: HexScreenBridge | null) => void;
 }
 
-interface Camera {
-  readonly x: number;
-  readonly y: number;
-  readonly scale: number;
-}
-
-const MIN_ZOOM = 0.55;
-const MAX_ZOOM = 2.4;
-const VIEWPORT_W = 860;
-const VIEWPORT_H = 660;
-const DESKTOP_VIEWBOX = `0 0 ${VIEWPORT_W} ${VIEWPORT_H}`;
-
-const HEX_CORNER_POINTS_STR = pointsToSvgString(
-  getHexCornerPoints({ x: 0, y: 0 }, HEX_SIZE),
-);
-
 function getPlayerColorHex(color: string | undefined): string {
   if (color && color in PLAYER_COLOR_META) {
     return PLAYER_COLOR_META[color as PlayerColor].hex;
@@ -96,97 +71,9 @@ function getPlayerColorHex(color: string | undefined): string {
   return "#c2442c";
 }
 
-function formatWorldTransform(cam: Camera): string {
-  return `translate(${cam.x.toFixed(2)}, ${cam.y.toFixed(2)}) scale(${cam.scale.toFixed(4)})`;
-}
-
-interface StaticBoardLayersProps {
-  seaHexes: readonly BoardStateDto["hexes"][number][];
-  landHexes: readonly BoardStateDto["hexes"][number][];
-  ports: BoardStateDto["ports"];
-  hexCenterById: Map<string, Point2D>;
-  vertexPositions: Map<VertexId, Point2D>;
-}
-
-const StaticBoardLayers = memo(function StaticBoardLayers({
-  seaHexes,
-  landHexes,
-  ports,
-  hexCenterById,
-  vertexPositions,
-}: StaticBoardLayersProps) {
-  return (
-    <>
-      {/* Capa 1: Océano (no hit-test / no a11y nodes) */}
-      <g data-layer="ocean" pointerEvents="none" aria-hidden="true">
-        {seaHexes.map((hex) => {
-          const center = hexCenterById.get(hex.id)!;
-          return (
-            <g
-              key={hex.id}
-              transform={`translate(${center.x.toFixed(2)}, ${center.y.toFixed(2)})`}
-            >
-              <polygon
-                points={HEX_CORNER_POINTS_STR}
-                fill={TERRAIN_FILLS.sea}
-                stroke="#1c5980"
-                strokeWidth="1.5"
-              />
-              <TerrainMotif terrain="sea" />
-            </g>
-          );
-        })}
-      </g>
-
-      {/* Capa 2: Terrenos (no hit-test) */}
-      <g data-layer="terrain" pointerEvents="none" aria-hidden="true">
-        {landHexes.map((hex) => {
-          const center = hexCenterById.get(hex.id)!;
-          return (
-            <g
-              key={hex.id}
-              data-hex-id={hex.id}
-              transform={`translate(${center.x.toFixed(2)}, ${center.y.toFixed(2)})`}
-            >
-              <polygon
-                points={HEX_CORNER_POINTS_STR}
-                fill={TERRAIN_FILLS[hex.terrain]}
-                stroke="#f0e3c6"
-                strokeWidth="3"
-              />
-              <TerrainMotif terrain={hex.terrain} />
-            </g>
-          );
-        })}
-      </g>
-
-      {/* Capa 3: Puertos ilustrados (no hit-test) */}
-      <g data-layer="ports" pointerEvents="none" aria-hidden="true">
-        {ports.map((port) => {
-          const seaCenter = hexCenterById.get(port.seaHexId);
-          const pA = vertexPositions.get(port.vertices[0]);
-          const pB = vertexPositions.get(port.vertices[1]);
-          if (!seaCenter || !pA || !pB) {
-            return null;
-          }
-          return (
-            <PortAsset
-              key={port.id}
-              id={port.id}
-              kind={port.kind}
-              pA={pA}
-              pB={pB}
-              seaCenter={seaCenter}
-            />
-          );
-        })}
-      </g>
-    </>
-  );
-});
-
 interface TokensLayerProps {
-  landHexes: readonly BoardStateDto["hexes"][number][];
+  compact: boolean;
+  landHexes: readonly BoardHex[];
   hexCenterById: Map<string, Point2D>;
   activeRobberHexId: HexId | null;
   highlightedNumber: number | null;
@@ -198,6 +85,7 @@ interface TokensLayerProps {
 }
 
 const TokensLayer = memo(function TokensLayer({
+  compact,
   landHexes,
   hexCenterById,
   activeRobberHexId,
@@ -221,9 +109,6 @@ const TokensLayer = memo(function TokensLayer({
           highlightedNumber !== null &&
           hex.numberToken !== null &&
           hex.numberToken === highlightedNumber;
-        const isHot = hex.numberToken === 6 || hex.numberToken === 8;
-        const pips =
-          hex.numberToken !== null ? (NUMBER_PIPS[hex.numberToken] ?? 0) : 0;
 
         return (
           <g
@@ -234,8 +119,8 @@ const TokensLayer = memo(function TokensLayer({
               <g pointerEvents="none" aria-hidden="true">
                 <TileHighlight
                   numberToken={hex.numberToken}
-                  pips={pips}
-                  isHot={isHot}
+                  compact={compact}
+                  blocked={isRobber}
                   isHighlighted={isHighlighted}
                 />
               </g>
@@ -271,21 +156,9 @@ const TokensLayer = memo(function TokensLayer({
           data-robber-hex={activeRobberHexId}
           pointerEvents="none"
         >
-          <ellipse cx="0" cy="14" rx="9" ry="4" fill="#2c2a29" />
-          <path
-            d="M-6,13 L-4,-3 L4,-3 L6,13 Z"
-            fill="#3b3836"
-            stroke="#f8f2e4"
-            strokeWidth="1.2"
-          />
-          <circle
-            cx="0"
-            cy="-7"
-            r="5.5"
-            fill="#3b3836"
-            stroke="#f8f2e4"
-            strokeWidth="1.2"
-          />
+          <g transform={landHexes.some((h) => h.id === activeRobberHexId && h.numberToken) ? "translate(0 -14)" : "scale(1.13)"}>
+            <RobberMark/>
+          </g>
         </g>
       )}
     </g>
@@ -422,7 +295,7 @@ const InteractiveEdgesLayer = memo(function InteractiveEdgesLayer({
               />
             )}
             {isHoveredLegal && (
-              <RoadPiece25D pA={pA} pB={pB} colorHex={viewerColorHex} ghost />
+              <RoadPiece pA={pA} pB={pB} colorHex={viewerColorHex} ghost />
             )}
             <line
               x1={pA.x}
@@ -524,7 +397,7 @@ const InteractiveVerticesLayer = memo(function InteractiveVerticesLayer({
 
         return (
           <g key={vId} className="board-vertex-node">
-            {!hasPiece && (
+            {!hasPiece && (isLegal || isSelected) && (
               <circle
                 className={`vertex-dot-visual ${isLegal ? "is-legal" : ""} ${isSelected ? "is-selected" : ""}`}
                 cx={p.x}
@@ -567,14 +440,14 @@ const InteractiveVerticesLayer = memo(function InteractiveVerticesLayer({
               />
             )}
             {isLegal && isHoveredLegal && !hasPiece && (
-              <SettlementPiece25D
+              <TownPiece
                 center={p}
                 colorHex={viewerColorHex}
                 ghost
               />
             )}
             {isLegalCity && isHoveredLegal && (
-              <CityPiece25D center={p} colorHex={viewerColorHex} ghost />
+              <TownPiece city center={p} colorHex={viewerColorHex} ghost />
             )}
             <circle
               cx={p.x}
@@ -664,7 +537,7 @@ const PiecesLayer = memo(function PiecesLayer({
               data-piece-road={eId}
               className={isNewRoad ? "road-place-pop" : undefined}
             >
-              <RoadPiece25D
+              <RoadPiece
                 pA={pA}
                 pB={pB}
                 colorHex={playerColorById.get(piece.playerId) ?? "#c2442c"}
@@ -698,7 +571,7 @@ const PiecesLayer = memo(function PiecesLayer({
                   />
                 )}
                 <g className={isNewCity ? "piece-place-pop" : undefined}>
-                  <CityPiece25D center={pos} colorHex={colorHex} />
+                  <TownPiece city center={pos} colorHex={colorHex} />
                 </g>
               </g>
             );
@@ -719,7 +592,7 @@ const PiecesLayer = memo(function PiecesLayer({
                 />
               )}
               <g className={isNewSettlement ? "piece-place-pop" : undefined}>
-                <SettlementPiece25D center={pos} colorHex={colorHex} />
+                <TownPiece center={pos} colorHex={colorHex} />
               </g>
             </g>
           );
@@ -747,362 +620,12 @@ export const HexBoard = memo(function HexBoard({
   onRegisterBridge,
   mobileHud = false,
 }: HexBoardProps) {
-  const boardKey = `${board.layoutId}:${board.seed}:${board.generationMode}:${board.hexes.length}:${board.ports.length}:${board.hexes.map((h) => `${h.terrain[0] ?? ""}${h.numberToken ?? ""}`).join(",")}`;
-
-  const landHexes = useMemo(
-    () => board.hexes.filter((h) => h.terrain !== "sea"),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [boardKey],
-  );
-  const seaHexes = useMemo(
-    () => board.hexes.filter((h) => h.terrain === "sea"),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [boardKey],
-  );
-  const staticPorts = useMemo(
-    () => board.ports,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [boardKey],
-  );
-
-  const landTopology = useMemo(
-    () => buildBoardTopology(landHexes.map((h) => h.coord)),
-    [landHexes],
-  );
-
-  const hexCenterById = useMemo(() => {
-    const map = new Map<string, Point2D>();
-    for (const h of board.hexes) {
-      map.set(h.id, axialToPixel(h.coord, HEX_SIZE));
-    }
-    return map;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [boardKey]);
-
-  const bounds = useMemo(
-    () => computeBoardBounds(board.hexes.map((h) => h.coord), HEX_SIZE),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [boardKey],
-  );
-
-  const computeInitialCamera = useCallback((): Camera => {
-    const fitScale = Math.min(
-      1.18,
-      Math.max(
-        MIN_ZOOM,
-        Math.min(
-          (VIEWPORT_W - 60) / bounds.width,
-          (VIEWPORT_H - 90) / bounds.height,
-        ),
-      ),
-    );
-    return {
-      x: VIEWPORT_W / 2 - bounds.centerX * fitScale,
-      y: VIEWPORT_H / 2 - bounds.centerY * fitScale - 14,
-      scale: fitScale,
-    };
-  }, [bounds]);
-
-  const stageRef = useRef<HTMLDivElement | null>(null);
-  const svgRef = useRef<SVGSVGElement | null>(null);
-  const viewportFitRef = useRef<HTMLDivElement | null>(null);
-  const [mobileViewBox, setMobileViewBox] = useState(DESKTOP_VIEWBOX);
-
-  useLayoutEffect(() => {
-    const stage = stageRef.current;
-    const fit = viewportFitRef.current;
-    if (!mobileHud || !stage || !fit) return;
-
-    const fitBoardToHud = () => {
-      const stageRect = stage.getBoundingClientRect();
-      const fitRect = fit.getBoundingClientRect();
-      const pixelsPerUnit = Math.min(
-        fitRect.width / VIEWPORT_W,
-        fitRect.height / VIEWPORT_H,
-      );
-      if (pixelsPerUnit <= 0) return;
-
-      // Keep the camera in the same coordinates as the desktop board. Extending
-      // its viewBox to the whole stage lets the world render behind the HUD.
-      const centerX = fitRect.left - stageRect.left + fitRect.width / 2;
-      const centerY = fitRect.top - stageRect.top + fitRect.height / 2;
-      setMobileViewBox([
-        VIEWPORT_W / 2 - centerX / pixelsPerUnit,
-        VIEWPORT_H / 2 - centerY / pixelsPerUnit,
-        stageRect.width / pixelsPerUnit,
-        stageRect.height / pixelsPerUnit,
-      ].join(" "));
-    };
-
-    fitBoardToHud();
-    const observer = new ResizeObserver(fitBoardToHud);
-    observer.observe(stage);
-    observer.observe(fit);
-    window.addEventListener("resize", fitBoardToHud);
-    window.screen.orientation?.addEventListener("change", fitBoardToHud);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", fitBoardToHud);
-      window.screen.orientation?.removeEventListener("change", fitBoardToHud);
-    };
-  }, [mobileHud]);
-  const worldGroupRef = useRef<SVGGElement | null>(null);
-  const robberGroupRef = useRef<SVGGElement | null>(null);
-
-  const cameraRef = useRef<Camera>(computeInitialCamera());
-  const rafCamRef = useRef<number>(0);
-  const lastBoardKeyRef = useRef<string>(boardKey);
-
-  const applyCameraDom = useCallback((cam: Camera) => {
-    worldGroupRef.current?.setAttribute("transform", formatWorldTransform(cam));
-    stageRef.current?.setAttribute(
-      "data-zoom-percent",
-      String(Math.round(cam.scale * 100)),
-    );
-  }, []);
-
-  const scheduleCameraApply = useCallback(() => {
-    if (rafCamRef.current) {
-      return;
-    }
-    rafCamRef.current = window.requestAnimationFrame(() => {
-      rafCamRef.current = 0;
-      applyCameraDom(cameraRef.current);
-    });
-  }, [applyCameraDom]);
-
-  useEffect(() => {
-    return () => {
-      if (rafCamRef.current) {
-        window.cancelAnimationFrame(rafCamRef.current);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (lastBoardKeyRef.current !== boardKey) {
-      lastBoardKeyRef.current = boardKey;
-      const nextCam = computeInitialCamera();
-      cameraRef.current = nextCam;
-      applyCameraDom(nextCam);
-    }
-  }, [boardKey, computeInitialCamera, applyCameraDom]);
-
-  const touchPointers = useRef(new Map<number, Point2D>());
-  const touchMoved = useRef(false);
+  const boardKey = `${board.layoutId}:${board.seed}:${board.generationMode}`;
+  const island = useMemo(() => projectIsland(board.hexes, board.ports), [board.hexes, board.ports]);
+  const { land: landHexes, topology: landTopology, centers: hexCenterById, vertices: vertexPositions } = island;
+  const camera = useBoardCamera(boardKey, island, onRegisterBridge);
   const recenterTouch = useRef<{ id: number; x: number; y: number } | null>(null);
-
-  const recenter = () => {
-    touchPointers.current.clear();
-    touchMoved.current = false;
-    const nextCam = computeInitialCamera();
-    cameraRef.current = nextCam;
-    applyCameraDom(nextCam);
-  };
-
-  const dragStateRef = useRef<{
-    pointerId: number;
-    startX: number;
-    startY: number;
-    camX: number;
-    camY: number;
-    scaleX: number;
-    scaleY: number;
-    moved: boolean;
-  } | null>(null);
-
-  useEffect(() => {
-    if (!onRegisterBridge) {
-      return undefined;
-    }
-    onRegisterBridge({
-      hexToScreen: (hexId: string) => {
-        const svg = svgRef.current;
-        const world = worldGroupRef.current;
-        const center = hexCenterById.get(hexId);
-        if (!svg || !world || !center) {
-          return null;
-        }
-        const ctm = world.getScreenCTM();
-        if (!ctm) {
-          return null;
-        }
-        const pt = svg.createSVGPoint();
-        pt.x = center.x;
-        pt.y = center.y;
-        const screenPt = pt.matrixTransform(ctm);
-        return { x: screenPt.x, y: screenPt.y };
-      },
-    });
-    return () => {
-      onRegisterBridge(null);
-    };
-  }, [onRegisterBridge, hexCenterById]);
-
-  const zoomByFactor = useCallback(
-    (factor: number, pivotX: number, pivotY: number, immediate = false) => {
-      const prev = cameraRef.current;
-      const nextScale = Math.min(
-        MAX_ZOOM,
-        Math.max(MIN_ZOOM, prev.scale * factor),
-      );
-      const ratio = nextScale / prev.scale;
-      const nextCam: Camera = {
-        scale: nextScale,
-        x: pivotX - (pivotX - prev.x) * ratio,
-        y: pivotY - (pivotY - prev.y) * ratio,
-      };
-      cameraRef.current = nextCam;
-      if (immediate) {
-        applyCameraDom(nextCam);
-      } else {
-        scheduleCameraApply();
-      }
-    },
-    [applyCameraDom, scheduleCameraApply],
-  );
-
-  // Use a native non-passive wheel listener on the playable SVG area so zooming
-  // never leaks into page scrolling while leaving scrolling outside the board intact.
-  useEffect(() => {
-    const svg = svgRef.current;
-    if (!svg) {
-      return;
-    }
-    const onNativeWheel = (event: globalThis.WheelEvent) => {
-      event.preventDefault();
-      event.stopPropagation();
-      const rect = svg.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) {
-        return;
-      }
-      const factor = event.deltaY < 0 ? 1.12 : 0.89;
-      const matrix = mobileHud ? svg.getScreenCTM()?.inverse() : undefined;
-      const pivot = matrix
-        ? new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix)
-        : {
-            x: (event.clientX - rect.left) * VIEWPORT_W / rect.width,
-            y: (event.clientY - rect.top) * VIEWPORT_H / rect.height,
-          };
-      zoomByFactor(factor, pivot.x, pivot.y);
-    };
-    svg.addEventListener("wheel", onNativeWheel, { passive: false });
-    return () => {
-      svg.removeEventListener("wheel", onNativeWheel);
-    };
-  }, [mobileHud, zoomByFactor]);
-
-  const handlePointerDown = (event: PointerEvent<SVGSVGElement>) => {
-    if (event.button !== 0) {
-      return;
-    }
-    const touches = touchPointers.current;
-    if (touches.size === 0) touchMoved.current = false;
-
-    if (event.pointerType === "touch") {
-      touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      if (touches.size > 1) touchMoved.current = true;
-      return;
-    }
-    const svg = svgRef.current;
-    if (!svg) {
-      return;
-    }
-    const rect = svg.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) {
-      return;
-    }
-    const matrix = mobileHud ? svg.getScreenCTM()?.inverse() : undefined;
-    dragStateRef.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      camX: cameraRef.current.x,
-      camY: cameraRef.current.y,
-      scaleX: matrix?.a ?? VIEWPORT_W / rect.width,
-      scaleY: matrix?.d ?? VIEWPORT_H / rect.height,
-      moved: false,
-    };
-  };
-
-  const handleTouchMove = (event: PointerEvent<SVGSVGElement>) => {
-    const touches = touchPointers.current;
-    const [first, second] = touches.keys();
-    const previous = touches.get(event.pointerId);
-    const matrix = event.currentTarget.getScreenCTM()?.inverse();
-    if (!previous || !matrix || (event.pointerId !== first && event.pointerId !== second)) {
-      return;
-    }
-
-    const next = { x: event.clientX, y: event.clientY };
-    if (!touchMoved.current && Math.hypot(next.x - previous.x, next.y - previous.y) <= 5) {
-      return;
-    }
-
-    const otherId = event.pointerId === first ? second : first;
-    const other = otherId === undefined ? undefined : touches.get(otherId);
-    const previousCenter = other
-      ? new DOMPoint((previous.x + other.x) / 2, (previous.y + other.y) / 2)
-      : new DOMPoint(previous.x, previous.y);
-    const nextCenter = other
-      ? new DOMPoint((next.x + other.x) / 2, (next.y + other.y) / 2)
-      : new DOMPoint(next.x, next.y);
-    const pivot = previousCenter.matrixTransform(matrix);
-    const destination = nextCenter.matrixTransform(matrix);
-
-    if (other) {
-      const previousDistance = Math.hypot(previous.x - other.x, previous.y - other.y);
-      const nextDistance = Math.hypot(next.x - other.x, next.y - other.y);
-      if (previousDistance > 0 && nextDistance > 0) {
-        zoomByFactor(nextDistance / previousDistance, pivot.x, pivot.y);
-      }
-    }
-    cameraRef.current = {
-      ...cameraRef.current,
-      x: cameraRef.current.x + destination.x - pivot.x,
-      y: cameraRef.current.y + destination.y - pivot.y,
-    };
-    touches.set(event.pointerId, next);
-    touchMoved.current = true;
-    scheduleCameraApply();
-  };
-
-  const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
-    if (event.pointerType === "touch") {
-      handleTouchMove(event);
-      return;
-    }
-    const drag = dragStateRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) {
-      return;
-    }
-    const dxScreen = event.clientX - drag.startX;
-    const dyScreen = event.clientY - drag.startY;
-    if (!drag.moved && Math.hypot(dxScreen, dyScreen) <= 5) {
-      return;
-    }
-    drag.moved = true;
-    cameraRef.current = {
-      ...cameraRef.current,
-      x: drag.camX + dxScreen * drag.scaleX,
-      y: drag.camY + dyScreen * drag.scaleY,
-    };
-    scheduleCameraApply();
-  };
-
-  const handlePointerUp = (event: PointerEvent<SVGSVGElement>) => {
-    touchPointers.current.delete(event.pointerId);
-    dragStateRef.current = null;
-  };
-
-  const vertexPositions = useMemo(() => {
-    const map = new Map<VertexId, Point2D>();
-    for (const vId of landTopology.vertexIds) {
-      map.set(vId, vertexIdToPixel(vId, HEX_SIZE));
-    }
-    return map;
-  }, [landTopology.vertexIds]);
-
+  const robberGroupRef = useRef<SVGGElement | null>(null);
   const playerColorById = useMemo(() => {
     const map = new Map<string, string>();
     for (const p of gameView?.players ?? []) {
@@ -1237,43 +760,26 @@ export const HexBoard = memo(function HexBoard({
 
   return (
     <div
-      ref={stageRef}
+      ref={camera.stage}
       className="board-stage"
       data-testid="hex-board-stage"
-      data-zoom-percent={Math.round(cameraRef.current.scale * 100)}
     >
-      {mobileHud && (
-        <div ref={viewportFitRef} className="mobile-board-fit" aria-hidden="true" />
-      )}
+      <Sea compass />
+      <div ref={camera.fit} className="board-fit" aria-hidden="true"/>
       <svg
-        ref={svgRef}
+        ref={camera.svg}
         className="board-svg"
-        viewBox={mobileHud ? mobileViewBox : DESKTOP_VIEWBOX}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onLostPointerCapture={handlePointerUp}
+        {...camera.gestures}
         onClickCapture={(event) => {
-          if (touchMoved.current && event.detail > 0) event.stopPropagation();
+          if (camera.moved.current && event.detail > 0) event.stopPropagation();
         }}
-        onDoubleClick={recenter}
-        role="img"
+        role="group"
         aria-label="Tablero hexagonal de Hexia"
       >
-        <g
-          ref={worldGroupRef}
-          transform={formatWorldTransform(cameraRef.current)}
-        >
-          <StaticBoardLayers
-            seaHexes={seaHexes}
-            landHexes={landHexes}
-            ports={staticPorts}
-            hexCenterById={hexCenterById}
-            vertexPositions={vertexPositions}
-          />
-
+        <g ref={camera.world}>
+          <IslandArt island={island} compact={mobileHud} />
           <TokensLayer
+            compact={mobileHud}
             landHexes={landHexes}
             hexCenterById={hexCenterById}
             activeRobberHexId={activeRobberHexId}
@@ -1345,11 +851,11 @@ export const HexBoard = memo(function HexBoard({
             recenterTouch.current = null;
             // A browser can suppress the compatibility click after a board gesture.
             if (Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 8) {
-              recenter();
+              camera.recenter();
             }
           }}
           onPointerCancel={() => { recenterTouch.current = null; }}
-          onClick={recenter}
+          onClick={camera.recenter}
         >
           <span aria-hidden="true">⊙</span>
         </button>

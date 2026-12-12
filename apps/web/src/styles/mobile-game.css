@@ -205,7 +205,7 @@
   border-radius: 0;
 }
 
-.mobile-board-fit {
+.board-fit {
   position: absolute;
   pointer-events: none;
 }
@@ -604,8 +604,8 @@
     margin-inline: calc(-1 * var(--mobile-left)) calc(-1 * var(--mobile-right));
   }
 
-  .is-mobile-hud .mobile-board-fit {
-    inset: 0 var(--mobile-right) 24px var(--mobile-left);
+  .is-mobile-hud .board-fit {
+    inset: 0 var(--mobile-right) 59px var(--mobile-left);
   }
 
   .is-mobile-hud .board-sidebar,
@@ -747,10 +747,10 @@
     grid-area: auto;
   }
 
-  .is-mobile-hud .mobile-board-fit {
+  .is-mobile-hud .board-fit {
     inset: calc(var(--mobile-top) + 39px)
       calc(var(--mobile-right) + var(--mobile-side))
-      calc(var(--mobile-bottom) + 74px)
+      calc(var(--mobile-bottom) + 101px)
       calc(var(--mobile-left) + var(--mobile-side));
   }
 

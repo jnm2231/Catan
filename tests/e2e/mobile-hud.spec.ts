@@ -206,15 +206,17 @@ async function checkTradePanel(page: Page, title: string, submitId: string) {
 async function checkDiceFrame(page: Page) {
   const frame = page.locator(".game-turn-readout .dice-stage");
   const parts = frame.locator(".die-pip-tile svg, .dice-total-box");
-  const outer = (await frame.boundingBox())!;
   await expect(parts).toHaveCount(3);
-  for (const part of await parts.all()) {
-    const inner = (await part.boundingBox())!;
-    expect(inner.x).toBeGreaterThan(outer.x + 1);
-    expect(inner.y).toBeGreaterThan(outer.y + 1);
-    expect(inner.x + inner.width).toBeLessThan(outer.x + outer.width - 1);
-    expect(inner.y + inner.height).toBeLessThan(outer.y + outer.height - 1);
-  }
+  // Read every rectangle on the same frame, including when a rotation just changed the layout.
+  await expect.poll(() => frame.evaluate((element) => {
+    const outer = element.getBoundingClientRect();
+    const parts = element.querySelectorAll(".die-pip-tile svg, .dice-total-box");
+    return parts.length === 3 && Array.from(parts).every((part) => {
+      const inner = part.getBoundingClientRect();
+      return inner.x > outer.x + 1 && inner.y > outer.y + 1 &&
+        inner.right < outer.right - 1 && inner.bottom < outer.bottom - 1;
+    });
+  })).toBe(true);
 }
 
 async function checkLeftPan(page: Page) {
