@@ -1,8 +1,27 @@
-# Hexia Astra · Auditoría inicial
+# Hexia Astra · Transformación del juego base
 
 12 de diciembre de 2026 · Base `origin/experimental` en `6359cb09c9a72782a3ee1b9a643260cb1826779c` · Rama local `experimental-astra`
 
-Este es el corte previo a la decisión artística. Se actualizó el remoto con `git fetch origin` y se creó la rama sin seguimiento de la experimental. El árbol de partida estaba limpio. El cliente, el motor, los recursos, la configuración, las reglas y el despliegue permanecen intactos. Las capturas, mediciones brutas y pruebas exploratorias se conservaron fuera del repositorio. Los hitos 12 a 15 siguen abiertos.
+Se actualizó el remoto con `git fetch origin` y se creó la rama sin seguimiento de la experimental. El árbol de partida estaba limpio. Las capturas, mediciones brutas y pruebas exploratorias se conservaron fuera del repositorio. Los hitos 12 a 15 siguen abiertos.
+
+## Criterios de aceptación de Astra
+
+El propietario eligió [Costa Serena con el mar de Atlas de marea](hexia-astra-costas.md) y dio la orden de empezar. Astra es una intervención transversal sobre el juego existente. Se conservan las reglas, el aislamiento por sala y la separación de preview y producción. Quedan fuera las expansiones, los nuevos modos, un chat nuevo, la mejora estratégica de la IA y el despliegue.
+
+| Orden | Objetivo | Cómo se comprueba |
+|---|---|---|
+| 1 | Proteger la partida antes de cambiar su presentación | Mazo con entropía privada, proyecciones individuales, reintentos, concurrencia, salida y reentrada desde clientes independientes. |
+| 2 | Dar tiempo a leer una jugada | Alarma basada en el acontecimiento, velocidad elegible, respuesta humana inmediata y trazas de una vuelta con bots. La presentación puede interrumpirse al reconectar. |
+| 3 | Traducir las láminas a SVG y CSS | Mar petróleo, papel marfil, miel, serif de sistema y masas planas. Torre central, rutas continuas, seis paisajes, signos legibles por forma y Piedra en todos los flujos. |
+| 4 | Hacer visible lo importante en cada pantalla | Entrada, invitación, sala, mesa, historial, intercambios, cartas y cierre. Inspección en escritorio, tableta y teléfono, incluyendo giro, pantallas bajas, teclado y movimiento reducido. |
+| 5 | Verificar integridad y estabilidad | Tipos estrictos, análisis estático, pruebas de reglas, Worker local en ambos entornos, sincronización entre navegadores y partida completa en preview. |
+| 6 | Perfilar, iterar y documentar | Repetir la línea base con CPU y red limitadas. Buscar 16,67 ms por cuadro a 60 Hz en equipos capaces y menos de 300 kB gzip. Contrastar colas de latencia, memoria, tráfico, ocupación del mapa y tamaño táctil. Distinguir resultados de objetivos. |
+
+Cada paso se valida en su ámbito antes de consolidarlo. La revisión de capturas, la comprobación funcional y la medición se repiten sobre el conjunto después de integrar las piezas.
+
+## Auditoría inicial
+
+Los apartados de diagnóstico y línea base reflejan el estado de `6359cb0`, anterior al cambio de arte y de arquitectura.
 
 ## Lectura ejecutiva
 

@@ -8,13 +8,13 @@
 
 La referencia para los caminos sigue siendo Costa Serena. Los listones de Puerto Viejo se exploraron como alternativa. Se mantiene el cambio de nombre visible de «Mineral» a «Piedra».
 
-**Inicio pendiente.** El propietario ha pedido esperar a su indicación expresa antes de comenzar la implementación.
+**Aprobación e inicio.** El propietario confirmó la combinación y después autorizó el inicio de la implementación. El [plan de trabajo](hexia-astra-transformation.md#criterios-de-aceptación-de-astra) se limita al juego existente.
 
 ## Estudios comparativos
 
 La [primera ronda](hexia-astra-direccion-artistica.md) dejó una preferencia por el aire de Atlas de marea, con menos ilustración y una lectura más cercana a la alfa. Conservamos la situación del turno 17 para que cambie el dibujo sin mover el tablero. Cada estudio tiene seis láminas en el dossier local. La vista Construcciones muestra los edificios y caminos ampliados y en contexto, con piezas rojas y azules.
 
-**Piedra** es el nombre visible del recurso de montaña en las tres propuestas. El dibujo pasa a ser un pequeño apilamiento de rocas. Esta decisión de vocabulario aún no está aplicada al juego. Afecta a mano, costes, puertos, intercambio, cartas, descarte, eventos y textos accesibles. Se puede conservar el identificador interno `ore` y la compatibilidad con partidas guardadas.
+**Piedra** es el nombre visible del recurso de montaña en las tres propuestas. El dibujo pasa a ser un pequeño apilamiento de rocas. La decisión afecta a mano, costes, puertos, intercambio, cartas, descarte, eventos y textos accesibles. Se conserva el identificador interno `ore` y la compatibilidad con partidas guardadas.
 
 ## Puerto Viejo
 

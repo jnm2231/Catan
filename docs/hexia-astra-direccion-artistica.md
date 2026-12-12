@@ -1,10 +1,10 @@
 # Hexia Astra · Tres direcciones para la misma mesa
 
-**Dirección elegida.** [Costa Serena con el fondo de Atlas de marea](hexia-astra-costas.md#dirección-elegida). La implementación queda en pausa hasta que el propietario indique que se puede empezar.
+**Dirección elegida.** [Costa Serena con el fondo de Atlas de marea](hexia-astra-costas.md#dirección-elegida). El propietario autorizó la implementación tras la segunda ronda.
 
 **Primera ronda · Atlas de marea.** Es la opción que mejor conecta la pantalla de entrada con la geografía de la partida. Un bosque se reconoce por el perfil de las copas antes de aprender qué significa su color. En un teléfono conservaría ese perfil y reduciría las incisiones interiores. Meridiano ofrece la referencia más útil para comprobar si el mapa sigue siendo legible al reducirlo.
 
-Las 15 láminas del dossier comparan partida, móvil vertical, inicio, piezas y horizontal en cada dirección. Son estudios visuales aislados. El ritmo descrito es una intención artística. Ninguna dirección se ha integrado, perfilado ni aprobado. El diagnóstico de la alfa y sus mediciones están en la [auditoría inicial](hexia-astra-transformation.md).
+Las 15 láminas del dossier comparan partida, móvil vertical, inicio, piezas y horizontal en cada dirección. Son estudios visuales aislados. El ritmo descrito es una intención artística. El diagnóstico de la alfa y sus mediciones están en la [auditoría inicial](hexia-astra-transformation.md).
 
 ## Escena de control
 
