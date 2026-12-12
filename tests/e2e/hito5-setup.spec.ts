@@ -95,13 +95,14 @@ test.describe("Hito 5 — Estado de partida y colocación inicial", () => {
               const msg = JSON.parse(ev.data) as {
                 type: string;
                 code?: string;
+                revision: number;
               };
               if (msg.type === "WELCOME") {
                 ws.send(
                   JSON.stringify({
                     type: "GAME_ACTION",
                     actionId: "illegal-turn-action-1",
-                    expectedRevision: 1,
+                    expectedRevision: msg.revision,
                     action: {
                       type: "PLACE_INITIAL_SETTLEMENT",
                       vertexId: "V:0,0:N",

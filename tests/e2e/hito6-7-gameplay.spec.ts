@@ -137,13 +137,14 @@ test.describe("Hitos 6 y 7 — Turnos, dados, economía y construcción", () => 
               const msg = JSON.parse(ev.data) as {
                 type: string;
                 code?: string;
+                revision: number;
               };
               if (msg.type === "WELCOME") {
                 ws.send(
                   JSON.stringify({
                     type: "GAME_ACTION",
                     actionId: "illegal-roll-out-of-turn",
-                    expectedRevision: 1,
+                    expectedRevision: msg.revision,
                     action: { type: "ROLL_DICE" },
                   }),
                 );

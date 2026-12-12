@@ -151,13 +151,14 @@ test.describe("Hitos 9, 10 y 11 — Ladrón, cartas de desarrollo y bonificacion
               const msg = JSON.parse(ev.data) as {
                 type: string;
                 code?: string;
+                revision: number;
               };
               if (msg.type === "WELCOME") {
                 ws.send(
                   JSON.stringify({
                     type: "GAME_ACTION",
                     actionId: "illegal-robber-phase",
-                    expectedRevision: 1,
+                    expectedRevision: msg.revision,
                     action: { type: "MOVE_ROBBER", hexId: "H:0,0" },
                   }),
                 );
@@ -165,7 +166,7 @@ test.describe("Hitos 9, 10 y 11 — Ladrón, cartas de desarrollo y bonificacion
                   JSON.stringify({
                     type: "GAME_ACTION",
                     actionId: "illegal-buy-dev-preroll",
-                    expectedRevision: 1,
+                    expectedRevision: msg.revision,
                     action: { type: "BUY_DEV_CARD" },
                   }),
                 );

@@ -164,13 +164,14 @@ test.describe("Hito 8 — Sistema de comercio", () => {
               const msg = JSON.parse(ev.data) as {
                 type: string;
                 code?: string;
+                revision: number;
               };
               if (msg.type === "WELCOME") {
                 ws.send(
                   JSON.stringify({
                     type: "GAME_ACTION",
                     actionId: "invalid-bank-same-res",
-                    expectedRevision: 1,
+                    expectedRevision: msg.revision,
                     action: {
                       type: "TRADE_BANK",
                       give: "lumber",
