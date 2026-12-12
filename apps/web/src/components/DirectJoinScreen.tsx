@@ -16,6 +16,7 @@ export function DirectJoinScreen({
 }: DirectJoinScreenProps) {
   const [playerName, setPlayerName] = useState(() => loadLastPlayerName());
   const loading = useRoomStore((s) => s.loading);
+  const enterRoomRoute = useRoomStore((s) => s.enterRoomRoute);
   const joinExistingRoom = useRoomStore((s) => s.joinExistingRoom);
   const displayCode = preview?.roomCode ?? normalizeRoomCode(roomCode);
 
@@ -82,9 +83,14 @@ export function DirectJoinScreen({
           </div>
         </form>
       ) : (
-        <button type="button" className="btn btn-outline" onClick={onGoHome}>
-          Volver al inicio
-        </button>
+        <div className="invite-actions">
+          <button type="button" className="btn btn-primary" onClick={() => void enterRoomRoute(roomCode)}>
+            Volver a conectar
+          </button>
+          <button type="button" className="btn btn-outline" onClick={onGoHome}>
+            Volver al inicio
+          </button>
+        </div>
       )}
     </section>
   );

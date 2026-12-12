@@ -66,6 +66,15 @@ test.describe("Hito 5 — Estado de partida y colocación inicial", () => {
       await expect(pageB.locator('[data-legal-vertex="true"]')).toHaveCount(0);
       await expect(pageC.locator('[data-legal-vertex="true"]')).toHaveCount(0);
 
+      // Salir del tablero conserva la identidad y no altera los turnos.
+      await pageA.getByTestId("leave-game").first().click();
+      await pageA.waitForURL("/");
+      await expect(pageB.getByTestId("turn-banner")).toContainText("Alicia");
+      await expect(pageA.getByTestId("resume-room")).toContainText(roomCode);
+      await pageA.getByTestId("resume-room").click();
+      await expect(pageA.getByTestId("ws-status")).toHaveText("En vivo");
+      await expect(pageA.locator('[data-legal-vertex="true"]')).toHaveCount(54);
+
       // 3. El servidor rechaza jugada fuera de turno enviada por Bruno
       const brunoSessionRaw = await pageB.evaluate(
         (code) => window.localStorage.getItem(`hexia:session:${code}`),

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { normalizeRoomCode } from "@catan/protocol";
-import { loadLastPlayerName } from "../lib/session-storage.js";
+import { loadLastPlayerName, lastRoom, loadRoomSession } from "../lib/session-storage.js";
 import { useRoomStore } from "../store/useRoomStore.js";
 
 interface HomeScreenProps {
@@ -12,6 +12,7 @@ export function HomeScreen({ onNavigateToRoom }: HomeScreenProps) {
   const [maxPlayers, setMaxPlayers] = useState<number>(4);
   const [roomCode, setRoomCode] = useState("");
 
+  const [recent] = useState(lastRoom);
   const loading = useRoomStore((s) => s.loading);
   const createNewRoom = useRoomStore((s) => s.createNewRoom);
   const joinExistingRoom = useRoomStore((s) => s.joinExistingRoom);
@@ -26,6 +27,10 @@ export function HomeScreen({ onNavigateToRoom }: HomeScreenProps) {
 
   const handleJoin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (loadRoomSession(roomCode)) {
+      onNavigateToRoom(normalizeRoomCode(roomCode));
+      return;
+    }
     const joinedCode = await joinExistingRoom(roomCode, playerName);
     if (joinedCode) {
       onNavigateToRoom(joinedCode);
@@ -35,6 +40,12 @@ export function HomeScreen({ onNavigateToRoom }: HomeScreenProps) {
   return (
     <>
       <section className="hero-card" aria-labelledby="identity-heading">
+        {recent && (
+          <button type="button" className="btn btn-outline" data-testid="resume-room" disabled={loading}
+            onClick={() => onNavigateToRoom(recent.roomCode)}>
+            Volver a {recent.roomCode} como {recent.playerName}
+          </button>
+        )}
         <div className="hero-header">
           <div>
             <h2 id="identity-heading">Juega en privado con tus amigos</h2>

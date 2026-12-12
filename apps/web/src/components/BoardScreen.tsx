@@ -167,7 +167,6 @@ export function BoardScreen({
   const actionError = useRoomStore((s) => s.error);
   const sendGameAction = useRoomStore((s) => s.sendGameAction);
   const returnToLobby = useRoomStore((s) => s.returnToLobby);
-  const leaveRoomPermanently = useRoomStore((s) => s.leaveRoomPermanently);
 
   const isHost = room.hostPlayerId === session.playerId;
 
@@ -437,7 +436,6 @@ export function BoardScreen({
   }, [sendGameAction]);
 
   const handleLeave = () => {
-    leaveRoomPermanently();
     onLeaveRoom();
   };
 
@@ -616,6 +614,7 @@ export function BoardScreen({
       <button
         type="button"
         className="btn btn-danger-outline btn-xs game-top-btn"
+        data-testid="leave-game"
         onClick={handleLeave}
       >
         Salir

@@ -25,10 +25,11 @@ const FIVE_SIX_LABELS: Record<FiveSixRuleSet, string> = {
 };
 
 export function LobbyConfigPanel({
-  config,
+  config: saved,
   playerCount,
   isHost,
 }: LobbyConfigPanelProps) {
+  const config = useRoomStore((s) => s.configDraft) ?? saved;
   const updateConfig = useRoomStore((s) => s.updateConfig);
   const [seedDraft, setSeedDraft] = useState(config.seed);
 

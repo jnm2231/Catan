@@ -9,7 +9,6 @@ import { PlayerColorSymbol } from "./PlayerColorSymbol.js";
 interface RoomScreenProps {
   room: RoomInfo;
   session: StoredRoomSession;
-  onLeaveRoom: () => void;
 }
 
 const WS_STATE_LABELS = {
@@ -19,7 +18,7 @@ const WS_STATE_LABELS = {
   disconnected: "Desconectado",
 } as const;
 
-export function RoomScreen({ room, session, onLeaveRoom }: RoomScreenProps) {
+export function RoomScreen({ room, session }: RoomScreenProps) {
   const [copiedKind, setCopiedKind] = useState<"code" | "link" | null>(null);
 
   const wsState = useRoomStore((s) => s.wsState);
@@ -55,7 +54,6 @@ export function RoomScreen({ room, session, onLeaveRoom }: RoomScreenProps) {
 
   const handleLeave = () => {
     leaveRoomPermanently();
-    onLeaveRoom();
   };
 
   return (

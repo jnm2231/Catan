@@ -11,7 +11,11 @@ function parseRoomCodeFromPath(pathname: string): string | null {
   if (!match?.[1]) {
     return null;
   }
-  return decodeURIComponent(match[1]);
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
 }
 
 export function App() {
@@ -27,13 +31,13 @@ export function App() {
   const gameView = useRoomStore((s) => s.gameView);
   const pendingRoomPreview = useRoomStore((s) => s.pendingRoomPreview);
   const session = useRoomStore((s) => s.session);
-  const kickedRedirect = useRoomStore((s) => s.kickedRedirect);
+  const redirectHome = useRoomStore((s) => s.redirectHome);
 
   const checkServerHealth = useRoomStore((s) => s.checkServerHealth);
   const enterRoomRoute = useRoomStore((s) => s.enterRoomRoute);
   const leaveLocalView = useRoomStore((s) => s.leaveLocalView);
-  const acknowledgeKickRedirect = useRoomStore(
-    (s) => s.acknowledgeKickRedirect,
+  const acknowledgeRedirect = useRoomStore(
+    (s) => s.acknowledgeRedirect,
   );
   const clearError = useRoomStore((s) => s.clearError);
 
@@ -50,17 +54,17 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (kickedRedirect) {
+    if (redirectHome) {
       window.history.replaceState(null, "", "/");
       setRouteCode(null);
-      acknowledgeKickRedirect();
+      acknowledgeRedirect();
     }
-  }, [kickedRedirect, acknowledgeKickRedirect]);
+  }, [redirectHome, acknowledgeRedirect]);
 
   useEffect(() => {
     if (routeCode) {
       const state = useRoomStore.getState();
-      if (state.kickedRedirect) {
+      if (state.redirectHome) {
         return;
       }
       const currentSession = state.session;
@@ -74,7 +78,7 @@ export function App() {
       }
     } else {
       const state = useRoomStore.getState();
-      if (state.room || state.session || state.pendingRoomPreview) {
+      if (state.room || state.session || state.pendingRoomPreview || state.loading) {
         leaveLocalView();
       }
     }
@@ -173,11 +177,7 @@ export function App() {
             onNavigateHome={navigateHome}
           />
         ) : room && session ? (
-          <RoomScreen
-            room={room}
-            session={session}
-            onLeaveRoom={navigateHome}
-          />
+          <RoomScreen room={room} session={session} />
         ) : loading ? (
           <section className="hero-card">
             <p>Comprobando sala {routeCode}...</p>
