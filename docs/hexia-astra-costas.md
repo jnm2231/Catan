@@ -1,6 +1,16 @@
 # Hexia Astra · Segunda ronda de dirección artística
 
-12 de diciembre de 2026 · Estudios previos a la aprobación
+12 de diciembre de 2026
+
+## Dirección elegida
+
+**Costa Serena** es la base visual de Hexia. Conservar la sencillez de los terrenos, las piezas y la interfaz de la segunda propuesta. Recuperar en el mar los detalles del fondo original de **Atlas de marea**, con ondas suaves, líneas de navegación, contornos costeros y rosa de los vientos. Mantenerlos en segundo plano para que los números, los puertos y las construcciones se lean de un vistazo.
+
+La referencia para los caminos sigue siendo Costa Serena. Los listones de Puerto Viejo se exploraron como alternativa. Se mantiene el cambio de nombre visible de «Mineral» a «Piedra».
+
+**Inicio pendiente.** El propietario ha pedido esperar a su indicación expresa antes de comenzar la implementación.
+
+## Estudios comparativos
 
 La [primera ronda](hexia-astra-direccion-artistica.md) dejó una preferencia por el aire de Atlas de marea, con menos ilustración y una lectura más cercana a la alfa. Conservamos la situación del turno 17 para que cambie el dibujo sin mover el tablero. Cada estudio tiene seis láminas en el dossier local. La vista Construcciones muestra los edificios y caminos ampliados y en contexto, con piezas rojas y azules.
 
@@ -30,7 +40,7 @@ Los signos de vegetación y las curvas de nivel enmarcan cada disco. El poblado 
 
 Es la opción de mayor contraste entre edificios y suelo claro. Las juntas de la calzada pueden introducir ruido a escala móvil y las colinas y el desierto comparten curvas. Coste estimado bajo en SVG. Para ampliar el catálogo harían falta signos inequívocos por familia de terreno.
 
-## Recomendación
+## Combinación explorada antes de la elección
 
 **Costa Serena con los listones de Puerto Viejo al 84 % de su grosor.** Las tres láminas adicionales de combinación muestran la partida, el detalle y el móvil. Se mantiene la silueta de torre central y cada arista ocupada vuelve a tener principio y fin visibles. El grosor visual del camino es independiente de su zona táctil.
 

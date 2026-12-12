@@ -1,6 +1,6 @@
 # Hexia Astra · Tres direcciones para la misma mesa
 
-**Segunda ronda · Pendiente de aprobación.** La preferencia por el aire de Atlas de marea y la sencillez de la alfa dio lugar a [tres estudios de menor detalle](hexia-astra-costas.md). La recomendación actual es Costa Serena con los caminos más finos de Puerto Viejo.
+**Dirección elegida.** [Costa Serena con el fondo de Atlas de marea](hexia-astra-costas.md#dirección-elegida). La implementación queda en pausa hasta que el propietario indique que se puede empezar.
 
 **Primera ronda · Atlas de marea.** Es la opción que mejor conecta la pantalla de entrada con la geografía de la partida. Un bosque se reconoce por el perfil de las copas antes de aprender qué significa su color. En un teléfono conservaría ese perfil y reduciría las incisiones interiores. Meridiano ofrece la referencia más útil para comprobar si el mapa sigue siendo legible al reducirlo.
 
