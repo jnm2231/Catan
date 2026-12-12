@@ -66,6 +66,19 @@ test("keeps lobby controls reachable across rotations and guards a solo start", 
     await start.tap();
     await page.getByTestId("confirm-action").tap();
     await expect(page.getByTestId("board-screen")).toBeVisible();
+    const first = page.locator('[data-legal-vertex="true"]').first();
+    const initial = await first.getAttribute("data-vertex-id");
+    await first.focus();
+    await page.keyboard.press("ArrowRight");
+    const chosen = page.locator('[data-legal-vertex="true"]:focus');
+    await expect(chosen).toHaveCount(1);
+    const id = await chosen.getAttribute("data-vertex-id");
+    expect(id).not.toBe(initial);
+    await page.keyboard.press("Enter");
+    await expect(page.locator(`[data-piece-settlement="${id}"]`)).toHaveCount(1);
+    await page.locator('[data-legal-edge="true"]').first().focus();
+    await page.keyboard.press("Space");
+    await expect(page.locator("[data-piece-road]")).toHaveCount(1);
   } finally {
     await context.close();
   }

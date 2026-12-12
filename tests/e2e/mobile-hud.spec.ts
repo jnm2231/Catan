@@ -63,6 +63,12 @@ async function tapBoard(page: Page, selector: string) {
   } else {
     await target.click();
   }
+  if (touch) {
+    const confirm = page.getByTestId("confirm-placement");
+    await expect(confirm).toBeInViewport({ ratio: 1 });
+    await confirm.tap();
+    await expect(confirm).toHaveCount(0);
+  }
 }
 
 async function startGame(browser: Browser) {
@@ -334,6 +340,15 @@ test("keeps the live mobile game usable across touch, rotation and desktop", asy
     await expect(desktop.page.getByTestId("recenter-board-btn")).toHaveCount(0);
     await expect(desktop.page.getByTestId("open-dev-cards-btn")).toHaveCount(0);
 
+    const candidate = host.page.locator('[data-legal-vertex="true"]').first();
+    await expect(candidate).toHaveAccessibleName(/Colocar poblado/);
+    await candidate.tap();
+    await expect(host.page.getByTestId("confirm-placement")).toHaveText("Colocar poblado");
+    await expect(host.page.locator(".play-spot.is-aimed")).toHaveCount(1);
+    expect(host.actions).not.toContain("PLACE_INITIAL_SETTLEMENT");
+    await host.page.getByRole("button", { name: "Cancelar", exact: true }).tap();
+    await expect(host.page.getByTestId("confirm-placement")).toHaveCount(0);
+    expect(host.actions).not.toContain("PLACE_INITIAL_SETTLEMENT");
     await capture(host.page, "setup-portrait");
     await capture(guest.page, "setup-landscape");
     if (browserName === "chromium") {
@@ -358,6 +373,7 @@ test("keeps the live mobile game usable across touch, rotation and desktop", asy
       await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await expect.poll(async () => Number(await stage.getAttribute("data-zoom-percent"))).toBeGreaterThan(zoom);
       expect(host.actions).not.toContain("PLACE_INITIAL_SETTLEMENT");
+      await expect(host.page.getByTestId("confirm-placement")).toHaveCount(0);
       await host.page.getByTestId("recenter-board-btn").tap();
       await expect(world).toHaveAttribute("transform", initial!);
       await client.detach();

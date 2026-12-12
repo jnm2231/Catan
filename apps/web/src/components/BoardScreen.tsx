@@ -9,12 +9,9 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import {
-  type EdgeId,
-  type HexId,
-  type VertexId,
-  buildBoardTopology,
-} from "@catan/geometry";
+import { projectIsland } from "../lib/island-projection.js";
+import { PLACEMENT_NAMES } from "../lib/placements.js";
+import { usePlacement } from "./board/usePlacement.js";
 import type {
   BoardStateDto,
   PlayerColor,
@@ -163,14 +160,10 @@ export function BoardScreen({
 
   const isHost = room.hostPlayerId === session.playerId;
 
-  const landHexes = useMemo(
-    () => board.hexes.filter((h) => h.terrain !== "sea"),
-    [board.hexes],
-  );
-  const topology = useMemo(
-    () => buildBoardTopology(landHexes.map((h) => h.coord)),
-    [landHexes],
-  );
+  const pendingAction = useRoomStore((s) => s.pendingActionId);
+  const placement = usePlacement(gameView, buildMode, !pendingAction && wsState === "connected", sendGameAction, setBuildMode);
+  const island = useMemo(() => projectIsland(board.hexes, board.ports), [board.hexes, board.ports]);
+  const { land: landHexes, topology } = island;
   const hexById = useMemo(
     () => new Map(landHexes.map((h) => [h.id, h])),
     [landHexes],
@@ -357,64 +350,12 @@ export function BoardScreen({
     setHudScale(preset);
   };
 
-  const handlePlaceSettlement = useCallback(
-    (vertexId: VertexId) => {
-      sendGameAction({ type: "PLACE_INITIAL_SETTLEMENT", vertexId });
-    },
-    [sendGameAction],
-  );
-
-  const handlePlaceRoad = useCallback(
-    (edgeId: EdgeId) => {
-      sendGameAction({ type: "PLACE_INITIAL_ROAD", edgeId });
-    },
-    [sendGameAction],
-  );
-
   const handleEndTurn = useCallback(() => {
     setBuildMode("none");
     setTradeDrawer(null);
     setShowCards(false);
     sendGameAction({ type: "END_TURN" });
   }, [sendGameAction]);
-
-  const handleBuildRoad = useCallback(
-    (edgeId: EdgeId) => {
-      sendGameAction({ type: "BUILD_ROAD", edgeId });
-      setBuildMode("none");
-    },
-    [sendGameAction],
-  );
-
-  const handleBuildSettlement = useCallback(
-    (vertexId: VertexId) => {
-      sendGameAction({ type: "BUILD_SETTLEMENT", vertexId });
-      setBuildMode("none");
-    },
-    [sendGameAction],
-  );
-
-  const handleBuildCity = useCallback(
-    (vertexId: VertexId) => {
-      sendGameAction({ type: "BUILD_CITY", vertexId });
-      setBuildMode("none");
-    },
-    [sendGameAction],
-  );
-
-  const handleMoveRobber = useCallback(
-    (hexId: HexId) => {
-      sendGameAction({ type: "MOVE_ROBBER", hexId });
-    },
-    [sendGameAction],
-  );
-
-  const handlePlaceFreeRoad = useCallback(
-    (edgeId: EdgeId) => {
-      sendGameAction({ type: "PLACE_FREE_ROAD", edgeId });
-    },
-    [sendGameAction],
-  );
 
   const handleToggleBuildMode = useCallback(
     (mode: Exclude<BuildMode, "none">) => {
@@ -635,18 +576,14 @@ export function BoardScreen({
           board={board}
           gameView={gameView}
           selection={selection}
-          buildMode={buildMode}
+          island={island}
+          targets={placement.targets}
+          aimed={placement.aimed}
+          choose={placement.choose}
           highlightedNumber={anim.highlightedNumber}
           placedPieces={anim.placedPieces}
           robberAnim={anim.robberAnim}
           onSelect={setSelection}
-          onPlaceSettlement={handlePlaceSettlement}
-          onPlaceRoad={handlePlaceRoad}
-          onBuildRoad={handleBuildRoad}
-          onBuildSettlement={handleBuildSettlement}
-          onBuildCity={handleBuildCity}
-          onMoveRobber={handleMoveRobber}
-          onPlaceFreeRoad={handlePlaceFreeRoad}
           onRegisterBridge={registerHexBridge}
           mobileHud={mobileHud}
         />
@@ -1319,6 +1256,14 @@ export function BoardScreen({
       </aside>
 
       {/* 6. Centered floating bottom dock (~55% width): Expandable Trade/Discard + Resources/Bank + Build */}
+      {placement.action && (
+        <div className="placement-confirm" role="region" aria-label="Confirmar posición">
+          <button type="button" className="btn btn-outline" onClick={placement.cancel}>Cancelar</button>
+          <button type="button" className="btn btn-primary" onClick={placement.confirm} data-testid="confirm-placement">
+            {PLACEMENT_NAMES[placement.action.type]}
+          </button>
+        </div>
+      )}
       <footer className="bottom-hud-bar" data-testid="bottom-hud-bar">
         {gameView && (
           <DiscardDrawer gameView={gameView} onSendAction={sendGameAction} />
