@@ -27,7 +27,7 @@ const distance = (a: Point2D, b: Point2D) => Math.hypot(a.x - b.x, a.y - b.y);
 /** The frame follows the HUD. World coordinates survive resizes and orientation changes. */
 export function useBoardCamera(
   boardKey: string,
-  { bounds: { width, height }, centers }: Island,
+  { bounds: { width, height, centerX, centerY }, centers }: Island,
   register: ((bridge: HexScreenBridge | null) => void) | undefined,
 ) {
   const stage = useRef<HTMLDivElement>(null);
@@ -69,10 +69,12 @@ export function useBoardCamera(
   const draw = useCallback(() => {
     frame.current = 0;
     const { x, y, scale } = camera.current;
-    world.current?.setAttribute("transform", `translate(${x.toFixed(2)}, ${y.toFixed(2)}) scale(${scale.toFixed(4)})`);
+    const tx = (x - centerX * scale).toFixed(2);
+    const ty = (y - centerY * scale).toFixed(2);
+    world.current?.setAttribute("transform", `translate(${tx}, ${ty}) scale(${scale.toFixed(4)})`);
     stage.current?.setAttribute("data-zoom-percent", String(Math.round(scale * 100)));
     stage.current?.toggleAttribute("data-panned", scale !== 1 || x !== 0 || y !== 0);
-  }, []);
+  }, [centerX, centerY]);
 
   const setCamera = useCallback((next: Camera) => {
     // Keep at least part of the island within reach, even after a very long pan.

@@ -45,13 +45,18 @@ export function projectIsland(hexes: readonly BoardHex[], ports: readonly BoardP
 
   // Fit the painted coast and port labels, not the invisible ring of full sea tiles.
   const positions = [...vertices.values()];
-  const xs = positions.map((p) => Math.abs(p.x) + 37);
-  const ys = positions.map((p) => Math.abs(p.y) + 38);
+  // The axial origin of an even-width layout is displaced by half a column.
+  const extent = (values: number[]) => values.length ? (Math.min(...values) + Math.max(...values)) / 2 : 0;
+  const centerX = extent(positions.map((p) => p.x));
+  const centerY = extent(positions.map((p) => p.y));
+  const xs = positions.map((p) => Math.abs(p.x - centerX) + 37);
+  const ys = positions.map((p) => Math.abs(p.y - centerY) + 38);
   for (const { center, width } of harbours) {
-    xs.push(Math.abs(center.x) + width * .62 + 4);
-    ys.push(Math.abs(center.y) + 21);
+    xs.push(Math.abs(center.x - centerX) + width * .62 + 4);
+    ys.push(Math.abs(center.y - centerY) + 21);
   }
   const bounds = {
+    centerX, centerY,
     width: 2 * Math.max(HEX_SIZE, ...xs),
     height: 2 * Math.max(HEX_SIZE, ...ys),
   };

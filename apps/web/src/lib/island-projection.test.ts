@@ -17,14 +17,16 @@ describe("Costa Serena", () => {
       for (const mode of ["fixed", "classic_random", "balanced_random"] as const) {
         const board = generateBoard({ layoutId, seed: "shore", mode });
         const island = projectIsland(board.hexes, board.ports);
+        const xs = [...island.vertices.values()].map(({ x }) => x - island.bounds.centerX);
+        expect(Math.max(...xs)).toBeCloseTo(-Math.min(...xs));
         expect(island.curves.length).toBe(6);
         for (const path of island.curves) {
           expect(path).toMatch(/^M.*Z$/);
           expect(path).not.toContain("NaN");
         }
         for (const port of island.harbours) {
-          expect(Math.abs(port.center.x) + .59 * port.width).toBeLessThan(island.bounds.width / 2);
-          expect(Math.abs(port.center.y) + 16).toBeLessThan(island.bounds.height / 2);
+          expect(Math.abs(port.center.x - island.bounds.centerX) + .59 * port.width).toBeLessThan(island.bounds.width / 2);
+          expect(Math.abs(port.center.y - island.bounds.centerY) + 16).toBeLessThan(island.bounds.height / 2);
           expect(island.topology.edgeToVertices[port.edgeId]).toEqual(port.vertices);
           for (const other of island.harbours.filter((p) => p !== port)) {
             const dx = Math.abs(other.center.x - port.center.x);
