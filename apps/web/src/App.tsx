@@ -104,7 +104,7 @@ export function App() {
 
   return (
     <div className={`app-shell ${shell}`}>
-      {menu && <Sea />}
+      {!inGame && <Sea compass={!menu} />}
       <main className={`main-container ${shell}`}>
         {error && (
           <div className="error-banner" role="alert" data-testid="error-banner">

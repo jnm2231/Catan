@@ -55,7 +55,7 @@
 :is(.plain-btn, .icon-btn, .btn):not(:disabled):active {
   transform: translateY(1px);
 }
-:is(.menu, .dialog) .btn {
+:is(.menu, .dialog, .waiting-room) .btn {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -72,33 +72,33 @@
   transition: color .14s, background-color .14s, border-color .14s, transform .12s;
   box-shadow: none;
 }
-:is(.menu, .dialog) .btn-primary {
+:is(.menu, .dialog, .waiting-room) .btn-primary {
   background: var(--honey);
   color: var(--ink);
   border-color: var(--honey);
 }
-:is(.menu, .dialog) .btn:disabled {
+:is(.menu, .dialog, .waiting-room) .btn:disabled {
   opacity: .53;
 }
 @media (hover: none) {
-  :is(.menu, .dialog) .btn-outline:not(:disabled):hover {
+  :is(.menu, .dialog, .waiting-room) .btn-outline:not(:disabled):hover {
     color: var(--paper);
     background-color: var(--sea);
     border-color: #a7b9a2;
   }
-  :is(.menu, .dialog) .btn-primary:not(:disabled):hover {
+  :is(.menu, .dialog, .waiting-room) .btn-primary:not(:disabled):hover {
     color: var(--ink);
     background-color: var(--honey);
     border-color: var(--honey);
   }
 }
 @media (hover: hover) {
-  :is(.menu, .dialog) .btn-outline:not(:disabled):hover {
+  :is(.menu, .dialog, .waiting-room) .btn-outline:not(:disabled):hover {
     color: var(--paper);
     background-color: var(--sea-raised);
     border-color: var(--paper);
   }
-  :is(.menu, .dialog) .btn-primary:not(:disabled):hover {
+  :is(.menu, .dialog, .waiting-room) .btn-primary:not(:disabled):hover {
     background-color: #f3cb7c;
     color: var(--sea-deep);
     border-color: #f3cb7c;

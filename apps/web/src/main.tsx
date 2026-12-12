@@ -5,6 +5,7 @@ import "./styles/app.css";
 import "./styles/mobile-game.css";
 import "./styles/controls.css";
 import "./styles/menu.css";
+import "./styles/lobby.css";
 import { App } from "./App.js";
 
 const rootElement = document.getElementById("root");

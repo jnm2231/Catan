@@ -120,7 +120,7 @@ test.describe("Hito 4 — Motor geométrico y tablero interactivo", () => {
 
       // 6. Volver al lobby, cambiar a 6 jugadores y generar tablero ampliado 5-6p
       await pageHost.getByRole("button", { name: "Volver al lobby" }).click();
-      await expect(pageGuest.getByTestId("start-game-btn")).toBeVisible();
+      await expect(pageGuest.getByTestId("ready-toggle-btn")).toBeVisible();
 
       await pageHost.getByLabel("Número de jugadores").selectOption("6");
       await expect(pageGuest.getByLabel("Número de jugadores")).toHaveValue(

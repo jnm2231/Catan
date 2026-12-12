@@ -309,6 +309,8 @@ test.describe("Bots experimentales", () => {
       await seen.send({ type: "LOBBY_SET_BOTS", count: 4 });
       await expect(page.getByTestId("error-banner")).toContainText("hasta 3 bots");
       await page.getByTestId("start-game-btn").click();
+      await expect(page.getByRole("dialog")).toContainText("sin conexión");
+      await page.getByTestId("confirm-action").click();
       await expect(page.getByTestId("board-screen")).toBeVisible();
       expect(seen.view.board.layoutId).toBe("extended_5_6");
       expect(seen.view.players).toHaveLength(6);

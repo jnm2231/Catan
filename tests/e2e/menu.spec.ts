@@ -34,3 +34,39 @@ test("keeps menu actions, code entry and accessible settings usable after rotati
     await context.close();
   }
 });
+
+test("keeps lobby controls reachable across rotations and guards a solo start", async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  try {
+    await page.goto("/");
+    await page.getByLabel("Tu nombre en la partida").fill("Nicolás Fernández Montes");
+    await page.getByRole("button", { name: "Crear nueva partida" }).tap();
+    await expect(page.getByTestId("ws-status")).toHaveText("En vivo");
+    const color = page.getByTestId("color-option-terracotta");
+    await color.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("color-option-navy")).toHaveAttribute("aria-checked", "true");
+    const start = page.getByTestId("start-game-btn");
+    const toggle = page.getByLabel("Ladrón amigable");
+
+    for (const [width, height] of [[320, 568], [390, 844], [568, 320], [800, 260], [844, 390], [768, 1024], [1366, 768]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(start).toBeInViewport({ ratio: 1 });
+      await toggle.scrollIntoViewIfNeeded();
+      await expect(toggle).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => Array.from(document.querySelectorAll(".room-scroll,.crew-list,.rules,.room-foot,.room-invite"))
+        .filter((node) => node.scrollWidth > node.clientWidth + 2).map((node) => node.className))).toEqual([]);
+      await expect(start).toBeInViewport({ ratio: 1 });
+    }
+    await start.tap();
+    await expect(page.getByRole("dialog")).toContainText("Estás a solas");
+    await page.keyboard.press("Escape");
+    await expect(start).toBeVisible();
+    await start.tap();
+    await page.getByTestId("confirm-action").tap();
+    await expect(page.getByTestId("board-screen")).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
