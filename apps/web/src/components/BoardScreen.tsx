@@ -1,3 +1,4 @@
+import { RESOURCES } from "../lib/resources.js";
 import {
   type CSSProperties,
   useCallback,
@@ -77,14 +78,6 @@ const MODE_LABELS = {
   balanced_random: "Aleatorio equilibrado",
 } as const;
 
-const RESOURCE_ORDER = [
-  { key: "lumber", short: "Mad", label: "Madera" },
-  { key: "brick", short: "Arc", label: "Arcilla" },
-  { key: "wool", short: "Lan", label: "Lana" },
-  { key: "grain", short: "Tri", label: "Trigo" },
-  { key: "ore", short: "Min", label: "Mineral" },
-] as const;
-
 const MOBILE_END_TURN_DELAY_MS = 400;
 
 const MOBILE_HUD_QUERY =
@@ -135,7 +128,7 @@ export function BoardScreen({
   const [buildMode, setBuildMode] = useState<BuildMode>("none");
   const [tradeDrawer, setTradeDrawer] = useState<TradeDrawerState>(null);
   const [testResource, setTestResource] =
-    useState<(typeof RESOURCE_ORDER)[number]["key"]>("lumber");
+    useState<(typeof RESOURCES)[number]["key"]>("lumber");
   const [testAmount, setTestAmount] = useState(1);
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
   const [animMode, setAnimMode] = useState<AnimationMode>(() =>
@@ -961,7 +954,7 @@ export function BoardScreen({
                       <select
                         value={testResource}
                         onChange={(event) => {
-                          const resource = RESOURCE_ORDER.find(
+                          const resource = RESOURCES.find(
                             (item) => item.key === event.target.value,
                           );
                           if (resource) {
@@ -969,7 +962,7 @@ export function BoardScreen({
                           }
                         }}
                       >
-                        {RESOURCE_ORDER.map(({ key, label }) => (
+                        {RESOURCES.map(({ key, label }) => (
                           <option key={key} value={key}>
                             {label}
                           </option>
@@ -1385,7 +1378,7 @@ export function BoardScreen({
 
           <div className="resource-bank-grid">
             <div className="resource-cards">
-              {RESOURCE_ORDER.map((res) => {
+              {RESOURCES.map((res) => {
                 const resBadges = anim.spendBadges.filter(
                   (b) => b.resource === res.key,
                 );

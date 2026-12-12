@@ -1,3 +1,4 @@
+import { RESOURCES } from "../lib/resources.js";
 import {
   useCallback,
   useEffect,
@@ -36,17 +37,6 @@ interface DevCardsPanelProps {
 }
 
 type ResourceKey = keyof ResourceHandDto;
-
-const RESOURCE_OPTIONS: readonly {
-  readonly key: ResourceKey;
-  readonly label: string;
-}[] = [
-  { key: "lumber", label: "Madera" },
-  { key: "brick", label: "Arcilla" },
-  { key: "wool", label: "Lana" },
-  { key: "grain", label: "Trigo" },
-  { key: "ore", label: "Mineral" },
-];
 
 const DRAG_THRESHOLD_PX = 8;
 
@@ -505,7 +495,7 @@ export function DevCardsPanel({
                     disabled={!selectedStack.status.playable}
                     onChange={(e) => setYopRes1(e.target.value as ResourceKey)}
                   >
-                    {RESOURCE_OPTIONS.map((r) => (
+                    {RESOURCES.map((r) => (
                       <option key={r.key} value={r.key}>
                         {r.label}
                       </option>
@@ -517,7 +507,7 @@ export function DevCardsPanel({
                     disabled={!selectedStack.status.playable}
                     onChange={(e) => setYopRes2(e.target.value as ResourceKey)}
                   >
-                    {RESOURCE_OPTIONS.map((r) => (
+                    {RESOURCES.map((r) => (
                       <option key={r.key} value={r.key}>
                         {r.label}
                       </option>
@@ -549,7 +539,7 @@ export function DevCardsPanel({
                   disabled={!selectedStack.status.playable}
                   onChange={(e) => setMonoRes(e.target.value as ResourceKey)}
                 >
-                  {RESOURCE_OPTIONS.map((r) => (
+                  {RESOURCES.map((r) => (
                     <option key={r.key} value={r.key}>
                       {r.label}
                     </option>

@@ -62,7 +62,7 @@ const COST_ITEMS: readonly CostItem[] = [
     key: "city",
     title: "Ciudad",
     icon: "city",
-    subtitle: "2 Trigo + 3 Mineral (+1 PV)",
+    subtitle: "2 Trigo + 3 Piedra (+1 PV)",
     formula: [
       { kind: "grain", count: 2 },
       { kind: "ore", count: 3 },
@@ -73,7 +73,7 @@ const COST_ITEMS: readonly CostItem[] = [
     key: "dev_card",
     title: "Desarrollo",
     icon: "dev_card",
-    subtitle: "1 Lana + 1 Trigo + 1 Mineral",
+    subtitle: "1 Lana + 1 Trigo + 1 Piedra",
     formula: [
       { kind: "wool", count: 1 },
       { kind: "grain", count: 1 },

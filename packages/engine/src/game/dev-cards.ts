@@ -1,5 +1,5 @@
+import { RESOURCE_LABELS_ES } from "./resources.js";
 import type { BoardTopology } from "@catan/geometry";
-import type { ResourceType } from "../board/types.js";
 import type { DeterministicRng } from "../core/prng.js";
 import {
   evaluateActivePlayerVictory,
@@ -24,14 +24,6 @@ import type {
 } from "./types.js";
 
 const MAX_EVENTS_LOG = 80;
-
-const RESOURCE_LABELS_ES: Readonly<Record<ResourceType, string>> = {
-  lumber: "Madera",
-  brick: "Arcilla",
-  wool: "Lana",
-  grain: "Trigo",
-  ore: "Mineral",
-};
 
 export type DevCardAction = Extract<
   GameAction,
@@ -160,7 +152,7 @@ export function applyDevCardAction(
         ok: false,
         code: "INSUFFICIENT_RESOURCES",
         message:
-          "Necesitas 1 Lana, 1 Trigo y 1 Mineral para comprar una carta de desarrollo.",
+          "Necesitas 1 Lana, 1 Trigo y 1 Piedra para comprar una carta de desarrollo.",
       };
     }
 
@@ -554,7 +546,7 @@ export function applyDevCardAction(
     revision: nextRevision,
     type: "DEV_CARD_PLAYED",
     playerId,
-    message: `${actor.name} jugó Monopolio sobre ${RESOURCE_LABELS_ES[targetRes]} y obtuvo ${totalCollected} cartas.`,
+    message: `${actor.name} jugó Monopolio sobre ${RESOURCE_LABELS_ES[targetRes]} y obtuvo ${totalCollected} ${totalCollected === 1 ? "carta" : "cartas"}.`,
     timestamp: nowIso,
   };
 

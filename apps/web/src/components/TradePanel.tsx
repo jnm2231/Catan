@@ -1,3 +1,4 @@
+import { RESOURCES } from "../lib/resources.js";
 import { useEffect, useId, useState } from "react";
 import type {
   GameActionDto,
@@ -13,18 +14,6 @@ export type TradeDrawerState =
 
 type ResourceKey = keyof ResourceHandDto;
 
-const RESOURCE_META: readonly {
-  readonly key: ResourceKey;
-  readonly short: string;
-  readonly label: string;
-}[] = [
-  { key: "lumber", short: "Mad", label: "Madera" },
-  { key: "brick", short: "Arc", label: "Arcilla" },
-  { key: "wool", short: "Lan", label: "Lana" },
-  { key: "grain", short: "Tri", label: "Trigo" },
-  { key: "ore", short: "Min", label: "Mineral" },
-];
-
 function emptyHand(): ResourceHandDto {
   return { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 0 };
 }
@@ -37,11 +26,11 @@ function coversHand(
   available: ResourceHandDto,
   required: ResourceHandDto,
 ): boolean {
-  return RESOURCE_META.every((r) => available[r.key] >= required[r.key]);
+  return RESOURCES.every((r) => available[r.key] >= required[r.key]);
 }
 
 function firstDistinctResource(exclude: ResourceKey): ResourceKey {
-  return RESOURCE_META.find((r) => r.key !== exclude)?.key ?? "brick";
+  return RESOURCES.find((r) => r.key !== exclude)?.key ?? "brick";
 }
 
 interface ActiveTradeOfferCardProps {
@@ -98,7 +87,7 @@ export function ActiveTradeOfferCard({
       <div className="active-offer-visual-row">
         <span className="active-offer-side-label">Ofrece</span>
         <div className="active-offer-icons">
-          {RESOURCE_META.filter((r) => activeOffer.offering[r.key] > 0).map(
+          {RESOURCES.filter((r) => activeOffer.offering[r.key] > 0).map(
             (r) => (
               <span key={`off-${r.key}`} className="active-offer-res-pill">
                 <ResourceIcon kind={r.key} size={16} />
@@ -112,7 +101,7 @@ export function ActiveTradeOfferCard({
       <div className="active-offer-visual-row">
         <span className="active-offer-side-label">Pide</span>
         <div className="active-offer-icons">
-          {RESOURCE_META.filter((r) => activeOffer.requesting[r.key] > 0).map(
+          {RESOURCES.filter((r) => activeOffer.requesting[r.key] > 0).map(
             (r) => (
               <span key={`req-${r.key}`} className="active-offer-res-pill">
                 <ResourceIcon kind={r.key} size={16} />
@@ -310,9 +299,9 @@ export function TradeDrawer({
       : undefined;
 
   const giveLabel =
-    RESOURCE_META.find((r) => r.key === giveRes)?.label ?? "Recurso";
+    RESOURCES.find((r) => r.key === giveRes)?.label ?? "Recurso";
   const receiveLabel =
-    RESOURCE_META.find((r) => r.key === receiveRes)?.label ?? "Recurso";
+    RESOURCES.find((r) => r.key === receiveRes)?.label ?? "Recurso";
 
   let bankHint: string | null = null;
   if (!canTradeNow) {
@@ -393,7 +382,7 @@ export function TradeDrawer({
           <div className="trade-drawer-fields" data-testid="trade-drawer-fields">
             <div className="trade-section-label">Ofreces</div>
             <div className="trade-cards-row">
-              {RESOURCE_META.map((r) => {
+              {RESOURCES.map((r) => {
                 const rRate = gameView.tradeRates[r.key];
                 const isSelected = giveRes === r.key;
                 return (
@@ -430,7 +419,7 @@ export function TradeDrawer({
 
             <div className="trade-section-label">Recibes</div>
             <div className="trade-cards-row">
-              {RESOURCE_META.map((r) => {
+              {RESOURCES.map((r) => {
                 const isBlocked = giveRes === r.key || gameView.bank[r.key] <= 0;
                 const isSelected = !isBlocked && receiveRes === r.key;
                 return (
@@ -485,7 +474,7 @@ export function TradeDrawer({
           <div className="trade-drawer-fields" data-testid="trade-drawer-fields">
             <div className="trade-section-label">Ofreces</div>
             <div className="trade-cards-row">
-              {RESOURCE_META.map((r) => {
+              {RESOURCES.map((r) => {
                 const qty = offering[r.key];
                 const maxOwned = gameView.myResources[r.key];
                 return (
@@ -497,7 +486,7 @@ export function TradeDrawer({
                   >
                     <ResourceIcon kind={r.key} size={20} />
                     <span className="trade-res-name">
-                      {r.short} ({maxOwned})
+                      {r.label} ({maxOwned})
                     </span>
                     <div className="trade-stepper">
                       <button
@@ -527,7 +516,7 @@ export function TradeDrawer({
 
             <div className="trade-section-label">Recibes</div>
             <div className="trade-cards-row">
-              {RESOURCE_META.map((r) => {
+              {RESOURCES.map((r) => {
                 const qty = requesting[r.key];
                 return (
                   <div
@@ -537,7 +526,7 @@ export function TradeDrawer({
                     }`}
                   >
                     <ResourceIcon kind={r.key} size={20} />
-                    <span className="trade-res-name">{r.short}</span>
+                    <span className="trade-res-name">{r.label}</span>
                     <div className="trade-stepper">
                       <button
                         type="button"

@@ -1,3 +1,4 @@
+import { RESOURCE_LABELS_ES } from "./resources.js";
 import {
   type BoardTopology,
   type EdgeId,
@@ -49,14 +50,6 @@ export const TERRAIN_TO_RESOURCE: Readonly<
   pasture: "wool",
   fields: "grain",
   mountains: "ore",
-};
-
-const RESOURCE_LABELS_ES: Readonly<Record<ResourceType, string>> = {
-  lumber: "Madera",
-  brick: "Arcilla",
-  wool: "Lana",
-  grain: "Trigo",
-  ore: "Mineral",
 };
 
 const INITIAL_SUPPLY: PieceSupply = {

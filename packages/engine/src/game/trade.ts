@@ -1,4 +1,4 @@
-import type { ResourceType } from "../board/types.js";
+import { RESOURCE_LABELS_ES } from "./resources.js";
 import {
   RESOURCE_TYPES,
   addResources,
@@ -16,14 +16,6 @@ import type {
 } from "./types.js";
 
 const MAX_EVENTS_LOG = 80;
-
-const RESOURCE_LABELS_ES: Readonly<Record<ResourceType, string>> = {
-  lumber: "Madera",
-  brick: "Arcilla",
-  wool: "Lana",
-  grain: "Trigo",
-  ore: "Mineral",
-};
 
 export type TradeAction = Extract<
   GameAction,

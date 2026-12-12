@@ -1,3 +1,4 @@
+import { RESOURCES } from "../lib/resources.js";
 import { useEffect, useState } from "react";
 import type {
   GameActionDto,
@@ -18,17 +19,6 @@ interface DiscardDrawerProps {
 }
 
 type ResourceKey = keyof ResourceHandDto;
-
-const RESOURCE_META: readonly {
-  readonly key: ResourceKey;
-  readonly label: string;
-}[] = [
-  { key: "lumber", label: "Madera" },
-  { key: "brick", label: "Arcilla" },
-  { key: "wool", label: "Lana" },
-  { key: "grain", label: "Trigo" },
-  { key: "ore", label: "Mineral" },
-];
 
 function emptyHand(): ResourceHandDto {
   return { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 0 };
@@ -179,7 +169,7 @@ export function DiscardDrawer({ gameView, onSendAction }: DiscardDrawerProps) {
       </div>
 
       <div className="discard-cards-row">
-        {RESOURCE_META.map((res) => {
+        {RESOURCES.map((res) => {
           const available = gameView.myResources[res.key];
           const chosen = discardHand[res.key];
           return (

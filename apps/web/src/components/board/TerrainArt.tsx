@@ -6,7 +6,7 @@ export const TERRAIN_LABELS_ES: Record<TerrainType, string> = {
   hills: "Colinas (Arcilla)",
   pasture: "Pastos (Lana)",
   fields: "Campos (Trigo)",
-  mountains: "Montañas (Mineral)",
+  mountains: "Montañas (Piedra)",
   desert: "Desierto",
   sea: "Océano",
 };
@@ -17,7 +17,7 @@ export const PORT_LABELS_ES: Record<PortKind, string> = {
   brick: "Arcilla 2:1",
   wool: "Lana 2:1",
   grain: "Trigo 2:1",
-  ore: "Mineral 2:1",
+  ore: "Piedra 2:1",
 };
 
 export const PORT_SHORT_LABELS: Record<PortKind, string> = {
@@ -26,7 +26,7 @@ export const PORT_SHORT_LABELS: Record<PortKind, string> = {
   brick: "2:1 Arc",
   wool: "2:1 Lan",
   grain: "2:1 Tri",
-  ore: "2:1 Min",
+  ore: "2:1 Piedra",
 };
 
 export const TERRAIN_FILLS: Record<TerrainType, string> = {

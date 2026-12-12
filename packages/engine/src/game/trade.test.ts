@@ -96,6 +96,7 @@ describe("@catan/engine maritime & domestic trade (Hito 8)", () => {
       NOW,
     );
     expect(res1.ok).toBe(true);
+    if (res1.ok) expect(res1.newEvents[0]?.message).toContain("por 1 Piedra");
     if (!res1.ok) return;
     expect(res1.state.players.p1!.resources.lumber).toBe(1);
     expect(res1.state.players.p1!.resources.ore).toBe(1);

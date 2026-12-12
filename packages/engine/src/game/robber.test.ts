@@ -188,7 +188,7 @@ describe("@catan/engine robber & simultaneous discard (Hito 9)", () => {
     // Public steal event does not leak which resource was stolen
     const lastEvt = state.events[state.events.length - 1]!;
     expect(lastEvt.type).toBe("RESOURCE_STOLEN");
-    expect(lastEvt.message).not.toMatch(/Madera|Arcilla|Lana|Trigo|Mineral/);
+    expect(lastEvt.message).not.toMatch(/Madera|Arcilla|Lana|Trigo|Piedra|Mineral/);
 
     // lastSteal projects the resource ONLY to thief and victim, and null to 3rd parties
     const thiefView = projectStateForPlayer(state, "p1");
