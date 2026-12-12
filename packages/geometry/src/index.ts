@@ -20,5 +20,6 @@ export {
 export {
   type BoardTopology,
   buildBoardTopology,
+  getCoastlines,
   getPerimeterSeaCoords,
 } from "./topology.js";

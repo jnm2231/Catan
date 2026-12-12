@@ -2,8 +2,8 @@ import {
   type BoardTopology,
   type EdgeId,
   type HexId,
-  type VertexId,
   buildBoardTopology,
+  getCoastlines,
   getHexEdges,
   getPerimeterSeaCoords,
   hexId,
@@ -129,57 +129,6 @@ function maxVertexPips(
   return maxPips;
 }
 
-/**
- * Walks the outer boundary loop of a connected land patch so ports are placed
- * evenly spaced around the perimeter coastline.
- */
-function getOrderedCoastalEdges(topology: BoardTopology): EdgeId[] {
-  const coastalSet = new Set<EdgeId>();
-  for (const eId of topology.edgeIds) {
-    if ((topology.edgeToHexes[eId]?.length ?? 0) === 1) {
-      coastalSet.add(eId);
-    }
-  }
-
-  const coastalEdges = [...coastalSet];
-  if (coastalEdges.length === 0) {
-    return [];
-  }
-
-  const adjByVertex = new Map<VertexId, EdgeId[]>();
-  for (const eId of coastalEdges) {
-    const [vA, vB] = topology.edgeToVertices[eId]!;
-    if (!adjByVertex.has(vA)) {
-      adjByVertex.set(vA, []);
-    }
-    if (!adjByVertex.has(vB)) {
-      adjByVertex.set(vB, []);
-    }
-    adjByVertex.get(vA)!.push(eId);
-    adjByVertex.get(vB)!.push(eId);
-  }
-
-  const ordered: EdgeId[] = [];
-  const visited = new Set<EdgeId>();
-  let currentEdge: EdgeId = coastalEdges[0]!;
-  let currentVertex: VertexId = topology.edgeToVertices[currentEdge]![1];
-
-  while (!visited.has(currentEdge)) {
-    visited.add(currentEdge);
-    ordered.push(currentEdge);
-    const candidates = adjByVertex.get(currentVertex) ?? [];
-    const nextEdge = candidates.find((e) => !visited.has(e));
-    if (!nextEdge) {
-      break;
-    }
-    const [vA, vB] = topology.edgeToVertices[nextEdge]!;
-    currentVertex = vA === currentVertex ? vB : vA;
-    currentEdge = nextEdge;
-  }
-
-  return ordered;
-}
-
 function buildPorts(
   landTopology: BoardTopology,
   seaCoords: readonly { q: number; r: number }[],
@@ -193,7 +142,7 @@ function buildPorts(
     }
   }
 
-  const orderedCoast = getOrderedCoastalEdges(landTopology);
+  const orderedCoast = getCoastlines(landTopology)[0]?.edges ?? [];
   if (orderedCoast.length === 0) {
     return [];
   }

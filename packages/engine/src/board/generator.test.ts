@@ -4,6 +4,19 @@ import { generateBoard } from "./generator.js";
 import { EXTENDED_5_6_LAND_COORDS, STANDARD_3_4_LAND_COORDS } from "./layouts.js";
 
 describe("@catan/engine deterministic board generator", () => {
+  it("keeps the original starting corner and coastal direction of both maps", () => {
+    const edges = (layoutId: "standard_3_4" | "extended_5_6") =>
+      generateBoard({ layoutId, mode: "fixed", seed: "QA" }).ports.map((p) => p.edgeId);
+    expect(edges("standard_3_4")).toEqual([
+      "E:0,-2:NE", "E:2,-3:SE", "E:2,-1:NE", "E:2,0:SE", "E:0,2:E",
+      "E:-1,2:SE", "E:-3,2:E", "E:-3,1:NE", "E:-2,-1:E",
+    ]);
+    expect(edges("extended_5_6")).toEqual([
+      "E:1,-3:NE", "E:3,-4:SE", "E:3,-2:NE", "E:3,0:NE", "E:2,1:E", "E:0,3:E",
+      "E:-1,3:SE", "E:-3,3:E", "E:-3,2:NE", "E:-2,-1:SE", "E:-1,-2:E",
+    ]);
+  });
+
   it("produces identical boards for identical seeds across all modes and layouts", () => {
     for (const layoutId of ["standard_3_4", "extended_5_6"] as const) {
       for (const mode of ["fixed", "classic_random", "balanced_random"] as const) {
