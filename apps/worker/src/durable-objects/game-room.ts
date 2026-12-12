@@ -339,15 +339,18 @@ export class GameRoom extends DurableObject<Env> {
       : view;
   }
 
-  private broadcastRoomSnapshot(
-    excludeSocket?: WebSocket,
-    accepted?: { playerId: string; actionId: string },
-  ): void {
+  private broadcastRoomSnapshot({ welcomed, departed, accepted }: {
+    welcomed?: WebSocket;
+    departed?: WebSocket;
+    accepted?: { playerId: string; actionId: string };
+  } = {}): void {
     const meta = this.getRoomMeta();
     if (!meta) {
       return;
     }
-    const room = this.buildRoomInfo(meta, excludeSocket);
+    // HELLO already has a WELCOME. Other seats must still see that player online.
+    const excludeSocket = welcomed ?? departed;
+    const room = this.buildRoomInfo(meta, departed);
     const gameState = this.parseGameState(meta);
 
     for (const ws of this.ctx.getWebSockets()) {
@@ -671,7 +674,7 @@ export class GameRoom extends DurableObject<Env> {
     this.ensureSchema();
     const att = ws.deserializeAttachment() as SocketAttachment | null;
     if (att?.authenticated && att.playerId && this.getRoomMeta()) {
-      this.broadcastRoomSnapshot(ws);
+      this.broadcastRoomSnapshot({ departed: ws });
     }
   }
 
@@ -679,7 +682,7 @@ export class GameRoom extends DurableObject<Env> {
     this.ensureSchema();
     const att = ws.deserializeAttachment() as SocketAttachment | null;
     if (att?.authenticated && att.playerId && this.getRoomMeta()) {
-      this.broadcastRoomSnapshot(ws);
+      this.broadcastRoomSnapshot({ departed: ws });
     }
   }
 
@@ -761,7 +764,7 @@ export class GameRoom extends DurableObject<Env> {
       room,
       gameView: this.buildProjectedView(gameState, player.player_id, player.is_host === 1),
     });
-    this.broadcastRoomSnapshot(ws);
+    this.broadcastRoomSnapshot({ welcomed: ws });
     if (this.env.APP_ENV === "preview" && meta.status === "PLAYING") {
       await this.scheduleRoomAlarm();
     }
@@ -1289,7 +1292,7 @@ export class GameRoom extends DurableObject<Env> {
     }
 
     await this.scheduleRoomAlarm();
-    this.broadcastRoomSnapshot(undefined, { playerId: actor.player_id, actionId });
+    this.broadcastRoomSnapshot({ accepted: { playerId: actor.player_id, actionId } });
   }
 
   private applyAndStoreGameAction(
@@ -1421,7 +1424,7 @@ export class GameRoom extends DurableObject<Env> {
     }
 
     await this.scheduleRoomAlarm();
-    this.broadcastRoomSnapshot(ws);
+    this.broadcastRoomSnapshot({ departed: ws });
   }
 
   private async handleCreate(request: Request): Promise<Response> {

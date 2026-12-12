@@ -66,6 +66,8 @@ test.describe("Hito 2 — Lobby multijugador en tiempo real (hasta 6 jugadores)"
       await page6.getByLabel("Elige tu nombre para entrar").fill("Jugador 6");
       await page6.getByRole("button", { name: "Unirse a la sala" }).click();
       await expect(page6.getByTestId("ws-status")).toHaveText("En vivo");
+      await expect(page1.getByTestId("player-row-Jugador 6")).toContainText("En línea");
+      await expect(page2.getByTestId("player-row-Jugador 6")).toContainText("En línea");
 
       // Todos ven a los 6 jugadores en tiempo real
       for (const page of [page1, page2, page3, page4, page5, page6]) {
@@ -138,6 +140,7 @@ test.describe("Hito 2 — Lobby multijugador en tiempo real (hasta 6 jugadores)"
       await expect(
         page1Reopened.getByTestId("player-row-Jugador 1"),
       ).toContainText("Anfitrión");
+      await expect(page2.getByTestId("player-row-Jugador 1")).toContainText("En línea");
 
       // 10. Expulsión de Jugador 6 por el anfitrión
       await page1Reopened
