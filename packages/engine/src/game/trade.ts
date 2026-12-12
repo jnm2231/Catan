@@ -349,15 +349,15 @@ export function applyTradeAction(
     };
   }
 
-  if (action.type === "DECLINE_TRADE") {
-    if (offer.declinedBy.includes(playerId)) {
-      return {
-        ok: false,
-        code: "INVALID_TRADE",
-        message: "Ya rechazaste esta oferta.",
-      };
-    }
+  if (offer.declinedBy.includes(playerId)) {
+    return {
+      ok: false,
+      code: "INVALID_TRADE",
+      message: "Ya rechazaste esta oferta.",
+    };
+  }
 
+  if (action.type === "DECLINE_TRADE") {
     const nextDeclined = [...offer.declinedBy, playerId];
     const eligibleRecipients =
       offer.toPlayerId !== null
@@ -374,7 +374,7 @@ export function applyTradeAction(
         revision: nextRevision,
         type: "TRADE_CANCELLED",
         playerId,
-        message: `${actor.name} rechazó la oferta; ningún jugador aceptó el intercambio.`,
+        message: `${actor.name} rechazó la oferta. Nadie aceptó el intercambio.`,
         timestamp: nowIso,
       });
     }

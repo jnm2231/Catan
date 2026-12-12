@@ -203,6 +203,12 @@ describe("@catan/engine maritime & domestic trade (Hito 8)", () => {
     if (!dec2.ok) return;
     state = dec2.state;
     expect(state.activeTradeOffer?.declinedBy).toEqual(["p2"]);
+    for (const type of ["ACCEPT_TRADE", "DECLINE_TRADE"] as const) {
+      expect(applyGameAction(state, "p2", { type, tradeId }, NOW)).toMatchObject({
+        ok: false, code: "INVALID_TRADE", message: "Ya rechazaste esta oferta.",
+      });
+    }
+    expect(state).toEqual(dec2.state);
 
     // p3 declines -> all eligible declined, offer clears automatically
     const dec3 = applyGameAction(
