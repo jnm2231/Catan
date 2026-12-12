@@ -31,6 +31,7 @@ test.describe("Hito 2 — Lobby multijugador en tiempo real (hasta 6 jugadores)"
       // 2. Jugadores 2..5 entran (2 por código, 3..5 por enlace directo)
       await page2.goto("/");
       await page2.getByLabel("Tu nombre en la partida").fill("Jugador 2");
+      await page2.getByRole("button", { name: "Entrar con código" }).click();
       await page2.getByLabel("Código de sala").fill(roomCode);
       await page2.getByRole("button", { name: "Entrar en la sala" }).click();
       await expect(page2.getByTestId("ws-status")).toHaveText("En vivo");
@@ -77,6 +78,7 @@ test.describe("Hito 2 — Lobby multijugador en tiempo real (hasta 6 jugadores)"
       // 5. Un 7.º jugador no puede entrar porque la sala está llena
       await page7.goto("/");
       await page7.getByLabel("Tu nombre en la partida").fill("Jugador 7");
+      await page7.getByRole("button", { name: "Entrar con código" }).click();
       await page7.getByLabel("Código de sala").fill(roomCode);
       await page7.getByRole("button", { name: "Entrar en la sala" }).click();
       await expect(page7.getByTestId("error-banner")).toContainText(
@@ -195,6 +197,7 @@ test.describe("Hito 2 — Lobby multijugador en tiempo real (hasta 6 jugadores)"
 
       await pageGuest.goto("/");
       await pageGuest.getByLabel("Tu nombre en la partida").fill("Invitado");
+      await pageGuest.getByRole("button", { name: "Entrar con código" }).click();
       await pageGuest.getByLabel("Código de sala").fill(roomCode);
       await pageGuest.getByRole("button", { name: "Entrar en la sala" }).click();
       await expect(pageGuest.getByTestId("ws-status")).toHaveText("En vivo");

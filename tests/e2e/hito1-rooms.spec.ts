@@ -37,6 +37,7 @@ test.describe("Hito 1 — Pantalla principal, creación de salas y sesiones", ()
       // 2. Context B: entrar mediante código desde la pantalla principal
       await pageB.goto("/");
       await pageB.getByLabel("Tu nombre en la partida").fill("Bruno");
+      await pageB.getByRole("button", { name: "Entrar con código" }).click();
       await pageB.getByLabel("Código de sala").fill(roomCode.toLowerCase());
       await pageB
         .getByRole("button", { name: "Entrar en la sala" })
@@ -109,6 +110,7 @@ test.describe("Hito 1 — Pantalla principal, creación de salas y sesiones", ()
       // Código inexistente
       await pageGuest.goto("/");
       await pageGuest.getByLabel("Tu nombre en la partida").fill("Elena");
+      await pageGuest.getByRole("button", { name: "Entrar con código" }).click();
       await pageGuest.getByLabel("Código de sala").fill("ZZZZZZ");
       await pageGuest
         .getByRole("button", { name: "Entrar en la sala" })
@@ -118,6 +120,7 @@ test.describe("Hito 1 — Pantalla principal, creación de salas y sesiones", ()
         "No existe ninguna sala con ese código",
       );
 
+      await pageGuest.getByRole("button", { name: "Volver", exact: true }).click();
       // Nombre demasiado corto
       await pageGuest.getByLabel("Tu nombre en la partida").fill("E");
       await pageGuest
@@ -137,6 +140,7 @@ test.describe("Hito 1 — Pantalla principal, creación de salas y sesiones", ()
       const code = (await pageHost.getByTestId("room-code").innerText()).trim();
 
       await pageGuest.getByLabel("Tu nombre en la partida").fill("marcos");
+      await pageGuest.getByRole("button", { name: "Entrar con código" }).click();
       await pageGuest.getByLabel("Código de sala").fill(code);
       await pageGuest
         .getByRole("button", { name: "Entrar en la sala" })

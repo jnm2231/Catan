@@ -1,8 +1,23 @@
 :root {
-  /* Deep ocean & warm tabletop palette */
-  --bg-ocean-deep: #0b2233;
-  --bg-ocean-mid: #13364f;
-  --bg-ocean-light: #1c4c6b;
+  /* Costa Serena — sea, paper, honey and dark ink */
+  --sea: #13434a;
+  --sea-deep: #0c353b;
+  --sea-raised: #22555b;
+  --sea-line: #537773;
+  --paper: #fff6df;
+  --paper-deep: #f3e5c4;
+  --ink: #143b40;
+  --honey: #e7b961;
+  --honey-deep: #af732b;
+  --mist: #b6d0cc;
+  --coral: #ffad86;
+  --line: #e3deb447;
+  --focus-ring: #ffda7c;
+  --space-edge: clamp(16px, 3.2vw, 64px);
+  --ease-out: cubic-bezier(.2, .8, .25, 1);
+  --bg-ocean-deep: var(--sea);
+  --bg-ocean-mid: var(--sea-deep);
+  --bg-ocean-light: var(--sea-raised);
 
   /* Warm parchment surfaces */
   --surface-parchment: #f8f2e4;
@@ -13,8 +28,8 @@
   /* Ink & typography */
   --ink-primary: #1f2428;
   --ink-secondary: #4e565e;
-  --ink-on-dark: #f4efe3;
-  --ink-muted-on-dark: #b9cad6;
+  --ink-on-dark: var(--paper);
+  --ink-muted-on-dark: var(--mist);
 
   /* Natural board-game accents */
   --accent-terracotta: #c25432;
@@ -57,11 +72,61 @@ body {
   font-family: var(--font-sans);
   color: var(--ink-primary);
   background-color: var(--bg-ocean-deep);
-  background-image:
-    radial-gradient(circle at 20% 15%, rgba(28, 76, 107, 0.72), transparent 55%),
-    radial-gradient(circle at 80% 85%, rgba(207, 142, 36, 0.12), transparent 50%),
-    linear-gradient(160deg, var(--bg-ocean-deep) 0%, var(--bg-ocean-mid) 55%, #0e2c42 100%);
   -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  touch-action: manipulation;
+}
+
+button,
+select,
+input[type="checkbox"] {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled,
+input:disabled {
+  cursor: default;
+}
+
+button,
+a,
+input,
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.game-icon {
+  display: block;
+  flex: none;
+}
+
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after,
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  animation-delay: 0ms !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -69,6 +134,8 @@ body {
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
     animation-duration: 0.01ms !important;
   }
 }

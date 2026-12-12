@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { BoardScreen } from "./components/BoardScreen.js";
 import { DirectJoinScreen } from "./components/DirectJoinScreen.js";
-import { HexiaEmblem } from "./components/HexiaEmblem.js";
+import { MenuShell } from "./components/MenuShell.js";
+import { Sea } from "./components/art/Sea.js";
+import { LineIcon } from "./components/icons/LineIcon.js";
 import { HomeScreen } from "./components/HomeScreen.js";
 import { RoomScreen } from "./components/RoomScreen.js";
 import { useRoomStore } from "./store/useRoomStore.js";
@@ -23,8 +25,6 @@ export function App() {
     parseRoomCodeFromPath(window.location.pathname),
   );
 
-  const serverOnline = useRoomStore((s) => s.serverOnline);
-  const protocolVersion = useRoomStore((s) => s.protocolVersion);
   const loading = useRoomStore((s) => s.loading);
   const error = useRoomStore((s) => s.error);
   const room = useRoomStore((s) => s.room);
@@ -96,98 +96,35 @@ export function App() {
     leaveLocalView();
   }, [leaveLocalView]);
 
-  const isInGame = Boolean(
-    routeCode &&
-      room &&
-      session &&
-      (room.status === "PLAYING" || room.status === "FINISHED") &&
-      room.board,
-  );
+  const entered = routeCode && room?.roomCode === routeCode.toUpperCase() && session && room;
+  const board = gameView?.board ?? room?.board;
+  const inGame = entered && entered.status !== "LOBBY" && board;
+  const menu = !entered;
+  const shell = inGame ? "is-in-game" : menu ? "is-menu" : "is-lobby";
 
   return (
-    <div className={`app-shell ${isInGame ? "is-in-game" : ""}`}>
-      {!isInGame && (
-        <header className="topbar">
-          <a
-            href="/"
-            className="brand"
-            onClick={(e) => {
-              e.preventDefault();
-              navigateHome();
-            }}
-          >
-            <HexiaEmblem />
-            <div className="brand-text">
-              <h1>Hexia</h1>
-              <p>Juego de mesa hexagonal multijugador</p>
-            </div>
-          </a>
-
-          <div
-            className={`server-pill ${
-              serverOnline === true
-                ? "online"
-                : serverOnline === false
-                  ? "offline"
-                  : ""
-            }`}
-            data-testid="server-status"
-          >
-            <span className="status-dot" aria-hidden="true" />
-            {serverOnline === true
-              ? `Servidor activo · v${protocolVersion ?? 1}`
-              : serverOnline === false
-                ? "Servidor sin conexión"
-                : "Conectando..."}
-          </div>
-        </header>
-      )}
-
-      <main className={`main-container ${isInGame ? "is-in-game" : ""}`}>
+    <div className={`app-shell ${shell}`}>
+      {menu && <Sea />}
+      <main className={`main-container ${shell}`}>
         {error && (
-          <div
-            className={`error-banner ${isInGame ? "is-floating" : ""}`}
-            role="alert"
-            data-testid="error-banner"
-          >
+          <div className="error-banner" role="alert" data-testid="error-banner">
             <span>{error}</span>
-            <button
-              type="button"
-              className="error-close"
-              aria-label="Cerrar aviso"
-              onClick={clearError}
-            >
-              ×
+            <button type="button" className="icon-btn" aria-label="Cerrar aviso" onClick={clearError}>
+              <LineIcon kind="close" size={18}/>
             </button>
           </div>
         )}
-
-        {!routeCode ? (
-          <HomeScreen onNavigateToRoom={navigateToRoom} />
-        ) : room &&
-          session &&
-          (room.status === "PLAYING" || room.status === "FINISHED") &&
-          room.board ? (
-          <BoardScreen
-            room={room}
-            board={gameView?.board ?? room.board}
-            gameView={gameView}
-            session={session}
-            onLeaveRoom={navigateHome}
-            onNavigateHome={navigateHome}
-          />
-        ) : room && session ? (
-          <RoomScreen room={room} session={session} />
-        ) : loading ? (
-          <section className="hero-card">
-            <p>Comprobando sala {routeCode}...</p>
-          </section>
+        {entered && session ? (
+          inGame ? (
+            <BoardScreen room={entered} board={inGame} gameView={gameView} session={session}
+              onLeaveRoom={navigateHome} onNavigateHome={navigateHome} />
+          ) : <RoomScreen room={entered} session={session} />
         ) : (
-          <DirectJoinScreen
-            roomCode={routeCode}
-            preview={pendingRoomPreview}
-            onGoHome={navigateHome}
-          />
+          <MenuShell>
+            {!routeCode ? <HomeScreen onNavigateToRoom={navigateToRoom} />
+              : loading && !pendingRoomPreview ? <p className="menu-loading" role="status">Comprobando la sala…</p>
+              : <DirectJoinScreen roomCode={routeCode} preview={pendingRoomPreview} onGoHome={navigateHome}/>}
+          </MenuShell>
         )}
       </main>
     </div>
