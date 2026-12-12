@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildBoardTopology } from "@catan/geometry";
+import { createSeededRng } from "../core/prng.js";
 import { generateBoard } from "../board/generator.js";
 import {
   applyGameAction,
@@ -12,13 +13,14 @@ import {
 } from "./setup.js";
 import type { GameState } from "./types.js";
 
-function setup3PlayerGame(randomTurnOrder = false): GameState {
+function setup3PlayerGame(randomTurnOrder = false, privateSeed = "private-deck"): GameState {
   const board = generateBoard({
     layoutId: "standard_3_4",
     mode: "fixed",
     seed: "test-setup",
   });
   return createInitialGameState({
+    devCardRng: createSeededRng(privateSeed),
     board,
     players: [
       { playerId: "p1", name: "Alicia", color: "terracotta", seatIndex: 0 },
@@ -32,6 +34,21 @@ function setup3PlayerGame(randomTurnOrder = false): GameState {
 }
 
 describe("@catan/engine initial setup state machine", () => {
+  it("keeps the deck independent of a repeatable map and private to the server", () => {
+    const first = setup3PlayerGame(true, "secret-a");
+    const second = setup3PlayerGame(true, "secret-b");
+    expect(first.board).toEqual(second.board);
+    expect(first.turnOrder).toEqual(second.turnOrder);
+    expect(first.devCardDeck).not.toEqual(second.devCardDeck);
+    expect(normalizeGameState(JSON.parse(JSON.stringify(first))).devCardDeck).toEqual(first.devCardDeck);
+    for (const id of first.turnOrder) {
+      const view = projectStateForPlayer(first, id);
+      expect(view).toEqual(projectStateForPlayer(second, id));
+      expect(view).not.toHaveProperty("devCardDeck");
+      expect(JSON.stringify(view)).not.toContain("secret-a");
+    }
+  });
+
   it("runs complete 3-player snake setup, grants 2nd-settlement resources, and conserves bank", () => {
     let state = setup3PlayerGame(false);
     const landTopo = buildBoardTopology(

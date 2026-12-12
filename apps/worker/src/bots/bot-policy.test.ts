@@ -17,7 +17,7 @@ const players = IDS.map((playerId, seatIndex) => ({
 function create(seed: string) {
   return createInitialGameState({
     board: generateBoard({ layoutId: "standard_3_4", mode: "balanced_random", seed }),
-    players, randomTurnOrder: false, seed, devCardSeed: "independent:" + seed, nowIso: NOW,
+    players, randomTurnOrder: false, seed, devCardRng: createSeededRng(`independent:${seed}:dev-deck`), nowIso: NOW,
   });
 }
 

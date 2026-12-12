@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildBoardTopology } from "@catan/geometry";
+import { createSeededRng } from "../core/prng.js";
 import { generateBoard } from "../board/generator.js";
 import { getLegalBuildPositions } from "./building.js";
 import { BUILDING_COSTS } from "./costs.js";
@@ -23,6 +24,7 @@ function createMainPhaseState(victoryPointsToWin = 10): {
     seed: "hito7-build",
   });
   const base = createInitialGameState({
+    devCardRng: createSeededRng("private-deck"),
     board,
     players: [
       { playerId: "p1", name: "Alicia", color: "terracotta", seatIndex: 0 },

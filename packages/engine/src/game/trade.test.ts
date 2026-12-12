@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createSeededRng } from "../core/prng.js";
 import { generateBoard } from "../board/generator.js";
 import { applyGameAction, createInitialGameState } from "./setup.js";
 import { getPlayerTradeRates } from "./trade.js";
@@ -13,6 +14,7 @@ function createTradeTestState(): GameState {
     seed: "hito8-trade",
   });
   const base = createInitialGameState({
+    devCardRng: createSeededRng("private-deck"),
     board,
     players: [
       { playerId: "p1", name: "Alicia", color: "terracotta", seatIndex: 0 },

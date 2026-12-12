@@ -22,6 +22,7 @@ function createCompletedSetupState(): GameState {
     seed: "hito6-econ",
   });
   let state = createInitialGameState({
+    devCardRng: createSeededRng("private-deck"),
     board,
     players: [
       { playerId: "p1", name: "Alicia", color: "terracotta", seatIndex: 0 },

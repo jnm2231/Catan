@@ -1108,7 +1108,7 @@ export class GameRoom extends DurableObject<Env> {
       })),
       randomTurnOrder: config.randomTurnOrder,
       seed,
-      ...(hasBots ? { devCardSeed: generateSessionToken() } : {}),
+      devCardRng: createCryptoRng(),
       nowIso,
       victoryPointsToWin: config.victoryPointsToWin,
       friendlyRobber: config.friendlyRobber,

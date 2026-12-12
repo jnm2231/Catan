@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildBoardTopology } from "@catan/geometry";
+import { createSeededRng } from "../core/prng.js";
 import { generateBoard } from "../board/generator.js";
 import { createShuffledDevCardDeck } from "./dev-cards.js";
 import {
@@ -18,6 +19,7 @@ function createDevCardTestState(): GameState {
     seed: "hito10-dev",
   });
   const base = createInitialGameState({
+    devCardRng: createSeededRng("private-deck"),
     board,
     players: [
       { playerId: "p1", name: "Alicia", color: "terracotta", seatIndex: 0 },
@@ -75,7 +77,7 @@ function createDevCardTestState(): GameState {
 
 describe("@catan/engine development cards (Hito 10)", () => {
   it("builds official 25-card shuffled deck with exact distribution", () => {
-    const deck = createShuffledDevCardDeck("deck-check");
+    const deck = createShuffledDevCardDeck(createSeededRng("deck-check"));
     expect(deck).toHaveLength(25);
     const counts = deck.reduce<Record<string, number>>((acc, c) => {
       acc[c] = (acc[c] ?? 0) + 1;

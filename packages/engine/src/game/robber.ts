@@ -18,14 +18,6 @@ import type {
 
 const MAX_EVENTS_LOG = 80;
 
-const RESOURCE_LABELS_ES: Readonly<Record<ResourceType, string>> = {
-  lumber: "Madera",
-  brick: "Arcilla",
-  wool: "Lana",
-  grain: "Trigo",
-  ore: "Mineral",
-};
-
 export type RobberAction = Extract<
   GameAction,
   { type: "DISCARD_RESOURCES" | "MOVE_ROBBER" | "STEAL_RESOURCE" }
@@ -174,15 +166,12 @@ export function applyDiscardAction(
     resources: subtractResources(actor.resources, resources),
   };
 
-  const parts = RESOURCE_TYPES.filter((r) => resources[r] > 0).map(
-    (r) => `${resources[r]} ${RESOURCE_LABELS_ES[r]}`,
-  );
   const event: GameEvent = {
     id: `evt-${nextRevision}-discard`,
     revision: nextRevision,
     type: "RESOURCES_DISCARDED",
     playerId,
-    message: `${actor.name} descartó ${required} cartas (${parts.join(", ")}).`,
+    message: `${actor.name} descartó ${required} cartas.`,
     timestamp: nowIso,
   };
 
