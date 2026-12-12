@@ -12,6 +12,10 @@ import { RoomInfoSchema } from "./rooms.js";
 describe("@catan/protocol lobby schemas", () => {
   it("provides valid default lobby config and rejects unimplemented expansions", () => {
     expect(DEFAULT_LOBBY_CONFIG.maxPlayers).toBe(4);
+    expect(LobbyConfigSchema.parse({ maxPlayers: 4 }).botPace).toBe("normal");
+    expect(LobbyConfigSchema.safeParse({ botPace: "instant" }).success).toBe(false);
+    expect(ClientWsMessageSchema.parse({ type: "LOBBY_UPDATE_CONFIG", config: { botPace: "calm" } }))
+      .toEqual({ type: "LOBBY_UPDATE_CONFIG", config: { botPace: "calm" } });
     expect(DEFAULT_LOBBY_CONFIG.enabledModules).toEqual(["base"]);
     expect(DEFAULT_LOBBY_CONFIG.fiveSixRuleSet).toBe("paired_players");
 

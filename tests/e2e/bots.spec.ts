@@ -221,6 +221,10 @@ test.describe("Bots experimentales", () => {
       await expect(page.getByTestId("error-banner")).toContainText("al menos 3");
       await setBots(page, seen, 0);
       await setBots(page, seen, 3);
+      const pace = page.getByLabel("Ritmo de los bots");
+      await expect(pace).toHaveValue("normal");
+      await pace.selectOption("fast");
+      await expect.poll(() => seen.room.config.botPace).toBe("fast");
       await selector.scrollIntoViewIfNeeded();
       await capture(page, "02-bots-lobby-horizontal");
       expect(new Set(seen.room.players.map((player) => player.name)).size).toBe(4);
@@ -232,7 +236,7 @@ test.describe("Bots experimentales", () => {
       await page.setViewportSize({ width: 1366, height: 768 });
       await expect(page.getByTestId("board-screen")).toBeVisible();
       await seen.send({ type: "LOBBY_SET_BOTS", count: 0 });
-      await expect(page.getByTestId("error-banner")).toContainText("lobby experimental");
+      await expect(page.getByTestId("error-banner")).toContainText("sala de espera");
       expect(seen.room.players.filter((player) => player.isBot)).toHaveLength(3);
       await page.getByTestId("error-banner").getByRole("button", { name: "Cerrar aviso" }).click();
 
@@ -282,6 +286,9 @@ test.describe("Bots experimentales", () => {
       await guestSeen.send({ type: "LOBBY_SET_BOTS", count: 1 });
       await expect(guest.getByTestId("error-banner")).toContainText("Solo el anfitrión");
       await setBots(page, seen, 4);
+      await page.getByLabel("Ritmo de los bots").selectOption("calm");
+      await expect(guest.getByLabel("Ritmo de los bots")).toHaveValue("calm");
+      await expect(guest.getByLabel("Ritmo de los bots")).toBeDisabled();
       const bot = seen.room.players.find((player) => player.isBot)!;
       await seen.send({ type: "LOBBY_TRANSFER_HOST", targetPlayerId: bot.playerId });
       await expect(page.getByTestId("error-banner")).toContainText("Un bot no puede ser anfitrión");
@@ -306,7 +313,7 @@ test.describe("Bots experimentales", () => {
       expect(seen.view.board.layoutId).toBe("extended_5_6");
       expect(seen.view.players).toHaveLength(6);
       await seen.send({ type: "LOBBY_KICK_PLAYER", targetPlayerId: bot.playerId });
-      await expect(page.getByTestId("error-banner")).toContainText("selector del lobby");
+      await expect(page.getByTestId("error-banner")).toContainText("sala de espera");
       expect(seen.room.players).toHaveLength(6);
     } finally {
       await Promise.all([context.close(), guestContext.close()]);
@@ -322,6 +329,7 @@ test("el lobby sin bots mantiene el flujo y la reconexión en producción", asyn
   try {
     await joinLobby(guest, page.url());
     await expect(page.getByLabel("Cantidad de bots")).toHaveCount(0);
+    await expect(page.getByLabel("Ritmo de los bots")).toHaveCount(0);
     await seen.send({ type: "LOBBY_SET_BOTS", count: 2 });
     await expect(page.getByTestId("error-banner")).toContainText("lobby experimental");
     const id = seen.room.hostPlayerId;

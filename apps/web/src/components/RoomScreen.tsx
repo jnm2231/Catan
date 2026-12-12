@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { botGameMinimum, lobbyBotLimit, MAX_LOBBY_BOTS, PLAYER_COLORS, type RoomInfo } from "@catan/protocol";
+import { BotPaceSchema, botGameMinimum, lobbyBotLimit, MAX_LOBBY_BOTS, PLAYER_COLORS, type RoomInfo } from "@catan/protocol";
 import { PLAYER_COLOR_META } from "../lib/player-colors.js";
 import type { StoredRoomSession } from "../lib/session-storage.js";
 import { useRoomStore } from "../store/useRoomStore.js";
@@ -24,6 +24,8 @@ export function RoomScreen({ room, session }: RoomScreenProps) {
   const wsState = useRoomStore((s) => s.wsState);
   const selectColor = useRoomStore((s) => s.selectColor);
   const toggleReady = useRoomStore((s) => s.toggleReady);
+  const updateConfig = useRoomStore((s) => s.updateConfig);
+  const pace = useRoomStore((s) => s.configDraft?.botPace) ?? room.config.botPace;
   const setBotCount = useRoomStore((s) => s.setBotCount);
   const kickPlayer = useRoomStore((s) => s.kickPlayer);
   const transferHost = useRoomStore((s) => s.transferHost);
@@ -280,6 +282,18 @@ export function RoomScreen({ room, session }: RoomScreenProps) {
                     </option>
                   ))}
                 </select>
+                {bots > 0 && (
+                  <label className="field-label">
+                    Ritmo de los bots
+                    <select className="select-input" value={pace}
+                      disabled={!isHost || wsState !== "connected"}
+                      onChange={(event) => updateConfig({ botPace: BotPaceSchema.parse(event.target.value) })}>
+                      <option value="calm">Pausado</option>
+                      <option value="normal">Normal</option>
+                      <option value="fast">Rápido</option>
+                    </select>
+                  </label>
+                )}
                 <p id="lobby-bot-hint" className="field-hint">
                   {isHost
                     ? availableBots > 0

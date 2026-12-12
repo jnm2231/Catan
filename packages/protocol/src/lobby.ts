@@ -8,6 +8,10 @@ import {
 import { RoomInfoSchema } from "./rooms.js";
 
 export {
+  BOT_PACE_SCALE,
+  BOT_OFFER_WINDOW_MS,
+  BotPaceSchema,
+  type BotPace,
   MAX_LOBBY_BOTS,
   lobbyBotLimit,
   botGameMinimum,
