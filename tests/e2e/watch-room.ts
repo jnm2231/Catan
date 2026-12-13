@@ -10,6 +10,7 @@ export async function watchRoom(page: Page) {
   let reverse: PlayerViewDto | undefined;
   let bytes = 0;
   let snapshots = 0;
+  let welcomes = 0;
   let rejection: string | null = null;
   page.on("websocket", (socket) => {
     if (!socket.url().includes("/ws/rooms/")) return;
@@ -18,6 +19,7 @@ export async function watchRoom(page: Page) {
       const packet = ServerWsMessageSchema.parse(JSON.parse(payload));
       if (packet.type === "ACTION_REJECTED") rejection = packet.code + " " + packet.message;
       if (packet.type !== "WELCOME" && packet.type !== "ROOM_SNAPSHOT") return;
+      if (packet.type === "WELCOME") welcomes++;
       room = packet.room;
       latest = packet.gameView;
       if (!latest) return;
@@ -39,6 +41,12 @@ export async function watchRoom(page: Page) {
   return {
     get traffic() { return { snapshots, bytes }; },
     get rejection() { return rejection; },
+    get welcomes() { return welcomes; },
+    async disconnect() {
+      await page.evaluate(() => {
+        (window as unknown as { hexiaTestSocket: WebSocket }).hexiaTestSocket.close(4101, "Connection test");
+      });
+    },
     get room() {
       if (!room) throw new Error("Room snapshot missing");
       return room;

@@ -1,5 +1,5 @@
 import { writeFile } from "node:fs/promises";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { observeBot } from "../../apps/worker/src/bots/bot-board.js";
 import { chooseBotActions } from "../../apps/worker/src/bots/bot-policy.js";
 import { GameActionSchema, type PlayerViewDto } from "../../packages/protocol/src/game.js";
@@ -46,7 +46,13 @@ async function startSampling(page: Page) {
   };
 }
 
-test("complete match with three bots, final scores, resume and return to lobby", async ({ page }, info) => {
+for (const seats of [4, 6] as const) {
+  test("complete match with " + (seats - 1) + " bots, resume and return to lobby", async ({ page }, info) => {
+    await playMatch(page, info, seats);
+  });
+}
+
+async function playMatch(page: Page, info: TestInfo, seats: 4 | 6) {
   test.skip(!enabled, "Set HEXIA_LONG_MATCH=1 and HEXIA_E2E_PREVIEW=1 with the preview Worker");
   test.setTimeout(20 * 60_000);
   const errors: string[] = [];
@@ -54,20 +60,23 @@ test("complete match with three bots, final scores, resume and return to lobby",
   const seen = await watchRoom(page);
   await page.goto("/");
   await page.getByLabel("Tu nombre en la partida").fill("Alicia");
-  await page.getByLabel("Capacidad de la sala").selectOption("4");
+  await page.getByLabel("Capacidad de la sala").selectOption(String(seats));
   await page.getByRole("button", { name: "Crear nueva partida" }).click();
   await expect(page.getByTestId("ws-status")).toHaveText("En vivo");
-  await page.getByLabel("Cantidad de bots").selectOption("3");
-  await expect.poll(() => seen.room.players.filter((p) => p.isBot).length).toBe(3);
+  await page.getByLabel("Cantidad de bots").selectOption(String(seats - 1));
+  await expect.poll(() => seen.room.players.filter((p) => p.isBot).length).toBe(seats - 1);
   await page.getByLabel("Ritmo de los bots").selectOption("fast");
   await expect.poll(() => seen.room.config.botPace).toBe("fast");
   await page.getByTestId("start-game-btn").click();
   await expect(page.getByTestId("board-screen")).toBeVisible();
 
+  expect(seen.view.players).toHaveLength(seats);
+  expect(seen.view.board.hexes.filter((hex) => hex.terrain !== "sea")).toHaveLength(seats === 6 ? 30 : 19);
   const sample = await startSampling(page);
   const samples = [await sample(seen)];
   const events: Record<string, number> = {};
   let threshold = 10;
+  let reconnectedAt = 0;
   while (seen.view.phase !== "FINISHED") {
     const view = seen.view;
     expect(view.turnNumber).toBeLessThan(350);
@@ -75,6 +84,17 @@ test("complete match with three bots, final scores, resume and return to lobby",
       samples.push(await sample(seen));
       console.log("Turno", view.turnNumber, "revisión", view.revision);
       threshold += 10;
+    }
+    if (!reconnectedAt && view.turnNumber >= 10 && view.phase === "PRE_ROLL" &&
+      view.activePlayerId === view.viewerPlayerId) {
+      // No server bot acts during our pre-roll. A clean reconnect must restore this exact state.
+      const before = seen.welcomes;
+      await seen.disconnect();
+      await expect.poll(() => seen.welcomes, { timeout: 15_000 }).toBeGreaterThan(before);
+      await expect(page.getByTestId("ws-status")).toContainText("En vivo");
+      await expect(page.getByTestId("roll-dice-btn")).toBeEnabled();
+      expect(seen.view).toEqual(view);
+      reconnectedAt = view.turnNumber;
     }
     await advance(page, seen, view);
     for (const event of seen.view.events) {
@@ -102,7 +122,8 @@ test("complete match with three bots, final scores, resume and return to lobby",
     await expect(ranking.filter({ hasText: player.name }).locator("summary b")).toHaveText(total + " PV");
   }
   samples.push(await sample(seen));
-  const report = { samples, events, winningScore: winner.victoryPoints, goal: final.victoryPointsToWin };
+  expect(reconnectedAt).toBeGreaterThanOrEqual(10);
+  const report = { seats, reconnectedAt, samples, events, winningScore: winner.victoryPoints, goal: final.victoryPointsToWin };
   await writeFile(info.outputPath("match.json"), JSON.stringify(report, null, 2));
   console.log("Partida completa", samples.at(-1), events);
   await page.screenshot({ path: info.outputPath("result.png") });
@@ -119,6 +140,6 @@ test("complete match with three bots, final scores, resume and return to lobby",
   await page.getByTestId("confirm-action").click();
   await expect(page.getByTestId("start-game-btn")).toBeEnabled();
   expect(seen.room.status).toBe("LOBBY");
-  expect(seen.room.players).toHaveLength(4);
+  expect(seen.room.players).toHaveLength(seats);
   expect(errors).toEqual([]);
-});
+}
