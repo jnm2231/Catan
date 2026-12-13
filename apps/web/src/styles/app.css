@@ -57,3 +57,4 @@
   text-align: center;
 }
 .game-loading > :not(.sea) { position: relative; }
+.game-loading > button { justify-self: center; }

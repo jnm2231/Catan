@@ -35,6 +35,42 @@ test("keeps menu actions, code entry and accessible settings usable after rotati
   }
 });
 
+test("loads the board after the menu and restores the same seat if its download fails", async ({ page }) => {
+  let requests = 0;
+  let unblock!: () => void;
+  const withheld = new Promise<void>((resolve) => { unblock = resolve; });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // Delay one actual Vite module, leaving the Worker, lobby and WebSocket live.
+  await page.route(/\/(?:assets\/BoardScreen-[\w-]+\.js|src\/components\/BoardScreen\.tsx)(?:\?|$)/, async (route) => {
+    requests++;
+    await withheld;
+    await route.abort("connectionfailed");
+  }, { times: 1 });
+  try {
+    await page.goto("/");
+    await page.getByLabel("Tu nombre en la partida").fill("Mar");
+    expect(requests).toBe(0);
+    await page.getByRole("button", { name: "Crear nueva partida" }).click();
+    await expect(page.getByTestId("ws-status")).toHaveText("En vivo");
+    const roomUrl = page.url();
+    await expect.poll(() => requests).toBe(1);
+    await page.getByTestId("start-game-btn").click();
+    await page.getByTestId("confirm-action").click();
+    await expect(page.getByText("Preparando el tablero…")).toBeVisible();
+    unblock();
+    await expect(page.getByRole("alert")).toHaveText("No se ha podido cargar el tablero.");
+    await page.getByRole("button", { name: "Volver a cargar" }).click();
+    await expect(page.getByTestId("board-screen")).toBeVisible();
+    await expect(page).toHaveURL(roomUrl);
+    await expect(page.getByTestId("game-player-Mar")).toBeVisible();
+    await expect(page.locator("[data-legal-vertex]").first()).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    unblock();
+  }
+});
+
 test("holds the lobby controls still while each optional note fades in", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/");
