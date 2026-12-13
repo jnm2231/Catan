@@ -37,9 +37,19 @@ test("plays development cards with real bank supply and keeps the deck private",
       for (const resource of ["wool", "grain", "ore"] as const) {
         if (!host.view().myResources[resource]) await grant(host, resource, 6);
       }
+      if (!count) await page.emulateMedia({ reducedMotion: "no-preference" });
       await page.getByTestId("open-build-btn").tap();
       await page.getByTestId("buy-dev-card-btn").tap();
       await expect.poll(() => host.view().myDevCards.length).toBe(count + 1);
+      if (!count) {
+        const back = page.locator("[data-animation-card]");
+        await expect(back).toBeAttached();
+        await expect(back.locator("svg")).toHaveCount(1);
+        await expect(back).toHaveText("");
+        await expect(guest.page.locator("[data-animation-card]")).toHaveCount(0);
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await expect(back).toHaveCount(0);
+      }
     }
     expect(guest.view().myDevCards).toHaveLength(0);
     expect(desktop.view().myDevCards).toHaveLength(0);

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { getAnimationMode, setAnimationMode, type AnimationMode } from "../lib/animation-prefs.js";
+import { getAnimationMode, setAnimationMode, systemPrefersStillness, type AnimationMode } from "../lib/animation-prefs.js";
 import { getHudScale, setHudScale, type HudScalePreset } from "../lib/hud-prefs.js";
 import { isSoundEnabled, setSoundEnabled } from "../lib/sound.js";
 import { Dialog } from "./Dialog.js";
@@ -7,6 +7,7 @@ import { LineIcon } from "./icons/LineIcon.js";
 
 export function usePreferences() {
   const [mode, setMode] = useState(getAnimationMode);
+  const [systemReduced, setSystemReduced] = useState(systemPrefersStillness);
   const [scale, setScale] = useState(getHudScale);
   const [sound, setSound] = useState(isSoundEnabled);
 
@@ -16,13 +17,16 @@ export function usePreferences() {
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const change = () => setMode(getAnimationMode());
+    const change = () => {
+      setSystemReduced(media.matches);
+      setMode(getAnimationMode());
+    };
     media.addEventListener("change", change);
     return () => media.removeEventListener("change", change);
   }, []);
 
   return {
-    mode, scale, sound,
+    mode, scale, sound, systemReduced,
     changeMode: (next: AnimationMode) => { setAnimationMode(next); setMode(next); },
     changeScale: (next: HudScalePreset) => { setHudScale(next); setScale(next); },
     toggleSound: () => { setSoundEnabled(!sound); setSound(!sound); },
@@ -62,9 +66,11 @@ export function Preferences({ value, onClose, children }: {
         <div className="choice-row">
           {modes.map(([id, label]) => (
             <button key={id} type="button" data-testid={`anim-mode-${id}`}
+              disabled={value.systemReduced && id === "full"}
               aria-pressed={id === value.mode} onClick={() => value.changeMode(id)}>{label}</button>
           ))}
         </div>
+        {value.systemReduced && <p className="motion-note">El sistema tiene activado el movimiento reducido.</p>}
       </fieldset>
       <fieldset>
         <legend>Tamaño de la interfaz</legend>

@@ -87,8 +87,6 @@ describe("board award cards", () => {
             flightMs: 700,
           },
         ],
-        onArrive: () => {},
-        onDone: () => {},
       }),
     );
     expect(animHtml).toContain("¡Obtienes Gran Ruta!");

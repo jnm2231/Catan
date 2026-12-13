@@ -49,7 +49,7 @@ export function Turn({ view, mode, dice, disabled, roll, history }: {
   const before = view.phase === "PRE_ROLL";
   const latest = view.events.at(-1);
   const rollNow = view.lastRoll?.turnNumber === view.turnNumber ? view.lastRoll : null;
-  const faces = <DiceAnimation lastRoll={rollNow} diceAnim={dice}/>;
+  const faces = <DiceAnimation key={view.turnNumber} lastRoll={rollNow} diceAnim={dice}/>;
   return (
     <section className="game-turn-readout" data-testid="turn-controls" data-own={own} data-setup={setup}>
       <div className="turn-title" data-testid="turn-banner" aria-live="polite">
@@ -72,7 +72,7 @@ export function Turn({ view, mode, dice, disabled, roll, history }: {
           data-roll-trigger="">{faces}</button>
       ) : <div className="dice-stage">{faces}</div>}
       {!setup && <button type="button" className="turn-event" onClick={history} aria-label="Ver el historial de la partida">
-        <span key={latest?.id} aria-live="polite"><LatestPlay view={view}/></span>
+        <span key={latest?.id} aria-live="polite">{dice ? "Tirando…" : <LatestPlay view={view}/>}</span>
         <LineIcon kind="next" size={15}/>
       </button>}
     </section>

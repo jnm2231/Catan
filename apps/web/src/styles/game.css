@@ -245,7 +245,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  animation: rise .2s var(--ease-out);
 }
 .turn-instruction { color: var(--mist); font-size: .92em; }
 .game-turn-readout[data-own=true] .turn-instruction { color: var(--paper); }

@@ -20,7 +20,13 @@
 }
 .is-mobile-hud .game-wordmark { font-size: 1.5em; }
 .is-mobile-hud .table-status { min-width: 0; }
-.is-mobile-hud .table-status span { display: none; }
+.is-mobile-hud .table-status span:not(.sr-only) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .is-mobile-hud .table-tools { gap: .45em; }
 .is-mobile-hud .table-tools button {
   min-height: 44px;

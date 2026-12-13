@@ -236,6 +236,7 @@ test.describe("Bots experimentales", () => {
       await page.getByTestId("start-game-btn").click();
       await page.setViewportSize({ width: 1366, height: 768 });
       await expect(page.getByTestId("board-screen")).toBeVisible();
+      await expect(page.getByTestId("board-screen")).toHaveAttribute("data-pace", seen.room.config.botPace);
       await seen.send({ type: "LOBBY_SET_BOTS", count: 0 });
       await expect(page.getByTestId("error-banner")).toContainText("sala de espera");
       expect(seen.room.players.filter((player) => player.isBot)).toHaveLength(3);

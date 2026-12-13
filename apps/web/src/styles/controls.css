@@ -220,7 +220,9 @@
   font-weight: 600;
   border-radius: 4px;
 }
-.choice-row button:hover { border-color: var(--paper); }
+.choice-row button:enabled:hover { border-color: var(--paper); }
+.choice-row button:disabled { color: var(--mist); opacity: .7; }
+.preferences .motion-note { margin-top: 6px; color: var(--mist); font-size: .82rem; }
 .choice-row button[aria-pressed=true] {
   color: var(--ink);
   background: var(--paper);

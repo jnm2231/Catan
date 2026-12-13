@@ -18,6 +18,7 @@ export function GameHeader({ roomCode, preview, offline, pending, selected, open
         <span className="table-status" data-testid="ws-status" data-offline={offline}
           data-pending={pending} role="status" title={offline ? "Reconectando…" : pending ? "Enviando…" : "En vivo"}>
           <span>{offline ? "Reconectando…" : "En vivo"}</span>
+          {pending && !offline && <span className="sr-only">Enviando jugada</span>}
         </span>
       </div>
       <nav className="table-tools" aria-label="Menú de partida">

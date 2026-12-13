@@ -77,7 +77,8 @@ export function BoardScreen({ room, view, leave }: {
     (!offer.toPlayerId || offer.toPlayerId === viewerPlayerId) && !offer.declinedBy.includes(viewerPlayerId) ? offer.id : null;
   const activeOfferBot = offer && room.players.some((p) => p.isBot && p.playerId === offer.fromPlayerId);
   const island = useMemo(() => projectIsland(board.hexes, board.ports), [board.hexes, board.ports]);
-  const anim = useAnimationManager(view, preferences.mode, bridge);
+  const pace = room.players.some((player) => player.isBot) ? room.config.botPace : "normal";
+  const anim = useAnimationManager(view, preferences.mode, bridge, pace, !offline, preferences.sound, preferences.scale);
   const placement = usePlacement(view, mode, !disabled, send, build);
   const close = useCallback(() => open(null), []);
   const profile = panel && typeof panel === "object" && panel.kind === "profile"
@@ -108,9 +109,12 @@ export function BoardScreen({ room, view, leave }: {
 
   return (
     <div className={"board-page" + (mobile ? " is-mobile-hud" : "")} data-testid="board-screen"
-      data-hud-scale={preferences.scale} data-many={view.players.length > 4}
+      data-pace={pace} data-hud-scale={preferences.scale} data-many={view.players.length > 4}
       data-awards={Boolean(view.longestRoadHolderId || view.largestArmyHolderId)}
-      style={{ "--hud-scale": HUD_SCALE_VALUES[preferences.scale] } as CSSProperties}
+      style={{
+        "--hud-scale": HUD_SCALE_VALUES[preferences.scale],
+        "--piece-ms": anim.placedPieces ? anim.placedPieces.durationMs + "ms" : undefined,
+      } as CSSProperties}
       onClickCapture={guardRoll} onKeyDown={keydown}>
       <div className="board-stage-wrapper" ref={zone} data-testid="board-drop-zone">
         <HexBoard board={board} gameView={view} island={island} selection={selection} onSelect={select}
@@ -188,11 +192,7 @@ export function BoardScreen({ room, view, leave }: {
       {finished && !resultsHidden && !panel && <Results view={view} host={host}
         close={() => hideResults(true)} lobby={() => open("lobby")} leave={() => open("leave")}/>}
 
-      <AnimationManager
-        flights={anim.flights} cardDraws={anim.cardDraws} awardGrants={anim.awardGrants}
-        onFlightArrive={anim.onFlightArrive} onFlightDone={anim.onFlightDone}
-        onCardDrawDone={anim.onCardDrawDone} onAwardArrive={anim.onAwardArrive} onAwardDone={anim.onAwardDone}
-      />
+      <AnimationManager flights={anim.flights} cardDraws={anim.cardDraws} awardGrants={anim.awardGrants}/>
     </div>
   );
 }

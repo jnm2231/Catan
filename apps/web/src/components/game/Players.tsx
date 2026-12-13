@@ -58,7 +58,7 @@ export function Players({ view, room, anim, inspect }: {
                 pendingAwardKinds={anim.pendingAwardsByPlayer[p.playerId]}
                 recentlyLandedKinds={anim.recentlyLandedAwardsByPlayer[p.playerId]}/>
               {anim.vpPopups.filter((vp) => vp.playerId === p.playerId).map((vp) => (
-                <span key={vp.id} className="vp-popup-badge" aria-hidden="true">+{vp.delta} PV</span>
+                <span key={vp.id} className="vp-popup-badge" aria-hidden="true">+{vp.delta} PV{vp.isLocalHidden && " oculto"}</span>
               ))}
             </article>
           );

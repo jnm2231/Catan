@@ -1,6 +1,5 @@
 import type { ResourceType } from "@catan/engine";
 import type {
-  PlayerColor,
   PlayerViewDto,
   ProductionRecordDto,
 } from "@catan/protocol";
@@ -12,27 +11,8 @@ import type {
   SnapshotDiffResult,
 } from "./animation-types.js";
 
-function asPlayerColor(value: string): PlayerColor {
-  switch (value) {
-    case "terracotta":
-    case "navy":
-    case "gold":
-    case "forest":
-    case "plum":
-    case "teal":
-      return value;
-    default:
-      return "terracotta";
-  }
-}
-
-const RESOURCES: readonly ResourceType[] = [
-  "lumber",
-  "brick",
-  "wool",
-  "grain",
-  "ore",
-];
+import { asPlayerColor } from "../lib/player-colors.js";
+import { RESOURCES } from "../lib/resources.js";
 
 export function easeInOutCubic(t: number): number {
   const clamped = Math.max(0, Math.min(1, t));
@@ -70,10 +50,7 @@ export function computeArcControlPoint(
   };
 }
 
-/**
- * Expands authoritative per-hex production records into individual flying icon units.
- * Settlement = 1 unit, City = 2 staggered units, 0 units if payouts are empty.
- */
+/** Merge repeated awards of the same material for a seat, keeping a real source hex. */
 export function buildResourceFlightPlans(
   revision: number,
   production: readonly ProductionRecordDto[],
@@ -81,81 +58,52 @@ export function buildResourceFlightPlans(
   timings: AnimationTimings,
   baseDelayMs = 0,
 ): readonly PlannedFlightUnit[] {
-  if (timings.mode === "off" || timings.flightMs <= 0 || production.length === 0) {
-    return [];
-  }
-
-  const plans: PlannedFlightUnit[] = [];
-  const curvePattern = [-18, 16, -28, 26, 0];
-  let hexIndex = 0;
-
+  if (!timings.flightMs) return [];
+  const groups = new Map<string, { playerId: string; record: ProductionRecordDto; quantity: number }>();
   for (const record of production) {
-    const entries = Object.entries(record.payouts);
-    if (entries.length === 0) {
-      continue;
-    }
-
-    const hexDelay = baseDelayMs + hexIndex * timings.staggerHexMs;
-    hexIndex += 1;
-
-    // Sort viewer first so local hand flights feel crisp alongside opponents
-    entries.sort(([idA], [idB]) => {
-      if (idA === viewerPlayerId) return -1;
-      if (idB === viewerPlayerId) return 1;
-      return idA.localeCompare(idB);
-    });
-
-    const totalInHex = entries.reduce(
-      (sum, [, qty]) => sum + Math.max(0, Math.floor(qty)),
-      0,
-    );
-    let hexUnitIndex = 0;
-
-    for (const [playerId, qty] of entries) {
-      const count = Math.max(0, Math.floor(qty));
-      for (let i = 0; i < count; i += 1) {
-        const patternIdx = (plans.length + i) % curvePattern.length;
-        const curveOffsetPx = curvePattern[patternIdx] ?? 0;
-        const hoverOffsetX =
-          totalInHex > 1
-            ? Math.round((hexUnitIndex - (totalInHex - 1) / 2) * 26)
-            : 0;
-        hexUnitIndex += 1;
-        plans.push({
-          id: `flight-${revision}-${record.hexId}-${playerId}-${i}`,
-          hexId: record.hexId,
-          resource: record.resource,
-          playerId,
-          isViewer: playerId === viewerPlayerId,
-          delayMs: hexDelay + i * timings.staggerUnitMs,
-          holdMs: timings.resourceHoldMs,
-          durationMs: timings.flightMs,
-          hoverOffsetX,
-          hoverOffsetY: -16,
-          curveOffsetPx,
-        });
-      }
+    for (const [playerId, amount] of Object.entries(record.payouts)) {
+      if (amount <= 0) continue;
+      const key = record.resource + ":" + playerId;
+      const group = groups.get(key);
+      if (group) group.quantity += amount;
+      else groups.set(key, { playerId, record, quantity: amount });
     }
   }
 
-  return plans;
+  const counts = new Map<string, number>();
+  for (const { record } of groups.values()) counts.set(record.hexId, (counts.get(record.hexId) ?? 0) + 1);
+  const offsets = new Map<string, number>();
+  return [...groups.values()]
+    .sort((a, b) => Number(b.playerId === viewerPlayerId) - Number(a.playerId === viewerPlayerId))
+    .map(({ playerId, record: { hexId, resource }, quantity }, index) => {
+      const row = offsets.get(hexId) ?? 0;
+      offsets.set(hexId, row + 1);
+      const slot = row - (counts.get(hexId)! - 1) / 2;
+      return {
+        id: `flight-${revision}-${resource}-${playerId}`, hexId, resource, playerId, quantity,
+        isViewer: playerId === viewerPlayerId,
+        delayMs: baseDelayMs + Math.min(index, 3) * timings.staggerMs,
+        holdMs: timings.resourceHoldMs,
+        durationMs: timings.flightMs,
+        hoverOffsetX: slot * 35, hoverOffsetY: -18,
+        curveOffsetPx: slot * 25,
+      };
+    });
 }
 
 /**
  * Pure diff between two authoritative PlayerView snapshots.
- * Returns null if `prev` is null (initial mount/reconnect -> no replay)
- * or if `next.revision <= prev.revision` (duplicate or stale snapshot).
+ * Reconnects, missing revisions and viewer changes establish a fresh baseline.
  */
 export function diffGameSnapshots(
   prev: PlayerViewDto | null,
   next: PlayerViewDto,
 ): SnapshotDiffResult | null {
-  if (!prev || next.revision <= prev.revision) {
+  if (!prev || next.viewerPlayerId !== prev.viewerPlayerId || next.revision !== prev.revision + 1) {
     return null;
   }
 
-  const prevEventIds = new Set(prev.events.map((e) => e.id));
-  const newEvents = next.events.filter((e) => !prevEventIds.has(e.id));
+  const newEvents = next.events.filter((event) => event.revision === next.revision);
 
   const rolledNewDice =
     newEvents.some((e) => e.type === "DICE_ROLLED") && next.lastRoll !== null;
@@ -195,7 +143,7 @@ export function diffGameSnapshots(
       (viewerProduced[stolenRecord.resource] ?? 0) + 1;
   }
 
-  for (const res of RESOURCES) {
+  for (const { key: res } of RESOURCES) {
     const delta =
       next.myResources[res] -
       prev.myResources[res] -

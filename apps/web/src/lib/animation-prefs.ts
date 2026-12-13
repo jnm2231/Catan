@@ -1,42 +1,24 @@
+import { BOT_PACE_SCALE, type BotPace } from "@catan/protocol";
+
 export type AnimationMode = "full" | "reduced" | "off";
+export type AnimationTimings = ReturnType<typeof getAnimationTimings>;
 
 const ANIMATION_PREF_KEY = "hexia:animation-mode";
 
-export interface AnimationTimings {
-  readonly mode: AnimationMode;
-  readonly diceMs: number;
-  readonly resourceHoldMs: number;
-  readonly flightMs: number;
-  readonly staggerHexMs: number;
-  readonly staggerUnitMs: number;
-  readonly robberMs: number;
-  readonly cardDrawMs: number;
-  readonly pieceMs: number;
-  readonly vpPopupMs: number;
-  readonly awardEnterMs: number;
-  readonly awardHoldMs: number;
-  readonly awardFlightMs: number;
+export function systemPrefersStillness() {
+  return typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 }
 
 export function getAnimationMode(): AnimationMode {
-  if (typeof window === "undefined") {
-    return "full";
-  }
+  if (typeof window === "undefined") return "full";
+  const reduced = systemPrefersStillness();
   try {
     const raw = window.localStorage.getItem(ANIMATION_PREF_KEY);
-    if (raw === "full" || raw === "reduced" || raw === "off") {
-      return raw;
-    }
-    if (
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return "reduced";
-    }
+    if (raw === "off" || raw === "reduced") return raw;
   } catch {
-    // Ignore storage / matchMedia errors
+    // System preferences also apply when storage is unavailable.
   }
-  return "full";
+  return reduced ? "reduced" : "full";
 }
 
 export function setAnimationMode(mode: AnimationMode): void {
@@ -50,56 +32,26 @@ export function setAnimationMode(mode: AnimationMode): void {
   }
 }
 
-export function getAnimationTimings(mode: AnimationMode): AnimationTimings {
-  if (mode === "off") {
-    return {
-      mode,
-      diceMs: 0,
-      resourceHoldMs: 0,
-      flightMs: 0,
-      staggerHexMs: 0,
-      staggerUnitMs: 0,
-      robberMs: 0,
-      cardDrawMs: 0,
-      pieceMs: 0,
-      vpPopupMs: 0,
-      awardEnterMs: 0,
-      awardHoldMs: 0,
-      awardFlightMs: 0,
-    };
-  }
-
-  if (mode === "reduced") {
-    return {
-      mode,
-      diceMs: 240,
-      resourceHoldMs: 240,
-      flightMs: 360,
-      staggerHexMs: 45,
-      staggerUnitMs: 80,
-      robberMs: 220,
-      cardDrawMs: 220,
-      pieceMs: 200,
-      vpPopupMs: 700,
-      awardEnterMs: 150,
-      awardHoldMs: 520,
-      awardFlightMs: 360,
-    };
-  }
-
+/**
+ * Hold times leave a reading interval before the next bot action.
+ * A calm game stretches that pause more than the movement itself.
+ */
+export function getAnimationTimings(mode: AnimationMode, pace: BotPace = "normal") {
+  const scale = mode === "full" ? BOT_PACE_SCALE[pace] : 0;
+  const motion = (ms: number) => Math.round(ms * Math.min(scale, 1.16));
+  const read = (ms: number) => Math.round(ms * scale);
   return {
     mode,
-    diceMs: 740,
-    resourceHoldMs: 620,
-    flightMs: 820,
-    staggerHexMs: 110,
-    staggerUnitMs: 180,
-    robberMs: 420,
-    cardDrawMs: 420,
-    pieceMs: 340,
-    vpPopupMs: 1100,
-    awardEnterMs: 280,
-    awardHoldMs: 1100,
-    awardFlightMs: 700,
+    diceMs: motion(560),
+    resourceHoldMs: read(300),
+    flightMs: motion(500),
+    staggerMs: motion(55),
+    robberMs: motion(440),
+    cardDrawMs: motion(460),
+    pieceMs: motion(380),
+    feedbackMs: mode === "reduced" ? 850 : read(730),
+    awardEnterMs: motion(240),
+    awardHoldMs: read(980),
+    awardFlightMs: motion(450),
   };
 }
