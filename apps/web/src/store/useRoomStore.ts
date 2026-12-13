@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { reuseBoardGeometry } from "./board-geometry.js";
 import {
   type ClientWsMessage,
   type GameActionDto,
@@ -135,7 +136,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
         switch (msg.type) {
           case "WELCOME":
           case "ROOM_SNAPSHOT": {
-            const { session: currentSession, room, pendingActionId } = get();
+            const { session: currentSession, room, pendingActionId, gameView: previous, configDraft: draft } = get();
             if (!currentSession || msg.room.roomCode !== currentSession.roomCode ||
                 msg.revision !== msg.room.revision || (room && room.revision > msg.revision) ||
                 (msg.type === "WELCOME" && msg.playerId !== currentSession.playerId) ||
@@ -149,14 +150,18 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
                 saveRoomSession(updatedSession);
               }
             }
-            const draft = get().configDraft;
+            const next = msg.gameView;
+            const gameView = next && previous && room?.roomCode === msg.room.roomCode &&
+              previous.viewerPlayerId === next.viewerPlayerId
+              ? { ...next, board: reuseBoardGeometry(previous.board, next.board) }
+              : next;
             const awaitingConfig = draft && msg.type === "ROOM_SNAPSHOT" && msg.room.status === "LOBBY" &&
               msg.room.hostPlayerId === currentSession.playerId &&
               JSON.stringify(draft) !== JSON.stringify(msg.room.config);
             set({
               room: msg.room,
               configDraft: awaitingConfig ? draft : null,
-              gameView: msg.gameView ?? null,
+              gameView,
               pendingActionId: msg.type === "WELCOME" || msg.acceptedActionId === pendingActionId || !msg.gameView
                 ? null : pendingActionId,
               session: updatedSession,
