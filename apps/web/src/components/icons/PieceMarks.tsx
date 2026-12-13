@@ -1,0 +1,33 @@
+/** World-space artwork, centered on the vertex where the piece is built. */
+export function TownMark({ city = false, color }: { city?: boolean; color: string }) {
+  const shape = city
+    ? "M-17 11V-2l5-6h5v-9l7-8 7 8v9h5l5 6v13Z"
+    : "M-11 10V-2L0-13 11-2v12Z";
+  return (
+    <g strokeLinejoin="round" fill="#222e32" aria-hidden="true">
+      <path d={shape} fill="#fff6df" stroke="#fff6df" strokeWidth="4.6" />
+      <path d={shape} fill={color} stroke="#222e32" strokeWidth="1.7" />
+      {city ? <>
+        <path d="M-16-2l4.6-5.3H-6V-2ZM16-2l-4.6-5.3H6V-2Z" opacity=".32"/>
+        <path d="M-6 10V-16H6V10" fill={color} stroke="#222e32" strokeWidth="1.45" />
+        <path d="M-2-9v-2a2 2 0 0 1 4 0v2a2 2 0 0 1-4 0ZM-3.5 11V4a3.5 3.5 0 0 1 7 0v7Z"/>
+        <path d="M-13 2h3.5v4.7H-13ZM9.5 2H13v4.7H9.5Z" fill="#fff6df"/>
+      </> : <>
+        <path d="M-9-2 0-11 9-2" stroke="#fff4cc" strokeOpacity=".62" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+        <path d="M-2.6 10V3q0-1 1-1h3.2q1 0 1 1v7Z"/>
+      </>}
+    </g>
+  );
+}
+
+export function RobberMark() {
+  return (
+    <g fill="#23313b" stroke="#fff6df" strokeWidth="1.4">
+      <ellipse cx="0" cy="18" rx="14" ry="3.5" fill="#132626" stroke="none" opacity=".22"/>
+      <path d="M-13 15C-12 8-5 5-5-5H5C5 6 11 7 13 15Z"/>
+      <circle cy="-12" r="8.5"/>
+      <path d="M-7.5-4.5h15" stroke="#e7b961" strokeLinecap="round" strokeWidth="2.6"/>
+      <rect x="-14" y="13" width="28" height="5" rx="2"/>
+    </g>
+  );
+}

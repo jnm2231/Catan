@@ -5,7 +5,7 @@ import {
   parseHexId,
   parseVertexId,
 } from "./axial.js";
-import { buildBoardTopology, getPerimeterSeaCoords } from "./topology.js";
+import { buildBoardTopology, getCoastlines, getPerimeterSeaCoords } from "./topology.js";
 
 function makeRadiusCoords(radius: number): AxialCoord[] {
   const coords: AxialCoord[] = [];
@@ -109,5 +109,22 @@ describe("@catan/geometry board topology", () => {
 
     const sea = getPerimeterSeaCoords(islands);
     expect(sea.length).toBeGreaterThan(10);
+  });
+});
+
+describe("getCoastlines", () => {
+  it("orders each outer edge once without joining separate land patches", () => {
+    const topology = buildBoardTopology([...makeRadiusCoords(2), { q: 7, r: 0 }]);
+    const contours = getCoastlines(topology);
+    expect(contours.map(({ edges }) => edges.length)).toEqual([30, 6]);
+    for (const { edges, vertices } of contours) {
+      expect(new Set(vertices).size).toBe(edges.length);
+      edges.forEach((edge, i) => {
+        expect(topology.edgeToHexes[edge]).toHaveLength(1);
+        expect(topology.edgeToVertices[edge]).toEqual(expect.arrayContaining([
+          vertices[i], vertices[(i + 1) % vertices.length],
+        ]));
+      });
+    }
   });
 });

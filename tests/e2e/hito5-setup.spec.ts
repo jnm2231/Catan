@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expectEvent } from "./match.js";
 
 async function placeNextSetupTurn(page: Page, preferredVertexId?: string) {
   if (preferredVertexId) {
@@ -66,6 +67,18 @@ test.describe("Hito 5 — Estado de partida y colocación inicial", () => {
       await expect(pageB.locator('[data-legal-vertex="true"]')).toHaveCount(0);
       await expect(pageC.locator('[data-legal-vertex="true"]')).toHaveCount(0);
 
+      // Salir del tablero conserva la identidad y no altera los turnos.
+      await pageA.getByTestId("settings-toggle-btn").click();
+      await pageA.getByTestId("leave-game").click();
+      await expect(pageA.getByRole("dialog")).toContainText("Tu plaza se conserva");
+      await pageA.getByTestId("confirm-action").click();
+      await pageA.waitForURL("/");
+      await expect(pageB.getByTestId("turn-banner")).toContainText("Alicia");
+      await expect(pageA.getByTestId("resume-room")).toContainText(roomCode);
+      await pageA.getByTestId("resume-room").click();
+      await expect(pageA.getByTestId("ws-status")).toHaveText("En vivo");
+      await expect(pageA.locator('[data-legal-vertex="true"]')).toHaveCount(54);
+
       // 3. El servidor rechaza jugada fuera de turno enviada por Bruno
       const brunoSessionRaw = await pageB.evaluate(
         (code) => window.localStorage.getItem(`hexia:session:${code}`),
@@ -95,13 +108,14 @@ test.describe("Hito 5 — Estado de partida y colocación inicial", () => {
               const msg = JSON.parse(ev.data) as {
                 type: string;
                 code?: string;
+                revision: number;
               };
               if (msg.type === "WELCOME") {
                 ws.send(
                   JSON.stringify({
                     type: "GAME_ACTION",
                     actionId: "illegal-turn-action-1",
-                    expectedRevision: 1,
+                    expectedRevision: msg.revision,
                     action: {
                       type: "PLACE_INITIAL_SETTLEMENT",
                       vertexId: "V:0,0:N",
@@ -173,10 +187,8 @@ test.describe("Hito 5 — Estado de partida y colocación inicial", () => {
       // 6. Transición automática a Turno 1 (PRE_ROLL) en los 3 navegadores
       for (const page of [pageA, pageB, pageC]) {
         await expect(page.getByTestId("turn-controls")).toContainText("Turno 1");
-        await expect(page.getByTestId("turn-banner")).toContainText("Tirar dados");
-        await expect(page.getByTestId("action-log")).toContainText(
-          "Colocación inicial completada",
-        );
+        await expect(page.getByTestId("turn-banner")).toContainText(page === pageA ? "Tirar dados" : "Va a tirar los dados");
+        await expectEvent(page, "Colocación inicial completada");
         await expect(page.locator("[data-piece-settlement]")).toHaveCount(6);
         await expect(page.locator("[data-piece-road]")).toHaveCount(6);
         await expect(page.locator('[data-legal-vertex="true"]')).toHaveCount(0);
@@ -192,15 +204,14 @@ test.describe("Hito 5 — Estado de partida y colocación inicial", () => {
         );
       }
 
-      await expect(pageA.getByTestId("action-log")).toContainText(
-        "recursos iniciales",
-      );
+      await expectEvent(pageA, "recursos iniciales");
 
       // 7. Recarga de Bruno conserva piezas, PV y recursos iniciales
       await pageB.reload();
       await expect(pageB.getByTestId("turn-controls")).toContainText("Turno 1");
       await expect(pageB.locator("[data-piece-settlement]")).toHaveCount(6);
       await expect(pageB.locator("[data-piece-road]")).toHaveCount(6);
+      await pageB.getByTestId("open-build-btn").click();
       await expect(
         pageB.getByTestId("build-settlement-btn").locator(".cost-action-supply"),
       ).toHaveText("3");

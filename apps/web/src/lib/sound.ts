@@ -117,7 +117,12 @@ function playWoodKnock(delaySec: number, pitchHz: number, peak: number): void {
 /**
  * Decelerating multi-knock dice tumble resembling wooden dice landing on a table.
  */
-export function playDiceSound(): void {
+export function playDiceSound(diceMs = 560): void {
+  if (!diceMs) {
+    playWoodKnock(0, 330, .07);
+    return;
+  }
+  const scale = diceMs / 560;
   const hits: readonly { delay: number; pitch: number; peak: number }[] = [
     { delay: 0.0, pitch: 260, peak: 0.08 },
     { delay: 0.055, pitch: 310, peak: 0.085 },
@@ -127,9 +132,9 @@ export function playDiceSound(): void {
     { delay: 0.4, pitch: 375, peak: 0.055 },
   ];
   for (const hit of hits) {
-    playWoodKnock(hit.delay, hit.pitch, hit.peak);
+    playWoodKnock(hit.delay * scale, hit.pitch, hit.peak);
   }
-  playTone(540, 0.09, "sine", 0.045, 0.52);
+  playTone(540, 0.09, "sine", 0.045, 0.52 * scale);
 }
 
 export function playResourceTickSound(): void {

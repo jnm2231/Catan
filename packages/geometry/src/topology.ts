@@ -166,3 +166,27 @@ export function getPerimeterSeaCoords(
 
   return seaCoords;
 }
+
+/** Each edge has one incident land cell. Edges[i] runs from vertices[i] to the next vertex.
+ * Preserve insertion order: the first edge and its orientation determine seeded port positions.
+ */
+export function getCoastlines(topology: BoardTopology) {
+  const remaining = new Set(topology.edgeIds.filter((edge) => topology.edgeToHexes[edge]?.length === 1));
+  const loops: { edges: EdgeId[]; vertices: VertexId[] }[] = [];
+  for (const first of remaining) {
+    const edges: EdgeId[] = [];
+    const vertices: VertexId[] = [];
+    let vertex = topology.edgeToVertices[first]![0];
+    let edge: EdgeId | undefined = first;
+    while (edge) {
+      remaining.delete(edge);
+      edges.push(edge);
+      vertices.push(vertex);
+      const ends: readonly [VertexId, VertexId] = topology.edgeToVertices[edge]!;
+      vertex = ends[0] === vertex ? ends[1] : ends[0];
+      edge = topology.vertexToEdges[vertex]?.find((next) => remaining.has(next));
+    }
+    loops.push({ edges, vertices });
+  }
+  return loops;
+}

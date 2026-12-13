@@ -1,7 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { buildBoardTopology } from "../../packages/geometry/src/index.js";
-import type { PlayerViewDto } from "../../packages/protocol/src/game.js";
-import type { ClientWsMessage } from "../../packages/protocol/src/lobby.js";
+import { watchRoom, type ObservedRoom } from "./watch-room.js";
 import type { RoomInfo } from "../../packages/protocol/src/rooms.js";
 
 const PREVIEW = process.env.HEXIA_E2E_PREVIEW === "1";
@@ -9,56 +8,6 @@ const RESOURCES = ["lumber", "brick", "wool", "grain", "ore"] as const;
 const LAND_TO_RESOURCE = {
   forest: "lumber", hills: "brick", pasture: "wool", fields: "grain", mountains: "ore",
 } as const;
-
-async function watchRoom(page: Page) {
-  let room: RoomInfo | undefined;
-  const views: PlayerViewDto[] = [];
-  const snapshots: PlayerViewDto[] = [];
-  page.on("websocket", (socket) => {
-    socket.on("framereceived", ({ payload }) => {
-      if (typeof payload !== "string" || payload === "pong") return;
-      const packet = JSON.parse(payload) as { room?: RoomInfo; gameView?: PlayerViewDto };
-      if (packet.room) room = packet.room;
-      if (packet.gameView) {
-        views.push(packet.gameView);
-        if (packet.gameView.phase === "SETUP_REVERSE") snapshots.push(packet.gameView);
-      }
-    });
-  });
-  await page.addInitScript(() => {
-    const send = WebSocket.prototype.send;
-    WebSocket.prototype.send = function (data: Parameters<WebSocket["send"]>[0]) {
-      if (this.url.includes("/ws/rooms/")) {
-        (window as unknown as { hexiaTestSocket: WebSocket }).hexiaTestSocket = this;
-      }
-      return send.call(this, data);
-    };
-  });
-
-  return {
-    get room() {
-      if (!room) throw new Error("Room snapshot missing");
-      return room;
-    },
-    get view() {
-      const value = views.at(-1);
-      if (!value) throw new Error("Game snapshot missing");
-      return value;
-    },
-    get initialReverse() {
-      const value = snapshots[0];
-      if (!value) throw new Error("Missing second placement round");
-      return value;
-    },
-    async send(message: ClientWsMessage) {
-      await page.evaluate((data) => {
-        (window as unknown as { hexiaTestSocket: WebSocket }).hexiaTestSocket.send(JSON.stringify(data));
-      }, message);
-    },
-  };
-}
-
-type ObservedRoom = Awaited<ReturnType<typeof watchRoom>>;
 
 async function makeRoom(browser: Browser, capacity: string, isMobile = false) {
   const context = await browser.newContext({
@@ -94,9 +43,9 @@ async function joinLobby(page: Page, url: string) {
 }
 
 async function placeHumanSetup(page: Page) {
-  await page.locator('[data-legal-vertex="true"]').first().click({ force: true });
+  await page.locator('[data-legal-vertex="true"]').first().click();
   await expect(page.locator('[data-legal-edge="true"]').first()).toBeAttached();
-  await page.locator('[data-legal-edge="true"]').first().click({ force: true });
+  await page.locator('[data-legal-edge="true"]').first().click();
 }
 
 async function discardAsHuman(page: Page, seen: ObservedRoom) {
@@ -175,9 +124,10 @@ async function offerToBot(page: Page, seen: ObservedRoom) {
       await preview.getByLabel("Cantidad").fill("7");
       await preview.getByRole("button", { name: "Añadir a mi mano" }).click();
       await expect.poll(() => seen.view.myResources[give]).toBe(before + 7);
-      await page.getByTestId("devtools-toggle-btn").click();
+      await preview.getByRole("button", { name: "Cerrar" }).click();
     }
 
+    await page.getByTestId("game-player-" + player.name).getByRole("button").click();
     await page.getByTestId("trade-player-" + player.name).click();
     for (let index = 0; index < 7; index += 1) await page.getByTestId("trade-offer-plus-" + give).click();
     await page.getByTestId("trade-request-plus-" + resource).click();
@@ -221,6 +171,10 @@ test.describe("Bots experimentales", () => {
       await expect(page.getByTestId("error-banner")).toContainText("al menos 3");
       await setBots(page, seen, 0);
       await setBots(page, seen, 3);
+      const pace = page.getByLabel("Ritmo de los bots");
+      await expect(pace).toHaveValue("normal");
+      await pace.selectOption("fast");
+      await expect.poll(() => seen.room.config.botPace).toBe("fast");
       await selector.scrollIntoViewIfNeeded();
       await capture(page, "02-bots-lobby-horizontal");
       expect(new Set(seen.room.players.map((player) => player.name)).size).toBe(4);
@@ -231,8 +185,9 @@ test.describe("Bots experimentales", () => {
       await page.getByTestId("start-game-btn").click();
       await page.setViewportSize({ width: 1366, height: 768 });
       await expect(page.getByTestId("board-screen")).toBeVisible();
+      await expect(page.getByTestId("board-screen")).toHaveAttribute("data-pace", seen.room.config.botPace);
       await seen.send({ type: "LOBBY_SET_BOTS", count: 0 });
-      await expect(page.getByTestId("error-banner")).toContainText("lobby experimental");
+      await expect(page.getByTestId("error-banner")).toContainText("sala de espera");
       expect(seen.room.players.filter((player) => player.isBot)).toHaveLength(3);
       await page.getByTestId("error-banner").getByRole("button", { name: "Cerrar aviso" }).click();
 
@@ -271,6 +226,73 @@ test.describe("Bots experimentales", () => {
     }
   });
 
+  test("mantiene el selector bajo el dedo al añadir y quitar plazas", async ({ browser }) => {
+    const { context, page, seen } = await makeRoom(browser, "6", true);
+    try {
+      const selector = page.getByLabel("Cantidad de bots");
+      const pace = page.getByLabel("Ritmo de los bots");
+      await expect(pace).toBeDisabled();
+      await selector.scrollIntoViewIfNeeded();
+      await selector.focus();
+      const position = await selector.boundingBox();
+      const movements = await page.evaluateHandle(() => {
+        const snapshots: string[][] = [];
+        const list = document.querySelector(".crew-list")!;
+        new MutationObserver(() => {
+          snapshots.push(Array.from(document.querySelectorAll<HTMLElement>("[data-flow]"))
+            .filter((node) => node.getAnimations().some((a) =>
+              a.effect instanceof KeyframeEffect && a.effect.getKeyframes().some((frame) => frame.transform)))
+            .map((node) => node.className));
+        }).observe(list, { childList: true });
+        return snapshots;
+      });
+      for (const reduced of [false, true]) {
+        await page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" });
+        await expect(page.locator("html")).toHaveAttribute("data-motion", reduced ? "reduced" : "full");
+        for (const count of [5, 0]) {
+          await setBots(page, seen, count);
+          await expect(selector).toHaveValue(String(count));
+          if (count === 0) await expect(pace).toBeDisabled();
+          else await expect(pace).toBeEnabled();
+          await expect(selector).toBeFocused();
+          const shifted = await movements.evaluate((items) => items.at(-1));
+          if (reduced) expect(shifted).toEqual([]);
+          else expect(shifted).toContain("crew-colors");
+          expect(shifted).not.toContain("room-config");
+          await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+          expect(await selector.boundingBox()).toEqual(position);
+        }
+      }
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("permite cinco bots con un solo anfitrión y conserva el tablero ampliado", async ({ browser }) => {
+    const { context, page, seen } = await makeRoom(browser, "6");
+    try {
+      const fifth = page.getByLabel("Cantidad de bots").locator('option[value="5"]');
+      await expect(fifth).toBeEnabled();
+      await setBots(page, seen, 5);
+      await expect(page.getByLabel("Número de jugadores").locator('option[value="5"]')).toBeDisabled();
+      expect(new Set(seen.room.players.map((p) => p.name)).size).toBe(6);
+      expect(new Set(seen.room.players.map((p) => p.color)).size).toBe(6);
+      await page.reload();
+      await expect(page.getByTestId("ws-status")).toHaveText("En vivo");
+      await expect(page.getByLabel("Cantidad de bots")).toHaveValue("5");
+      await page.getByLabel("Orden inicial aleatorio").uncheck();
+      await expect.poll(() => seen.room.config.randomTurnOrder).toBe(false);
+      await page.getByTestId("start-game-btn").click();
+      await expect(page.getByTestId("board-screen")).toBeVisible();
+      expect(seen.view.board.layoutId).toBe("extended_5_6");
+      expect(seen.view.players).toHaveLength(6);
+      await placeHumanSetup(page);
+      await expect.poll(() => Object.keys(seen.view.vertexPieces).length).toBeGreaterThan(1);
+    } finally {
+      await context.close();
+    }
+  });
+
   test("rechaza permisos, conserva plazas concurrentes y admite juego mixto ampliado", async ({ browser, request }) => {
     const { context, page, seen } = await makeRoom(browser, "6");
     const guestContext = await browser.newContext();
@@ -281,7 +303,13 @@ test.describe("Bots experimentales", () => {
       await expect(guest.getByLabel("Cantidad de bots")).toBeDisabled();
       await guestSeen.send({ type: "LOBBY_SET_BOTS", count: 1 });
       await expect(guest.getByTestId("error-banner")).toContainText("Solo el anfitrión");
+      await expect(page.getByLabel("Cantidad de bots").locator('option[value="5"]')).toBeDisabled();
+      await seen.send({ type: "LOBBY_SET_BOTS", count: 5 });
+      await expect(page.getByTestId("error-banner")).toContainText("hasta 4 bots");
       await setBots(page, seen, 4);
+      await page.getByLabel("Ritmo de los bots").selectOption("calm");
+      await expect(guest.getByLabel("Ritmo de los bots")).toHaveValue("calm");
+      await expect(guest.getByLabel("Ritmo de los bots")).toBeDisabled();
       const bot = seen.room.players.find((player) => player.isBot)!;
       await seen.send({ type: "LOBBY_TRANSFER_HOST", targetPlayerId: bot.playerId });
       await expect(page.getByTestId("error-banner")).toContainText("Un bot no puede ser anfitrión");
@@ -302,11 +330,13 @@ test.describe("Bots experimentales", () => {
       await seen.send({ type: "LOBBY_SET_BOTS", count: 4 });
       await expect(page.getByTestId("error-banner")).toContainText("hasta 3 bots");
       await page.getByTestId("start-game-btn").click();
+      await expect(page.getByRole("dialog")).toContainText("sin conexión");
+      await page.getByTestId("confirm-action").click();
       await expect(page.getByTestId("board-screen")).toBeVisible();
       expect(seen.view.board.layoutId).toBe("extended_5_6");
       expect(seen.view.players).toHaveLength(6);
       await seen.send({ type: "LOBBY_KICK_PLAYER", targetPlayerId: bot.playerId });
-      await expect(page.getByTestId("error-banner")).toContainText("selector del lobby");
+      await expect(page.getByTestId("error-banner")).toContainText("sala de espera");
       expect(seen.room.players).toHaveLength(6);
     } finally {
       await Promise.all([context.close(), guestContext.close()]);
@@ -322,6 +352,7 @@ test("el lobby sin bots mantiene el flujo y la reconexión en producción", asyn
   try {
     await joinLobby(guest, page.url());
     await expect(page.getByLabel("Cantidad de bots")).toHaveCount(0);
+    await expect(page.getByLabel("Ritmo de los bots")).toHaveCount(0);
     await seen.send({ type: "LOBBY_SET_BOTS", count: 2 });
     await expect(page.getByTestId("error-banner")).toContainText("lobby experimental");
     const id = seen.room.hostPlayerId;

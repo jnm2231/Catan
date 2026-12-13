@@ -338,7 +338,7 @@ export function applyBuildAction(
       ok: false,
       code: "INSUFFICIENT_RESOURCES",
       message:
-        "Te faltan recursos para ampliar a ciudad (2 Trigo, 3 Mineral).",
+        "Te faltan recursos para ampliar a ciudad (2 Trigo, 3 Piedra).",
     };
   }
   if (!positions.legalCityVertices.includes(action.vertexId)) {

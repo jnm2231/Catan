@@ -17,6 +17,7 @@ function createRobberTestState(friendlyRobber = false): {
     seed: "hito9-robber",
   });
   const base = createInitialGameState({
+    devCardRng: createSeededRng("private-deck"),
     board,
     players: [
       { playerId: "p1", name: "Alicia", color: "terracotta", seatIndex: 0 },
@@ -114,6 +115,13 @@ describe("@catan/engine robber & simultaneous discard (Hito 9)", () => {
     expect(state.phase).toBe("DISCARD");
     expect(state.pendingDiscards).toEqual({ p2: 4 });
 
+    const discarded = state.events.at(-1)!;
+    expect(discarded.message).toBe("Clara descartó 4 cartas.");
+    const saved = { ...state, events: [
+      { ...discarded, message: "Clara descartó 4 cartas (2 Lana, 1 Trigo, 1 Mineral)." },
+    ] };
+    expect(projectStateForPlayer(saved, "p1").events).toEqual([discarded]);
+
     // p2 discards 4 -> transitions to MOVE_ROBBER
     const d2 = applyGameAction(
       state,
@@ -180,7 +188,7 @@ describe("@catan/engine robber & simultaneous discard (Hito 9)", () => {
     // Public steal event does not leak which resource was stolen
     const lastEvt = state.events[state.events.length - 1]!;
     expect(lastEvt.type).toBe("RESOURCE_STOLEN");
-    expect(lastEvt.message).not.toMatch(/Madera|Arcilla|Lana|Trigo|Mineral/);
+    expect(lastEvt.message).not.toMatch(/Madera|Arcilla|Lana|Trigo|Piedra|Mineral/);
 
     // lastSteal projects the resource ONLY to thief and victim, and null to 3rd parties
     const thiefView = projectStateForPlayer(state, "p1");

@@ -27,6 +27,7 @@ export interface DiceAnimationState {
 export interface PlannedFlightUnit {
   readonly id: string;
   readonly hexId: string;
+  readonly quantity: number;
   readonly resource: ResourceType | null;
   readonly playerId: string;
   readonly isViewer: boolean;
@@ -40,9 +41,9 @@ export interface PlannedFlightUnit {
 }
 
 export interface ActiveResourceFlight extends PlannedFlightUnit {
+  readonly recipientColor: PlayerColor;
   readonly startPoint: ScreenPoint;
   readonly endPoint: ScreenPoint;
-  readonly startedAt: number;
 }
 
 export interface CardDrawAnimationItem {

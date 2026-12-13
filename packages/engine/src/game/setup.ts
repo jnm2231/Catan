@@ -1,3 +1,4 @@
+import { RESOURCE_LABELS_ES } from "./resources.js";
 import {
   type BoardTopology,
   type EdgeId,
@@ -51,14 +52,6 @@ export const TERRAIN_TO_RESOURCE: Readonly<
   mountains: "ore",
 };
 
-const RESOURCE_LABELS_ES: Readonly<Record<ResourceType, string>> = {
-  lumber: "Madera",
-  brick: "Arcilla",
-  wool: "Lana",
-  grain: "Trigo",
-  ore: "Mineral",
-};
-
 const INITIAL_SUPPLY: PieceSupply = {
   roads: 15,
   settlements: 5,
@@ -104,7 +97,8 @@ export interface CreateInitialGameStateOptions {
   readonly players: readonly InitialPlayerInput[];
   readonly randomTurnOrder: boolean;
   readonly seed: string;
-  readonly devCardSeed?: string;
+  /** Independent of the public map seed, never persisted or projected. */
+  readonly devCardRng: DeterministicRng;
   readonly nowIso: string;
   readonly victoryPointsToWin?: number;
   readonly friendlyRobber?: boolean;
@@ -190,7 +184,7 @@ export function createInitialGameState(
     pendingDiscards: {},
     robberReturnPhase: null,
     robberVictimIds: [],
-    devCardDeck: createShuffledDevCardDeck(options.devCardSeed ?? options.seed),
+    devCardDeck: createShuffledDevCardDeck(options.devCardRng),
     playedDevCardThisTurn: false,
     freeRoadsRemaining: 0,
     longestRoadHolderId: null,
@@ -1036,7 +1030,12 @@ export function normalizeGameState(
     largestArmySize: raw.largestArmySize ?? 0,
     activeTradeOffer: raw.activeTradeOffer ?? null,
     winnerPlayerId: raw.winnerPlayerId ?? null,
-    events: Array.isArray(raw.events) ? raw.events : [],
+    // Earlier rooms stored the private discard breakdown in the public log.
+    events: Array.isArray(raw.events) ? raw.events.map((event: GameEvent) =>
+      event.type === "RESOURCES_DISCARDED"
+        ? { ...event, message: event.message.replace(/( descartó \d+ cartas) \([^)]*\)\.$/, "$1.") }
+        : event,
+    ) : [],
   };
 }
 

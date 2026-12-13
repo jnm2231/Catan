@@ -1,154 +1,154 @@
-import { memo } from "react";
-import type { PortKind, TerrainType } from "@catan/engine";
+import { type TerrainType, type PortKind, RESOURCE_LABELS_ES } from "@catan/engine";
+import { getHexCornerPoints, pointsToSvgString } from "../../lib/hex-projection.js";
 
-export const TERRAIN_LABELS_ES: Record<TerrainType, string> = {
-  forest: "Bosque (Madera)",
-  hills: "Colinas (Arcilla)",
-  pasture: "Pastos (Lana)",
-  fields: "Campos (Trigo)",
-  mountains: "Montañas (Mineral)",
-  desert: "Desierto",
-  sea: "Océano",
-};
+export type Land = Exclude<TerrainType, "sea">;
+export const TERRAIN_LABELS_ES = {
+  forest: `Bosque (${RESOURCE_LABELS_ES.lumber})`,
+  hills: `Colinas (${RESOURCE_LABELS_ES.brick})`,
+  pasture: `Pastos (${RESOURCE_LABELS_ES.wool})`,
+  fields: `Campos (${RESOURCE_LABELS_ES.grain})`,
+  mountains: `Montañas (${RESOURCE_LABELS_ES.ore})`,
+  desert: "Desierto", sea: "Mar",
+} satisfies Record<TerrainType, string>;
 
-export const PORT_LABELS_ES: Record<PortKind, string> = {
+export const PORT_LABELS_ES = {
   generic: "Puerto 3:1",
-  lumber: "Madera 2:1",
-  brick: "Arcilla 2:1",
-  wool: "Lana 2:1",
-  grain: "Trigo 2:1",
-  ore: "Mineral 2:1",
-};
+  lumber: RESOURCE_LABELS_ES.lumber + " 2:1",
+  brick: RESOURCE_LABELS_ES.brick + " 2:1",
+  wool: RESOURCE_LABELS_ES.wool + " 2:1",
+  grain: RESOURCE_LABELS_ES.grain + " 2:1",
+  ore: RESOURCE_LABELS_ES.ore + " 2:1",
+} satisfies Record<PortKind, string>;
 
-export const PORT_SHORT_LABELS: Record<PortKind, string> = {
-  generic: "3:1",
-  lumber: "2:1 Mad",
-  brick: "2:1 Arc",
-  wool: "2:1 Lan",
-  grain: "2:1 Tri",
-  ore: "2:1 Min",
-};
+const colors = {
+  forest: "#76a579", hills: "#e3a16b", pasture: "#b8cc87", fields: "#eabe56",
+  mountains: "#acc0c6", desert: "#ecd09b",
+} satisfies Record<Land, string>;
 
-export const TERRAIN_FILLS: Record<TerrainType, string> = {
-  forest: "#2e6b4e",
-  hills: "#b85a3a",
-  pasture: "#79ac54",
-  fields: "#dca335",
-  mountains: "#6b7684",
-  desert: "#e2c792",
-  sea: "#154666",
-};
+const silhouette = pointsToSvgString(getHexCornerPoints({ x: 0, y: 0 }, 64));
 
-interface TerrainMotifProps {
-  terrain: TerrainType;
+function Ridge({ y, color }: { y: number; color: string }) {
+  return <path transform={`translate(0 ${y})`} d="M-60 9C-10-20 20 18 60-5V120H-60Z" fill={color}/>;
 }
 
-/**
- * Lightweight, original SVG motifs centered at (0, 0) for a hex of radius ~62.
- */
-export const TerrainMotif = memo(function TerrainMotif({
-  terrain,
-}: TerrainMotifProps) {
-  switch (terrain) {
-    case "forest":
-      return (
-        <g aria-hidden="true">
-          <polygon points="-16,-8 -6,-28 4,-8" fill="#1e4a35" />
-          <polygon points="-13,6 -6,-12 1,6" fill="#23573f" />
-          <polygon points="4,-12 14,-32 24,-12" fill="#1a422e" />
-          <polygon points="7,4 14,-15 21,4" fill="#23573f" />
-          <polygon points="-24,14 -15,-5 -6,14" fill="#1b4230" />
-          <rect x="-8" y="6" width="4" height="8" fill="#5c3d28" />
-          <rect x="12" y="4" width="4" height="8" fill="#5c3d28" />
-        </g>
-      );
-    case "hills":
-      return (
-        <g aria-hidden="true">
-          <path
-            d="M-36,16 Q-14,-16 8,16 Z"
-            fill="#9b4328"
-            opacity="0.85"
-          />
-          <path
-            d="M-8,20 Q16,-14 38,20 Z"
-            fill="#d47855"
-            opacity="0.85"
-          />
-          <rect x="-20" y="18" width="12" height="6" rx="1.5" fill="#7a311b" />
-          <rect x="-5" y="18" width="12" height="6" rx="1.5" fill="#8f3a20" />
-        </g>
-      );
-    case "pasture":
-      return (
-        <g aria-hidden="true">
-          <path
-            d="M-36,14 Q-10,2 14,14 T38,10"
-            fill="none"
-            stroke="#5b8e3a"
-            strokeWidth="4"
-            strokeLinecap="round"
-          />
-          <ellipse cx="-14" cy="-10" rx="8" ry="5.5" fill="#f8f2e4" />
-          <circle cx="-6" cy="-12" r="3" fill="#2d3134" />
-          <ellipse cx="14" cy="4" rx="7.5" ry="5" fill="#f8f2e4" />
-          <circle cx="21" cy="2" r="2.8" fill="#2d3134" />
-        </g>
-      );
-    case "fields":
-      return (
-        <g aria-hidden="true" stroke="#b37b17" strokeWidth="2.4" strokeLinecap="round">
-          <line x1="-22" y1="18" x2="-22" y2="-16" />
-          <line x1="-8" y1="20" x2="-8" y2="-20" />
-          <line x1="8" y1="20" x2="8" y2="-20" />
-          <line x1="22" y1="18" x2="22" y2="-16" />
-          <path d="M-22,-10 L-27,-16 M-22,-4 L-17,-10" />
-          <path d="M-8,-14 L-13,-20 M-8,-6 L-3,-12" />
-          <path d="M8,-14 L3,-20 M8,-6 L13,-12" />
-          <path d="M22,-10 L17,-16 M22,-4 L27,-10" />
-        </g>
-      );
-    case "mountains":
-      return (
-        <g aria-hidden="true">
-          <polygon points="-32,20 -8,-28 16,20" fill="#515b66" />
-          <polygon points="-14,-16 -8,-28 -2,-16 -8,-12" fill="#f2f4f7" />
-          <polygon points="-4,22 18,-20 38,22" fill="#7d8896" />
-          <polygon points="12,-9 18,-20 24,-9 18,-6" fill="#f2f4f7" />
-        </g>
-      );
-    case "desert":
-      return (
-        <g aria-hidden="true">
-          <path
-            d="M-34,6 Q-12,-10 8,6 T36,2"
-            fill="none"
-            stroke="#c7a569"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-          />
-          <path
-            d="M-26,20 Q0,8 26,20"
-            fill="none"
-            stroke="#bfa063"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-        </g>
-      );
-    case "sea":
-      return (
-        <g
-          aria-hidden="true"
-          stroke="#266891"
-          strokeWidth="2.2"
-          fill="none"
-          strokeLinecap="round"
-          opacity="0.7"
-        >
-          <path d="M-20,-10 Q-10,-16 0,-10 T20,-10" />
-          <path d="M-16,12 Q-6,6 4,12 T22,12" />
-        </g>
-      );
-  }
-});
+function Forest() {
+  return <>
+    <Ridge y={-20} color="#508b6a"/>
+    {[
+      [-45, 0, .71], [-33, -7, 1.07], [-20, -2, 1.37],
+      [22, -5, .84], [36, -2, 1.19], [48, 4, .83],
+    ].map(([x, y, s]) => (
+      <g key={x} transform={`translate(${x} ${y}) scale(${s})`}>
+        <path d="M-1.35 1v-5H-10l5-8h-3l4.5-7H-6L0-30l6 11H3.5L8-12H5l5 8H1.35v5Z" fill="#285c46"/>
+        <path d="M0-30l6 11H3.5L8-12H5l5 8L0-7Z" fill="#377858"/>
+      </g>
+    ))}
+    <Ridge y={16} color="#39795b"/>
+    <Ridge y={34} color="#285c46"/>
+  </>;
+}
+
+function Cliffs() {
+  return <>
+    <circle cx="12" cy="-36" r="8" fill="#ffdfa1"/>
+    <path d="M-61 5-38-19-19-24-11-33 0-32 12-21 28-20 62-4V75H-61Z" fill="#bd6041"/>
+    <path d="M-60 10-38-19-19-24-11-33 0-32-15-19-19-8Z" fill="#ea9463"/>
+    <path d="M6 25 31-13 45-15 59-5V57Z" fill="#9d4c32"/>
+    <Ridge y={26} color="#9d4c32"/>
+    <path d="M-60 41C-10 12 20 50 60 27" fill="none" stroke="#d37b4c" strokeWidth="1.6"/>
+  </>;
+}
+
+function Sheep({ transform }: { transform: string }) {
+  return <g transform={transform}>
+    <path d="M-6 0v7M5 0v7" stroke="#3f5530" strokeWidth="2"/>
+    <path d="M-9-5A4 4 0 0 1-3-8Q0-11 3-8A4 4 0 0 1 9-5C15 7-16 7-9-5Z" fill="#fff6df"/>
+    <path d="M7-5 5-8l5 1C15-7 14 2 10 2Q5 2 7-5" fill="#3f5530"/>
+  </g>;
+}
+
+function Pasture() {
+  return <>
+    <Ridge y={-25} color="#c1d089"/>
+    <Ridge y={-12} color="#9fbb67"/>
+    <Ridge y={12} color="#8baa53"/>
+    <Ridge y={29} color="#6c9149"/>
+    <Sheep transform="translate(-33 -13) scale(.8)"/>
+    <Sheep transform="translate(32 10) scale(.69)"/>
+  </>;
+}
+
+function Wheat({ transform }: { transform: string }) {
+  return <g transform={transform} fill="#986217">
+    <path d="M0 3V-23" stroke="#986217" strokeWidth="1.65"/>
+    <path d="M0-17-2-21 0-27 2-21ZM0-3-4-5-5-10-2-8 0-3 2-8 5-10 4-5Z
+      M0-8-4-10-5-15-2-13 0-8 2-13 5-15 4-10ZM0-13-4-15-5-20-2-18 0-13 2-18 5-20 4-15Z"/>
+  </g>;
+}
+
+function Fields() {
+  return <>
+    <Ridge y={-23} color="#ffe293"/>
+    <Ridge y={-12} color="#da9f34"/>
+    <path d="M0-11-96 68M0-11-32 68M0-11 32 68M0-11 96 68" stroke="#ffe293" strokeWidth="4"/>
+    <path d="M0-11-64 68M0-11V68M0-11 64 68" stroke="#b88228" strokeWidth="4"/>
+    <Wheat transform="translate(-34 -6) rotate(-14) scale(.8)"/>
+    <Wheat transform="translate(35 -7) rotate(13) scale(.88)"/>
+  </>;
+}
+
+function Peak({ transform, shade = "#536a76", rock = "#b7c8c9" }: {
+  transform: string;
+  shade?: string;
+  rock?: string;
+}) {
+  return <g transform={transform}>
+    <path d="M-25 0-13-16-10-16 0-32 8-21H10L25 0Z" fill={shade}/>
+    <path d="M0-32-3-11 2-14 0 0H25L10-21H8Z" fill={rock}/>
+    <path d="M-10-16 0-32 8-21H10L13-16 5-19 3-16-1-21-5-16-6-19Z" fill="#fff6df"/>
+  </g>;
+}
+
+function Mountains() {
+  return <>
+    <Peak transform="translate(-19 -8) scale(1.17)"/>
+    <Peak transform="translate(9 1) scale(1.58)" shade="#506374" rock="#859da8"/>
+    <Peak transform="translate(39 7) scale(1.06)"/>
+    <Ridge y={4} color="#718695"/>
+    <Ridge y={24} color="#536a76"/>
+    <Ridge y={38} color="#465f6d"/>
+  </>;
+}
+
+function Desert() {
+  return <>
+    <circle cx="-5" cy="-33" r="10" fill="#fff0c1"/>
+    <Ridge y={-12} color="#f2d89a"/>
+    <Ridge y={6} color="#c79d59"/>
+    <Ridge y={15} color="#dfba77"/>
+    <Ridge y={35} color="#c79d59"/>
+  </>;
+}
+
+const print = { forest: Forest, hills: Cliffs, pasture: Pasture, fields: Fields, mountains: Mountains, desert: Desert };
+
+/** A single plate per terrain, reused by every tile in the same SVG. */
+export function TerrainDefs({ prefix }: { prefix: string }) {
+  return (
+    <defs>
+      <clipPath id={prefix + "-cut"}><polygon points={silhouette}/></clipPath>
+      {(Object.keys(print) as Land[]).map((terrain) => {
+        const Landscape = print[terrain];
+        return (
+          <g id={prefix + "-" + terrain} key={terrain}>
+            <g clipPath={`url(#${prefix}-cut)`}>
+              <rect x="-56" y="-64" width="112" height="128" fill={colors[terrain]}/>
+              <Landscape />
+            </g>
+            <polygon points={silhouette} fill="none" stroke="#e9d9b8" strokeWidth="2.1" strokeLinejoin="round"/>
+          </g>
+        );
+      })}
+    </defs>
+  );
+}

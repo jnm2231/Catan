@@ -3,6 +3,7 @@ import {
   type ClientWsMessage,
   type GameActionDto,
   type LobbyConfigPatch,
+  type LobbyConfig,
   LobbyConfigSchema,
   type PlayerColor,
   PlayerNameSchema,
@@ -41,7 +42,9 @@ interface RoomStoreState {
   pendingRoomPreview: RoomInfo | null;
   session: StoredRoomSession | null;
   wsState: WsConnectionState;
-  kickedRedirect: boolean;
+  redirectHome: boolean;
+  pendingActionId: string | null;
+  configDraft: LobbyConfig | null;
 
   checkServerHealth: () => Promise<void>;
   createNewRoom: (playerName: string, maxPlayers: number) => Promise<string | null>;
@@ -58,7 +61,7 @@ interface RoomStoreState {
   sendGameAction: (action: GameActionDto) => void;
   leaveRoomPermanently: () => void;
   leaveLocalView: () => void;
-  acknowledgeKickRedirect: () => void;
+  acknowledgeRedirect: () => void;
   clearError: () => void;
 }
 
@@ -84,6 +87,25 @@ function formatError(err: unknown): string {
 }
 
 export const useRoomStore = create<RoomStoreState>((set, get) => {
+  let routeEpoch = 0;
+  let leavingLobby = false;
+
+  const reset = (error: string | null = null, redirectHome = false) => {
+    routeEpoch += 1;
+    leavingLobby = false;
+    disposeSocket();
+    set({
+      loading: false, room: null, gameView: null, session: null, pendingRoomPreview: null,
+      pendingActionId: null, configDraft: null, wsState: "disconnected", error, redirectHome,
+    });
+  };
+
+  const endSession = (reason: string | null) => {
+    const currentSession = get().session;
+    if (currentSession) clearRoomSession(currentSession.roomCode);
+    reset(reason, true);
+  };
+
   const ensureSocketConnected = (
     roomCode: string,
     sessionToken: string,
@@ -98,7 +120,12 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
     const client = new LobbySocketClient(roomCode, sessionToken, {
       onStateChange: (wsState) => {
         if (activeSocket === client) {
-          set({ wsState });
+          if (wsState !== "connected") {
+            if (wsState === "reconnecting") leavingLobby = false;
+            set({ wsState, pendingActionId: null, configDraft: null });
+          } else {
+            set({ wsState });
+          }
         }
       },
       onMessage: (msg) => {
@@ -108,7 +135,12 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
         switch (msg.type) {
           case "WELCOME":
           case "ROOM_SNAPSHOT": {
-            const currentSession = get().session;
+            const { session: currentSession, room, pendingActionId } = get();
+            if (!currentSession || msg.room.roomCode !== currentSession.roomCode ||
+                msg.revision !== msg.room.revision || (room && room.revision > msg.revision) ||
+                (msg.type === "WELCOME" && msg.playerId !== currentSession.playerId) ||
+                (msg.gameView && (msg.gameView.viewerPlayerId !== currentSession.playerId ||
+                  msg.gameView.revision !== msg.revision))) return;
             let updatedSession = currentSession;
             if (currentSession) {
               const isHostNow = msg.room.hostPlayerId === currentSession.playerId;
@@ -117,84 +149,46 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
                 saveRoomSession(updatedSession);
               }
             }
+            const draft = get().configDraft;
+            const awaitingConfig = draft && msg.type === "ROOM_SNAPSHOT" && msg.room.status === "LOBBY" &&
+              msg.room.hostPlayerId === currentSession.playerId &&
+              JSON.stringify(draft) !== JSON.stringify(msg.room.config);
             set({
               room: msg.room,
+              configDraft: awaitingConfig ? draft : null,
               gameView: msg.gameView ?? null,
+              pendingActionId: msg.type === "WELCOME" || msg.acceptedActionId === pendingActionId || !msg.gameView
+                ? null : pendingActionId,
               session: updatedSession,
               pendingRoomPreview: null,
             });
             break;
           }
-          case "ACTION_REJECTED": {
-            set({ error: msg.message });
+          case "ACTION_REJECTED":
+            if (msg.actionId === get().pendingActionId) set({ pendingActionId: null, error: msg.message });
             break;
-          }
-          case "KICKED": {
-            const currentSession = get().session;
-            if (currentSession) {
-              clearRoomSession(currentSession.roomCode);
-            }
-            disposeSocket();
-            set({
-              room: null,
-              gameView: null,
-              pendingRoomPreview: null,
-              session: null,
-              wsState: "disconnected",
-              kickedRedirect: true,
-              error: msg.reason,
-            });
+          case "KICKED":
+            endSession(msg.reason);
             break;
-          }
-          case "ERROR": {
-            set({ error: msg.message });
-            if (msg.fatal && msg.code === "INVALID_SESSION") {
-              const currentSession = get().session;
-              if (currentSession) {
-                clearRoomSession(currentSession.roomCode);
-              }
-              disposeSocket();
-              set({
-                room: null,
-                gameView: null,
-                pendingRoomPreview: null,
-                session: null,
-              });
+          case "ERROR":
+            leavingLobby = false;
+            if (msg.fatal && (msg.code === "INVALID_SESSION" || msg.code === "ROOM_NOT_FOUND")) {
+              endSession(msg.message);
+            } else {
+              set({ error: msg.message, pendingActionId: null, configDraft: null });
             }
             break;
-          }
         }
       },
       onClosedPermanently: (code, reason) => {
-        if (activeSocket !== client) {
-          return;
-        }
+        if (activeSocket !== client) return;
         activeSocket = null;
         activeSocketKey = null;
-        if (
-          code === WS_CLOSE_CODES.KICKED ||
-          code === WS_CLOSE_CODES.INVALID_SESSION
-        ) {
-          const currentSession = get().session;
-          if (currentSession) {
-            clearRoomSession(currentSession.roomCode);
-          }
-          set({
-            room: null,
-            pendingRoomPreview: null,
-            session: null,
-            kickedRedirect: code === WS_CLOSE_CODES.KICKED,
-            error:
-              reason ||
-              (code === WS_CLOSE_CODES.KICKED
-                ? "Has sido expulsado de la sala."
-                : "Tu sesión en la sala ha caducado."),
-          });
-        } else if (code === WS_CLOSE_CODES.REPLACED_CONNECTION) {
-          set({
-            error:
-              "Se abrió esta misma sesión en otra pestaña. Recarga si quieres retomarla aquí.",
-          });
+        if (code === WS_CLOSE_CODES.REPLACED_CONNECTION) {
+          reset("Esta sesión se ha abierto en otra pestaña. Puedes retomarla aquí.");
+        } else {
+          endSession(code === WS_CLOSE_CODES.NORMAL_LEAVE && leavingLobby ? null :
+            reason || "La sesión ha terminado.");
         }
       },
     });
@@ -203,20 +197,10 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
     client.connect();
   };
 
-  const sendWsAction = (message: ClientWsMessage): void => {
-    if (!activeSocket) {
-      set({
-        error:
-          "La conexión con la sala se cerró (por ejemplo, si abriste esta misma sesión en otra pestaña o reiniciaste el servidor). Recarga la página (F5) para reconectar.",
-      });
-      return;
-    }
-    if (!activeSocket.send(message)) {
-      set({
-        error:
-          "Reconectando con la sala... Espera un instante o comprueba que el servidor local ('pnpm dev') esté activo.",
-      });
-    }
+  const sendWsAction = (message: ClientWsMessage): boolean => {
+    if (activeSocket?.send(message)) return true;
+    set({ error: "Todavía no hay conexión con la sala. Espera a que aparezca «En vivo»." });
+    return false;
   };
 
   return {
@@ -229,7 +213,9 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
     pendingRoomPreview: null,
     session: null,
     wsState: "disconnected",
-    kickedRedirect: false,
+    redirectHome: false,
+    configDraft: null,
+    pendingActionId: null,
 
     checkServerHealth: async () => {
       try {
@@ -244,6 +230,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
     },
 
     createNewRoom: async (rawName, maxPlayers) => {
+      const epoch = ++routeEpoch;
       const parsedName = PlayerNameSchema.safeParse(rawName);
       if (!parsedName.success) {
         set({
@@ -266,6 +253,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
         };
         saveRoomSession(session);
         saveLastPlayerName(parsedName.data);
+        if (epoch !== routeEpoch) return null;
         set({
           loading: false,
           room: result.room,
@@ -275,12 +263,13 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
         ensureSocketConnected(session.roomCode, session.sessionToken);
         return result.room.roomCode;
       } catch (err) {
-        set({ loading: false, error: formatError(err) });
+        if (epoch === routeEpoch) set({ loading: false, error: formatError(err) });
         return null;
       }
     },
 
     joinExistingRoom: async (rawCode, rawName) => {
+      const epoch = ++routeEpoch;
       const parsedName = PlayerNameSchema.safeParse(rawName);
       if (!parsedName.success) {
         set({
@@ -313,6 +302,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
         };
         saveRoomSession(session);
         saveLastPlayerName(parsedName.data);
+        if (epoch !== routeEpoch) return null;
         set({
           loading: false,
           room: result.room,
@@ -322,12 +312,14 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
         ensureSocketConnected(session.roomCode, session.sessionToken);
         return result.room.roomCode;
       } catch (err) {
-        set({ loading: false, error: formatError(err) });
+        if (epoch === routeEpoch) set({ loading: false, error: formatError(err) });
         return null;
       }
     },
 
     enterRoomRoute: async (rawCode) => {
+      reset();
+      const epoch = routeEpoch;
       const parsedCode = RoomCodeSchema.safeParse(rawCode);
       if (!parsedCode.success) {
         disposeSocket();
@@ -350,6 +342,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
       if (stored) {
         try {
           const res = await validateRoomSession(code, stored.sessionToken);
+          if (epoch !== routeEpoch) return;
           const refreshedSession: StoredRoomSession = {
             roomCode: res.room.roomCode,
             playerId: res.session.playerId,
@@ -370,21 +363,12 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
           );
           return;
         } catch (err) {
+          if (epoch !== routeEpoch) return;
           if (err instanceof ApiClientError && err.code === "INVALID_SESSION") {
             clearRoomSession(code);
-          } else if (
-            err instanceof ApiClientError &&
-            err.code === "ROOM_NOT_FOUND"
-          ) {
-            clearRoomSession(code);
-            disposeSocket();
-            set({
-              loading: false,
-              room: null,
-              pendingRoomPreview: null,
-              session: null,
-              error: err.message,
-            });
+          } else {
+            if (err instanceof ApiClientError && err.code === "ROOM_NOT_FOUND") clearRoomSession(code);
+            reset(formatError(err));
             return;
           }
         }
@@ -393,6 +377,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
       disposeSocket();
       try {
         const preview = await getRoomInfo(code);
+        if (epoch !== routeEpoch) return;
         set({
           loading: false,
           room: null,
@@ -400,6 +385,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
           session: null,
         });
       } catch (err) {
+        if (epoch !== routeEpoch) return;
         set({
           loading: false,
           room: null,
@@ -429,36 +415,12 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
     },
 
     updateConfig: (config) => {
-      const { room, session } = get();
-      if (
-        room &&
-        session &&
-        room.hostPlayerId === session.playerId &&
-        (config.maxPlayers === undefined ||
-          config.maxPlayers >= room.players.length)
-      ) {
-        const merged = LobbyConfigSchema.safeParse({
-          ...room.config,
-          ...Object.fromEntries(
-            Object.entries(config).filter(([, value]) => value !== undefined),
-          ),
-        });
-        if (merged.success) {
-          set({
-            error: null,
-            room: {
-              ...room,
-              maxPlayers: merged.data.maxPlayers,
-              config: merged.data,
-            },
-          });
-        } else {
-          set({ error: null });
-        }
-      } else {
-        set({ error: null });
+      const { room, configDraft, session } = get();
+      if (!room || room.hostPlayerId !== session?.playerId) return;
+      const draft = LobbyConfigSchema.safeParse({ ...(configDraft ?? room.config), ...config });
+      if (draft.success && sendWsAction({ type: "LOBBY_UPDATE_CONFIG", config })) {
+        set({ error: null, configDraft: draft.data });
       }
-      sendWsAction({ type: "LOBBY_UPDATE_CONFIG", config });
     },
 
     setBotCount: (count) => {
@@ -487,50 +449,23 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
     },
 
     sendGameAction: (action) => {
-      const state = get();
-      const expectedRevision =
-        state.gameView?.revision ?? state.room?.revision ?? 0;
-      set({ error: null });
-      sendWsAction({
-        type: "GAME_ACTION",
-        actionId: crypto.randomUUID(),
-        expectedRevision,
-        action,
-      });
+      const { gameView, pendingActionId } = get();
+      if (!gameView || pendingActionId) return;
+      const actionId = crypto.randomUUID();
+      if (sendWsAction({ type: "GAME_ACTION", actionId, expectedRevision: gameView.revision, action })) {
+        set({ pendingActionId: actionId, error: null });
+      }
     },
 
     leaveRoomPermanently: () => {
-      const { session } = get();
-      if (activeSocket) {
-        activeSocket.send({ type: "LOBBY_LEAVE" });
+      if (get().room?.status === "LOBBY" && !leavingLobby) {
+        leavingLobby = sendWsAction({ type: "LOBBY_LEAVE" });
       }
-      if (session) {
-        clearRoomSession(session.roomCode);
-      }
-      disposeSocket();
-      set({
-        room: null,
-        gameView: null,
-        pendingRoomPreview: null,
-        session: null,
-        wsState: "disconnected",
-        error: null,
-      });
     },
 
-    leaveLocalView: () => {
-      disposeSocket();
-      set({
-        room: null,
-        gameView: null,
-        pendingRoomPreview: null,
-        session: null,
-        wsState: "disconnected",
-        error: null,
-      });
-    },
+    leaveLocalView: () => reset(),
 
-    acknowledgeKickRedirect: () => set({ kickedRedirect: false }),
+    acknowledgeRedirect: () => set({ redirectHome: false }),
 
     clearError: () => set({ error: null }),
   };

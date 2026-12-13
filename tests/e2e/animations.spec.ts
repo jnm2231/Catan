@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { observeGame, RESOURCES } from "./match.js";
 
 async function placeNextSetupTurn(page: Page, vertexPickIndex = 0) {
   await expect(page.locator('[data-legal-vertex="true"]').first()).toBeVisible();
@@ -22,6 +23,7 @@ test.describe("Animaciones y feedback visual en partida", () => {
       const pageA = await ctxA.newPage();
       const pageB = await ctxB.newPage();
       const pageC = await ctxC.newPage();
+      const alicia = observeGame(pageA);
 
       // 1. Crear sala 3p determinista
       await pageA.goto("/");
@@ -55,9 +57,7 @@ test.describe("Animaciones y feedback visual en partida", () => {
       await pageA.getByTestId("settings-toggle-btn").click();
       await expect(pageA.getByTestId("settings-popover")).toBeVisible();
       await pageA.getByTestId("anim-mode-reduced").click();
-      await expect(pageA.getByTestId("anim-mode-reduced")).toHaveClass(
-        /is-active/,
-      );
+      await expect(pageA.getByTestId("anim-mode-reduced")).toHaveAttribute("aria-pressed", "true");
       await pageA.getByTestId("hud-scale-large").click();
       await expect(pageA.getByTestId("board-screen")).toHaveAttribute(
         "data-hud-scale",
@@ -78,9 +78,7 @@ test.describe("Animaciones y feedback visual en partida", () => {
       await pageA.reload();
       await expect(pageA.getByTestId("board-screen")).toBeVisible();
       await pageA.getByTestId("settings-toggle-btn").click();
-      await expect(pageA.getByTestId("anim-mode-reduced")).toHaveClass(
-        /is-active/,
-      );
+      await expect(pageA.getByTestId("anim-mode-reduced")).toHaveAttribute("aria-pressed", "true");
       await pageA.getByTestId("anim-mode-full").click();
       await pageA.keyboard.press("Escape");
       await expect(pageA.getByTestId("settings-popover")).toBeHidden();
@@ -103,19 +101,43 @@ test.describe("Animaciones y feedback visual en partida", () => {
       await expect(pageA.getByTestId("turn-banner")).toContainText(
         "2.º poblado",
       );
-      await placeNextSetupTurn(pageA, 2);
+      // Reduce motion while an actual settlement payout is in the air.
+      await pageA.locator('[data-legal-vertex="true"]').nth(2).click();
+      const icons = pageA.locator("[data-animation-flight]");
+      await expect(icons.first()).toBeAttached();
+      await expect.poll(() => icons.first().evaluate((el) => el.getAnimations().length)).toBe(1);
+      const mine = pageA.getByTestId("game-player-Alicia");
+      await expect(icons.first()).toHaveAttribute("data-recipient", (await mine.getAttribute("data-player-id"))!);
+      await expect(icons.first().locator(".color-mark")).toHaveAttribute("data-color",
+        (await mine.locator(".color-mark").getAttribute("data-color"))!);
+      await expect(icons.first()).toHaveCSS("border-top-color", "rgb(230, 83, 50)");
+      await pageA.emulateMedia({ reducedMotion: "reduce" });
+      await expect(pageA.locator("html")).toHaveAttribute("data-motion", "reduced");
+      await expect(icons).toHaveCount(0);
+      for (const resource of RESOURCES) {
+        await expect(pageA.getByTestId("my-resource-" + resource).locator(".resource-qty"))
+          .toHaveText(String(alicia.view().myResources[resource]));
+      }
+      await pageA.getByTestId("settings-toggle-btn").click();
+      await expect(pageA.getByTestId("anim-mode-full")).toBeDisabled();
+      await pageA.keyboard.press("Escape");
+      await pageA.emulateMedia({ reducedMotion: "no-preference" });
+      await expect(pageA.locator("html")).toHaveAttribute("data-motion", "full");
+      await pageA.locator('[data-legal-edge="true"]').first().click();
       await expect(pageA.getByTestId("my-hand-panel")).toHaveAttribute(
         "data-animating-resources",
         "false",
         { timeout: 6000 },
       );
       await expect(pageA.getByTestId("my-total-cards")).toContainText(
-        /cartas/i,
+        /cartas?/i,
       );
 
       // 4. Tirar dados -> ambos jugadores ven el resultado real y los nodos temporales se limpian
       await expect(pageA.getByTestId("roll-dice-btn")).toBeEnabled();
       await pageA.getByTestId("roll-dice-btn").click();
+      await expect(pageA.getByTestId("dice-readout")).toHaveAttribute("data-dice-animating", "true");
+      await expect(pageA.getByTestId("turn-controls")).toContainText("Tirando…");
 
       for (const page of [pageA, pageB, pageC]) {
         await expect(page.getByTestId("dice-readout")).toContainText("=");
@@ -132,9 +154,10 @@ test.describe("Animaciones y feedback visual en partida", () => {
         await expect(page.locator("[data-animation-flight]")).toHaveCount(0);
       }
 
-      const rolledText = await pageA.getByTestId("dice-readout").innerText();
-      const totalMatch = /=\s*(\d+)/.exec(rolledText);
-      const rolledTotal = totalMatch ? Number(totalMatch[1]) : 7;
+      const rolledTotal = alicia.view().lastRoll!.total;
+      for (const page of [pageA, pageB, pageC]) {
+        await expect(page.locator(".dice-total-box")).toHaveText(String(rolledTotal));
+      }
       if (rolledTotal !== 7) {
         await expect(
           pageA.locator('[data-number-highlighted="true"]').first(),

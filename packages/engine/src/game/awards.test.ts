@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildBoardTopology, type EdgeId, type VertexId } from "@catan/geometry";
+import { createSeededRng } from "../core/prng.js";
 import { generateBoard } from "../board/generator.js";
 import { computeLongestRoadLength } from "./awards.js";
 import { applyGameAction, createInitialGameState, projectStateForPlayer } from "./setup.js";
@@ -44,6 +45,7 @@ function createAwardsBaseState(victoryPointsToWin = 10): {
     seed: "hito11-awards",
   });
   const base = createInitialGameState({
+    devCardRng: createSeededRng("private-deck"),
     board,
     players: [
       { playerId: "p1", name: "Alicia", color: "terracotta", seatIndex: 0 },

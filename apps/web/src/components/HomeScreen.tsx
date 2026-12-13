@@ -1,153 +1,80 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { normalizeRoomCode } from "@catan/protocol";
-import { loadLastPlayerName } from "../lib/session-storage.js";
+import { loadLastPlayerName, lastRoom, loadRoomSession } from "../lib/session-storage.js";
 import { useRoomStore } from "../store/useRoomStore.js";
+import { PlayerName } from "./MenuShell.js";
+import { LineIcon } from "./icons/LineIcon.js";
 
-interface HomeScreenProps {
-  onNavigateToRoom: (roomCode: string) => void;
-}
-
-export function HomeScreen({ onNavigateToRoom }: HomeScreenProps) {
-  const [playerName, setPlayerName] = useState(() => loadLastPlayerName());
-  const [maxPlayers, setMaxPlayers] = useState<number>(4);
+export function HomeScreen({ onNavigateToRoom }: { onNavigateToRoom: (roomCode: string) => void }) {
+  const [playerName, setPlayerName] = useState(loadLastPlayerName);
+  const [maxPlayers, setMaxPlayers] = useState(4);
   const [roomCode, setRoomCode] = useState("");
+  const [joining, setJoining] = useState(false);
+  const [recent] = useState(lastRoom);
+  const form = useRef<HTMLFormElement>(null);
 
   const loading = useRoomStore((s) => s.loading);
-  const createNewRoom = useRoomStore((s) => s.createNewRoom);
-  const joinExistingRoom = useRoomStore((s) => s.joinExistingRoom);
+  const create = useRoomStore((s) => s.createNewRoom);
+  const join = useRoomStore((s) => s.joinExistingRoom);
+  const clearError = useRoomStore((s) => s.clearError);
 
-  const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const createdCode = await createNewRoom(playerName, maxPlayers);
-    if (createdCode) {
-      onNavigateToRoom(createdCode);
-    }
-  };
+  function switchMode(next: boolean) {
+    clearError();
+    setJoining(next);
+  }
 
-  const handleJoin = async (event: FormEvent<HTMLFormElement>) => {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const joinedCode = await joinExistingRoom(roomCode, playerName);
-    if (joinedCode) {
-      onNavigateToRoom(joinedCode);
+    if (loading) return;
+    if (joining && loadRoomSession(roomCode)) {
+      onNavigateToRoom(roomCode);
+      return;
     }
-  };
+    const code = joining ? await join(roomCode, playerName) : await create(playerName, maxPlayers);
+    if (code) onNavigateToRoom(code);
+    else if (playerName.trim().length < 2) form.current?.querySelector("input")?.focus();
+  }
 
   return (
-    <>
-      <section className="hero-card" aria-labelledby="identity-heading">
-        <div className="hero-header">
-          <div>
-            <h2 id="identity-heading">Juega en privado con tus amigos</h2>
-            <p>
-              Sin registro ni cuentas. Introduce tu nombre para crear una sala o
-              unirte con un código de invitación.
-            </p>
-          </div>
-        </div>
-
-        <div className="field-group">
-          <label className="field-label" htmlFor="player-name-input">
-            Tu nombre en la partida
-          </label>
-          <input
-            id="player-name-input"
-            name="playerName"
-            className="text-input"
-            type="text"
-            minLength={2}
-            maxLength={24}
-            placeholder="Ej. Alicia"
-            value={playerName}
-            onChange={(e) => setPlayerName(e.target.value)}
-            autoComplete="nickname"
-            disabled={loading}
-          />
-          <span className="field-hint">
-            Entre 2 y 24 caracteres. Cada sala mantiene tu sesión si recargas la
-            página.
+    <form className="menu-form" ref={form} onSubmit={submit}
+      onKeyDown={(e) => { if (e.key === "Escape" && joining) switchMode(false); }}>
+      <PlayerName value={playerName} onChange={setPlayerName} disabled={loading}/>
+      {joining ? (
+        <label className="menu-field" key="code">
+          <span>Código<span className="field-long"> de sala</span></span>
+          <input type="text" aria-label="Código de sala" className="menu-code" placeholder="ABC234" value={roomCode}
+            onChange={(e) => setRoomCode(normalizeRoomCode(e.target.value).slice(0, 6))}
+            autoCapitalize="characters" spellCheck={false} autoComplete="off" disabled={loading} autoFocus/>
+        </label>
+      ) : (
+        <label className="menu-field" key="capacity">
+          <span>Plazas<span className="field-long"> de la sala</span></span>
+          <select aria-label="Capacidad de la sala" name="capacity" value={maxPlayers}
+            onChange={(e) => setMaxPlayers(Number(e.target.value))} disabled={loading}>
+            {[3, 4, 5, 6].map((n) => <option key={n} value={n}>{n} jugadores</option>)}
+          </select>
+        </label>
+      )}
+      <div className="menu-actions">
+        <button type="submit" className="btn btn-primary" disabled={loading}
+          aria-label={joining ? "Entrar en la sala" : "Crear nueva partida"}>
+          <span className="text-in" key={String(joining) + loading}>
+            {joining ? (loading ? "Entrando…" : "Entrar en la sala") : (loading ? "Creando…" : "Crear partida")}
           </span>
-        </div>
-      </section>
-
-      <div className="actions-grid">
-        <section className="action-card" aria-labelledby="create-room-heading">
-          <div>
-            <h3 id="create-room-heading">Crear nueva partida</h3>
-            <p>
-              Genera un código único y un enlace directo para invitar a tu
-              grupo.
-            </p>
-          </div>
-
-          <form className="form-stack" onSubmit={handleCreate}>
-            <div className="field-group">
-              <label className="field-label" htmlFor="max-players-select">
-                Capacidad de la sala
-              </label>
-              <select
-                id="max-players-select"
-                name="maxPlayers"
-                className="select-input"
-                value={maxPlayers}
-                onChange={(e) => setMaxPlayers(Number(e.target.value))}
-                disabled={loading}
-              >
-                <option value={3}>3 jugadores</option>
-                <option value={4}>4 jugadores (estándar)</option>
-                <option value={5}>5 jugadores</option>
-                <option value={6}>6 jugadores</option>
-              </select>
-            </div>
-
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={loading}
-            >
-              {loading ? "Creando sala..." : "Crear nueva partida"}
-            </button>
-          </form>
-        </section>
-
-        <section className="action-card" aria-labelledby="join-room-heading">
-          <div>
-            <h3 id="join-room-heading">Unirse con código</h3>
-            <p>
-              Introduce el código de 6 caracteres que te ha compartido el
-              anfitrión.
-            </p>
-          </div>
-
-          <form className="form-stack" onSubmit={handleJoin}>
-            <div className="field-group">
-              <label className="field-label" htmlFor="room-code-input">
-                Código de sala
-              </label>
-              <input
-                id="room-code-input"
-                name="roomCode"
-                className="text-input code-input"
-                type="text"
-                maxLength={8}
-                placeholder="ABC234"
-                value={roomCode}
-                onChange={(e) => setRoomCode(normalizeRoomCode(e.target.value))}
-                autoCapitalize="characters"
-                spellCheck={false}
-                disabled={loading}
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="btn btn-secondary"
-              disabled={loading}
-            >
-              {loading ? "Entrando..." : "Entrar en la sala"}
-            </button>
-          </form>
-        </section>
+        </button>
+        <button type="button" className="btn btn-outline" disabled={loading} onClick={() => switchMode(!joining)}>
+          <span className="text-in" key={String(joining)}>{joining ? "Volver" : "Entrar con código"}</span>
+        </button>
       </div>
-    </>
+      {recent && (
+        <button type="button" className="resume-btn" data-testid="resume-room" disabled={loading || joining}
+          style={{ visibility: joining ? "hidden" : "visible" }}
+          onClick={() => onNavigateToRoom(recent.roomCode)}>
+          <LineIcon kind="ship" size={22} />
+          <span>Volver a <strong>{recent.roomCode}</strong> como {recent.playerName}</span>
+          <LineIcon kind="next" size={18}/>
+        </button>
+      )}
+    </form>
   );
 }

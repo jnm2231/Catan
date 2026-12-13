@@ -38,10 +38,13 @@ test.describe("Hito 4 — Motor geométrico y tablero interactivo", () => {
       );
 
       // 2. Iniciar tablero estándar 3-4 jugadores
+      await pageHost.getByLabel("Orden inicial aleatorio").uncheck();
+      await expect(pageGuest.getByLabel("Orden inicial aleatorio")).not.toBeChecked();
       await pageHost.getByTestId("start-game-btn").click();
 
       for (const page of [pageHost, pageGuest]) {
         await expect(page.getByTestId("board-screen")).toBeVisible();
+        await page.getByTestId("info-toggle-btn").click();
         await expect(page.getByTestId("board-layout-label")).toHaveText(
           "Estándar 3–4 jugadores",
         );
@@ -52,6 +55,7 @@ test.describe("Hito 4 — Motor geométrico y tablero interactivo", () => {
           "19 losetas · 54 vértices · 72 aristas · 9 puertos",
         );
 
+        await page.keyboard.press("Escape");
         // Verificar las 6 capas gráficas independientes y conteos exactos sin duplicados
         for (const layer of [
           "ocean",
@@ -67,30 +71,48 @@ test.describe("Hito 4 — Motor geométrico y tablero interactivo", () => {
         }
         await expect(page.locator("[data-hex-id]")).toHaveCount(19);
         await expect(page.locator("[data-port-id]")).toHaveCount(9);
+        await expect(page.locator('[data-layer="ocean"] path')).toHaveCount(6);
+        await expect(page.locator('[data-layer="terrain"] use')).toHaveCount(19);
+        await expect(page.locator('[aria-label="Puerto de piedra, dos por uno"]')).toBeVisible();
+        const frame = await page.locator(".board-fit").boundingBox();
+        expect(frame).not.toBeNull();
+        for (const label of await page.locator("[data-port-id] rect").all()) {
+          const box = (await label.boundingBox())!;
+          expect(box.x).toBeGreaterThanOrEqual(frame!.x);
+          expect(box.y).toBeGreaterThanOrEqual(frame!.y);
+          expect(box.x + box.width).toBeLessThanOrEqual(frame!.x + frame!.width);
+          expect(box.y + box.height).toBeLessThanOrEqual(frame!.y + frame!.height);
+        }
         await expect(page.locator("[data-vertex-id]")).toHaveCount(54);
         await expect(page.locator("[data-edge-id]")).toHaveCount(72);
       }
 
-      // 3. Selección de vértices y aristas canónicas
-      await pageHost
+      // 3. Bruno puede inspeccionar posiciones mientras Alicia construye.
+      await pageGuest
         .locator('[data-vertex-id="V:0,0:N"]')
-        .click({ force: true });
-      await expect(pageHost.getByTestId("selection-inspector")).toContainText(
-        "Vértice:",
+        .click();
+      await pageGuest.getByTestId("info-toggle-btn").click();
+      await expect(pageGuest.getByTestId("selection-inspector")).toContainText(
+        "Vértice ·",
       );
-      await expect(pageHost.getByTestId("selection-inspector")).toContainText(
+      await expect(pageGuest.getByTestId("selection-inspector")).toContainText(
         "V:0,0:N",
       );
+      await pageGuest.keyboard.press("Escape");
 
-      await pageHost
+      await pageGuest
         .locator('[data-edge-id="E:0,0:NE"]')
-        .click({ force: true });
-      await expect(pageHost.getByTestId("selection-inspector")).toContainText(
-        "Arista:",
+        .click();
+      await pageGuest.getByTestId("info-toggle-btn").click();
+      await expect(pageGuest.getByTestId("selection-inspector")).toContainText(
+        "Arista ·",
       );
-      await expect(pageHost.getByTestId("selection-inspector")).toContainText(
+      await expect(pageGuest.getByTestId("selection-inspector")).toContainText(
         "E:0,0:NE",
       );
+      await pageGuest.keyboard.press("Escape");
+      await expect(pageGuest.getByTestId("info-toggle-btn")).toHaveAttribute("data-selected", "false");
+      await expect(pageGuest.locator("[data-inspection]")).toHaveCount(0);
 
       // 4. Controles de zoom con rueda y recentrado con doble clic
       const boardStage = pageHost.getByTestId("hex-board-stage");
@@ -105,6 +127,7 @@ test.describe("Hito 4 — Motor geométrico y tablero interactivo", () => {
         "data-zoom-percent",
         initialZoom ?? "",
       );
+      await expect(pageHost.locator(".board-fit")).toHaveCSS("box-shadow", "none");
       await pageHost.mouse.dblclick(targetX, targetY);
       await expect(boardStage).toHaveAttribute(
         "data-zoom-percent",
@@ -114,13 +137,17 @@ test.describe("Hito 4 — Motor geométrico y tablero interactivo", () => {
       // 5. Recarga conserva el tablero y la sesión
       await pageGuest.reload();
       await expect(pageGuest.getByTestId("board-screen")).toBeVisible();
+      await pageGuest.getByTestId("info-toggle-btn").click();
       await expect(pageGuest.getByTestId("board-seed")).toHaveText(
         "semilla-hito4",
       );
 
       // 6. Volver al lobby, cambiar a 6 jugadores y generar tablero ampliado 5-6p
-      await pageHost.getByRole("button", { name: "Volver al lobby" }).click();
-      await expect(pageGuest.getByTestId("start-game-btn")).toBeVisible();
+      await pageHost.getByTestId("settings-toggle-btn").click();
+      await pageHost.getByRole("button", { name: "Volver a la sala" }).click();
+      await expect(pageHost.getByRole("dialog")).toContainText("se perderá el progreso");
+      await pageHost.getByTestId("confirm-action").click();
+      await expect(pageGuest.getByTestId("ready-toggle-btn")).toBeVisible();
 
       await pageHost.getByLabel("Número de jugadores").selectOption("6");
       await expect(pageGuest.getByLabel("Número de jugadores")).toHaveValue(
@@ -130,6 +157,7 @@ test.describe("Hito 4 — Motor geométrico y tablero interactivo", () => {
       await pageHost.getByTestId("start-game-btn").click();
       for (const page of [pageHost, pageGuest]) {
         await expect(page.getByTestId("board-screen")).toBeVisible();
+        await page.getByTestId("info-toggle-btn").click();
         await expect(page.getByTestId("board-layout-label")).toHaveText(
           "Ampliado 5–6 jugadores",
         );

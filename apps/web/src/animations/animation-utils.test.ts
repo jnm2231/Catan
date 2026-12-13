@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PlayerViewDto } from "@catan/protocol";
+import { makePlayerView as makeMinimalPlayerView } from "../test/player-view.js";
 import { getAnimationTimings } from "../lib/animation-prefs.js";
 import {
   buildResourceFlightPlans,
@@ -8,100 +8,8 @@ import {
   evalQuadraticBezier,
 } from "./animation-utils.js";
 
-function makeMinimalPlayerView(
-  overrides: Partial<PlayerViewDto> = {},
-): PlayerViewDto {
-  return {
-    revision: 1,
-    viewerPlayerId: "p1",
-    board: {
-      layoutId: "standard_3_4",
-      generationMode: "fixed",
-      seed: "TEST",
-      hexes: [],
-      ports: [],
-      robberHexId: "H:0,0",
-    },
-    turnOrder: ["p1", "p2"],
-    players: [
-      {
-        playerId: "p1",
-        name: "Alicia",
-        color: "terracotta",
-        seatIndex: 0,
-        resourceCount: 0,
-        pieceSupply: { roads: 15, settlements: 5, cities: 4 },
-        devCardCount: 0,
-        knightsPlayed: 0,
-        roadLength: 0,
-        settlementCount: 0,
-        cityCount: 0,
-        hasLongestRoad: false,
-        hasLargestArmy: false,
-        revealedVpCards: 0,
-        victoryPoints: 2,
-      },
-      {
-        playerId: "p2",
-        name: "Bruno",
-        color: "navy",
-        seatIndex: 1,
-        resourceCount: 0,
-        pieceSupply: { roads: 15, settlements: 5, cities: 4 },
-        devCardCount: 0,
-        knightsPlayed: 0,
-        roadLength: 0,
-        settlementCount: 0,
-        cityCount: 0,
-        hasLongestRoad: false,
-        hasLargestArmy: false,
-        revealedVpCards: 0,
-        victoryPoints: 2,
-      },
-    ],
-    myResources: { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 0 },
-    bank: { lumber: 19, brick: 19, wool: 19, grain: 19, ore: 19 },
-    vertexPieces: {},
-    edgePieces: {},
-    phase: "MAIN",
-    setupSubStep: null,
-    activePlayerId: "p1",
-    turnNumber: 1,
-    victoryPointsToWin: 10,
-    friendlyRobber: true,
-    lastRoll: null,
-    rollHistory: [],
-    lastProduction: [],
-    lastSteal: null,
-    pendingDiscards: {},
-    robberVictimIds: [],
-    legalRobberHexes: [],
-    myDevCards: [],
-    devCardDeckCount: 25,
-    playedDevCardThisTurn: false,
-    freeRoadsRemaining: 0,
-    longestRoadHolderId: null,
-    longestRoadLength: 0,
-    largestArmyHolderId: null,
-    largestArmySize: 0,
-    myTotalVictoryPoints: 2,
-    canBuyDevCard: false,
-    activeTradeOffer: null,
-    tradeRates: { lumber: 4, brick: 4, wool: 4, grain: 4, ore: 4 },
-    winnerPlayerId: null,
-    legalVertices: [],
-    legalEdges: [],
-    legalRoadEdges: [],
-    legalSettlementVertices: [],
-    legalCityVertices: [],
-    canAfford: { road: false, settlement: false, city: false },
-    events: [],
-    ...overrides,
-  };
-}
-
 describe("animation-prefs timings", () => {
-  it("returns zero durations when animations are off and shorter durations when reduced", () => {
+  it("uses static feedback without camera travel or dice cycling in reduced mode", () => {
     const off = getAnimationTimings("off");
     const reduced = getAnimationTimings("reduced");
     const full = getAnimationTimings("full");
@@ -109,11 +17,14 @@ describe("animation-prefs timings", () => {
     expect(off.diceMs).toBe(0);
     expect(off.flightMs).toBe(0);
     expect(off.awardFlightMs).toBe(0);
-    expect(reduced.diceMs).toBeGreaterThan(0);
-    expect(reduced.diceMs).toBeLessThan(full.diceMs);
-    expect(reduced.flightMs).toBeLessThan(full.flightMs);
-    expect(reduced.awardFlightMs).toBeGreaterThan(0);
-    expect(reduced.awardFlightMs).toBeLessThan(full.awardFlightMs);
+    expect(off.feedbackMs).toBe(0);
+    expect(reduced.diceMs).toBe(0);
+    expect(reduced.flightMs).toBe(0);
+    expect(reduced.awardFlightMs).toBe(0);
+    expect(reduced.feedbackMs).toBeGreaterThan(0);
+    expect(full.diceMs).toBeGreaterThan(0);
+    expect(getAnimationTimings("full", "fast").flightMs).toBeLessThan(full.flightMs);
+    expect(getAnimationTimings("full", "calm").awardHoldMs).toBeGreaterThan(full.awardHoldMs);
   });
 });
 
@@ -132,13 +43,15 @@ describe("evalQuadraticBezier & easeInOutCubic", () => {
 });
 
 describe("buildResourceFlightPlans", () => {
-  it("creates 1 flight for settlement payout, 2 staggered flights for city payout, and ignores empty hexes", () => {
+  it("keeps each producing tile distinct and groups duplicate payouts on the same tile", () => {
     const timings = getAnimationTimings("full");
     const plans = buildResourceFlightPlans(
       5,
       [
         { hexId: "H:0,0", resource: "lumber", payouts: {} },
         { hexId: "H:1,0", resource: "brick", payouts: { p2: 1, p1: 2 } },
+        { hexId: "H:1,0", resource: "brick", payouts: { p1: 1 } },
+        { hexId: "H:1,1", resource: "brick", payouts: { p1: 1 } },
       ],
       "p1",
       timings,
@@ -146,15 +59,11 @@ describe("buildResourceFlightPlans", () => {
     );
 
     expect(plans).toHaveLength(3);
-    // p1 sorted first (city -> 2 units staggered) with hold duration and horizontal fan offsets
-    expect(plans[0]?.playerId).toBe("p1");
-    expect(plans[0]?.delayMs).toBe(100);
-    expect(plans[0]?.holdMs).toBe(timings.resourceHoldMs);
-    expect(plans[1]?.playerId).toBe("p1");
-    expect(plans[1]?.delayMs).toBe(100 + timings.staggerUnitMs);
-    expect(plans[0]?.hoverOffsetX).not.toBe(plans[1]?.hoverOffsetX);
-    expect(plans[2]?.playerId).toBe("p2");
-    expect(plans[2]?.isViewer).toBe(false);
+    expect(new Set(plans.map((f) => f.id)).size).toBe(3);
+    expect(plans[0]).toMatchObject({ playerId: "p1", quantity: 3, isViewer: true, delayMs: 100, holdMs: timings.resourceHoldMs });
+    expect(plans[1]).toMatchObject({ playerId: "p1", hexId: "H:1,1", quantity: 1, delayMs: 100 + timings.staggerMs });
+    expect(plans[2]).toMatchObject({ playerId: "p2", quantity: 1, isViewer: false });
+    expect(plans[0]?.hoverOffsetX).not.toBe(plans[2]?.hoverOffsetX);
   });
 });
 
@@ -163,6 +72,8 @@ describe("diffGameSnapshots", () => {
     const view = makeMinimalPlayerView({ revision: 4 });
     expect(diffGameSnapshots(null, view)).toBeNull();
     expect(diffGameSnapshots(view, view)).toBeNull();
+    expect(diffGameSnapshots(view, { ...view, revision: 6 })).toBeNull();
+    expect(diffGameSnapshots(view, { ...view, revision: 5, viewerPlayerId: "p2" })).toBeNull();
     expect(
       diffGameSnapshots(view, makeMinimalPlayerView({ revision: 3 })),
     ).toBeNull();

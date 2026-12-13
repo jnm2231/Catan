@@ -37,7 +37,7 @@ import {
 import { z } from "zod";
 import { observeBot } from "../bots/bot-board.js";
 import { chooseBotActions } from "../bots/bot-policy.js";
-import { BOT_STEP_MS, nextBotWork } from "../bots/bot-scheduler.js";
+import { nextBotWork } from "../bots/bot-scheduler.js";
 import {
   createCryptoRng,
   generateSessionToken,
@@ -56,6 +56,7 @@ import {
   pickFirstFreeColor,
   selectNextHostId,
 } from "../utils/lobby-rules.js";
+import { acceptsRevision } from "../utils/action-revision.js";
 import { logError, logInfo } from "../utils/logger.js";
 import { generateRoomCode } from "../utils/room-code.js";
 
@@ -338,12 +339,18 @@ export class GameRoom extends DurableObject<Env> {
       : view;
   }
 
-  private broadcastRoomSnapshot(excludeSocket?: WebSocket): void {
+  private broadcastRoomSnapshot({ welcomed, departed, accepted }: {
+    welcomed?: WebSocket;
+    departed?: WebSocket;
+    accepted?: { playerId: string; actionId: string };
+  } = {}): void {
     const meta = this.getRoomMeta();
     if (!meta) {
       return;
     }
-    const room = this.buildRoomInfo(meta, excludeSocket);
+    // HELLO already has a WELCOME. Other seats must still see that player online.
+    const excludeSocket = welcomed ?? departed;
+    const room = this.buildRoomInfo(meta, departed);
     const gameState = this.parseGameState(meta);
 
     for (const ws of this.ctx.getWebSockets()) {
@@ -354,6 +361,7 @@ export class GameRoom extends DurableObject<Env> {
       if (att?.authenticated && att.playerId) {
         const message: ServerWsMessage = {
           type: "ROOM_SNAPSHOT",
+          ...(accepted?.playerId === att.playerId ? { acceptedActionId: accepted.actionId } : {}),
           revision: room.revision,
           room,
           gameView: this.buildProjectedView(gameState, att.playerId, room.hostPlayerId === att.playerId),
@@ -372,6 +380,7 @@ export class GameRoom extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) {
       const att = ws.deserializeAttachment() as SocketAttachment | null;
       if (att?.playerId === playerId) {
+        ws.serializeAttachment({ playerId: null, authenticated: false } satisfies SocketAttachment);
         if (notifyKicked) {
           sendWs(ws, { type: "KICKED", reason });
         }
@@ -390,19 +399,26 @@ export class GameRoom extends DurableObject<Env> {
       .toArray().map((row) => row.player_id);
   }
 
+  private pendingBot(meta: RoomMetaRow) {
+    if (this.env.APP_ENV !== "preview" || meta.status !== "PLAYING" || !this.getConnectedPlayerIds().size) {
+      return undefined;
+    }
+    const ids = this.getBotIds();
+    if (!ids.length) return undefined;
+    const state = this.parseGameState(meta);
+    if (!state) return undefined;
+    const { botPace } = parseStoredLobbyConfig(meta.config_json, meta.max_players);
+    const work = nextBotWork(state, ids, Date.parse(meta.updated_at), botPace);
+    return work ? { state, work } : undefined;
+  }
+
   private async scheduleRoomAlarm(): Promise<void> {
     const meta = this.getRoomMeta();
     if (!meta) return;
-    const now = Date.now();
+    const pending = this.pendingBot(meta);
     const expires = Date.parse(meta.expires_at);
-    const botIds = this.env.APP_ENV === "preview" && meta.status === "PLAYING" ? this.getBotIds() : [];
-    const state = botIds.length > 0 ? this.parseGameState(meta) : null;
-    const work = state ? nextBotWork(state, botIds, now) : undefined;
-    await this.ctx.storage.setAlarm(
-      work
-        ? Math.min(expires, Math.max(now + 1, Date.parse(meta.updated_at) + BOT_STEP_MS, work.earliestAt))
-        : expires,
-    );
+    const due = pending ? Math.min(expires, Math.max(Date.now() + 1, pending.work.earliestAt)) : expires;
+    await this.ctx.storage.setAlarm(due);
   }
 
   override async alarm(): Promise<void> {
@@ -421,14 +437,12 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
 
-    const now = Date.now();
-    const botIds = this.env.APP_ENV === "preview" && meta.status === "PLAYING" ? this.getBotIds() : [];
-    const state = botIds.length > 0 ? this.parseGameState(meta) : null;
-    const work = state ? nextBotWork(state, botIds, now) : undefined;
-    if (!state || !work || Math.max(Date.parse(meta.updated_at) + BOT_STEP_MS, work.earliestAt) > now) {
+    const pending = this.pendingBot(meta);
+    if (!pending || pending.work.earliestAt > Date.now()) {
       await this.scheduleRoomAlarm();
       return;
     }
+    const { state, work } = pending;
 
     // The alarm reads the latest revision and applies at most one action without
     // an intervening await. A retry computes its next intent from the saved state.
@@ -539,6 +553,11 @@ export class GameRoom extends DurableObject<Env> {
         return;
       }
 
+      if (message.length > 4096) {
+        sendWsError(ws, "INVALID_MESSAGE", "Mensaje demasiado largo.");
+        return;
+      }
+
       let raw: unknown;
       try {
         raw = JSON.parse(message);
@@ -594,6 +613,12 @@ export class GameRoom extends DurableObject<Env> {
         return;
       }
 
+      // A seat in an active or completed game must still have a valid session.
+      if (meta.status !== "LOBBY" && msg.type !== "GAME_ACTION" && msg.type !== "LOBBY_RETURN_TO_LOBBY") {
+        sendWsError(ws, "UNAUTHORIZED", "Vuelve a la sala de espera para cambiar los participantes o las reglas.");
+        return;
+      }
+
       switch (msg.type) {
         case "LOBBY_SELECT_COLOR":
           await this.handleWsSelectColor(ws, meta, players, actor, msg.color);
@@ -625,6 +650,7 @@ export class GameRoom extends DurableObject<Env> {
             meta,
             actor,
             msg.actionId,
+            msg.expectedRevision,
             msg.action,
           );
           break;
@@ -648,7 +674,7 @@ export class GameRoom extends DurableObject<Env> {
     this.ensureSchema();
     const att = ws.deserializeAttachment() as SocketAttachment | null;
     if (att?.authenticated && att.playerId && this.getRoomMeta()) {
-      this.broadcastRoomSnapshot(ws);
+      this.broadcastRoomSnapshot({ departed: ws });
     }
   }
 
@@ -656,7 +682,7 @@ export class GameRoom extends DurableObject<Env> {
     this.ensureSchema();
     const att = ws.deserializeAttachment() as SocketAttachment | null;
     if (att?.authenticated && att.playerId && this.getRoomMeta()) {
-      this.broadcastRoomSnapshot(ws);
+      this.broadcastRoomSnapshot({ departed: ws });
     }
   }
 
@@ -738,7 +764,7 @@ export class GameRoom extends DurableObject<Env> {
       room,
       gameView: this.buildProjectedView(gameState, player.player_id, player.is_host === 1),
     });
-    this.broadcastRoomSnapshot(ws);
+    this.broadcastRoomSnapshot({ welcomed: ws });
     if (this.env.APP_ENV === "preview" && meta.status === "PLAYING") {
       await this.scheduleRoomAlarm();
     }
@@ -1108,7 +1134,7 @@ export class GameRoom extends DurableObject<Env> {
       })),
       randomTurnOrder: config.randomTurnOrder,
       seed,
-      ...(hasBots ? { devCardSeed: generateSessionToken() } : {}),
+      devCardRng: createCryptoRng(),
       nowIso,
       victoryPointsToWin: config.victoryPointsToWin,
       friendlyRobber: config.friendlyRobber,
@@ -1117,6 +1143,7 @@ export class GameRoom extends DurableObject<Env> {
     const syncedGameState: GameState = {
       ...initialGameState,
       revision: nextRevision,
+      events: initialGameState.events.map((event) => ({ ...event, revision: nextRevision })),
     };
 
     this.ctx.storage.transactionSync(() => {
@@ -1181,6 +1208,7 @@ export class GameRoom extends DurableObject<Env> {
     meta: RoomMetaRow,
     actor: PlayerRow,
     actionId: string,
+    expectedRevision: number,
     actionDto: GameActionDto,
   ): Promise<void> {
     if (actionId.startsWith("bot:")) {
@@ -1194,16 +1222,25 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     const existingAction = this.ctx.storage.sql
-      .exec<{ action_id: string }>(
-        "SELECT action_id FROM action_log WHERE action_id = ?",
+      .exec<{ player_id: string; action_json: string }>(
+        "SELECT player_id, action_json FROM action_log WHERE action_id = ?",
         actionId,
       )
       .toArray();
-    if (existingAction.length > 0) {
+    const previous = existingAction[0];
+    if (previous) {
+      if (previous.player_id !== actor.player_id || previous.action_json !== JSON.stringify(actionDto)) {
+        sendWs(ws, {
+          type: "ACTION_REJECTED", actionId, code: "INVALID_MESSAGE",
+          message: "El identificador ya se usó en otra acción.", currentRevision: meta.revision,
+        });
+        return;
+      }
       const room = this.buildRoomInfo(meta);
       const gameState = this.parseGameState(meta);
       sendWs(ws, {
         type: "ROOM_SNAPSHOT",
+        acceptedActionId: actionId,
         revision: room.revision,
         room,
         gameView: this.buildProjectedView(gameState, actor.player_id, actor.is_host === 1),
@@ -1226,6 +1263,19 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
 
+    if (!acceptsRevision(currentState, actor.player_id, expectedRevision, actionDto)) {
+      sendWs(ws, {
+        type: "ACTION_REJECTED", actionId, code: "STALE_REVISION",
+        message: "La partida ha cambiado. Revisa la mesa y vuelve a elegir.",
+        currentRevision: meta.revision,
+      });
+      sendWs(ws, {
+        type: "ROOM_SNAPSHOT", revision: meta.revision, room: this.buildRoomInfo(meta),
+        gameView: this.buildProjectedView(currentState, actor.player_id, actor.is_host === 1),
+      });
+      return;
+    }
+
     const rejection = this.applyAndStoreGameAction(
       meta, currentState, actor.player_id, actionId, actionDto as GameAction,
       this.canUsePreviewTools(actor.is_host === 1), false,
@@ -1242,7 +1292,7 @@ export class GameRoom extends DurableObject<Env> {
     }
 
     await this.scheduleRoomAlarm();
-    this.broadcastRoomSnapshot();
+    this.broadcastRoomSnapshot({ accepted: { playerId: actor.player_id, actionId } });
   }
 
   private applyAndStoreGameAction(
@@ -1374,7 +1424,7 @@ export class GameRoom extends DurableObject<Env> {
     }
 
     await this.scheduleRoomAlarm();
-    this.broadcastRoomSnapshot(ws);
+    this.broadcastRoomSnapshot({ departed: ws });
   }
 
   private async handleCreate(request: Request): Promise<Response> {

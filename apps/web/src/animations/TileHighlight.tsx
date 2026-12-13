@@ -1,68 +1,26 @@
 import { memo } from "react";
+import { NUMBER_PIPS } from "@catan/engine";
 
-interface TileHighlightProps {
+export const TileHighlight = memo(function TileHighlight({ numberToken, isHighlighted, compact, blocked }: {
   numberToken: number;
-  pips: number;
-  isHot: boolean;
   isHighlighted: boolean;
-}
-
-/**
- * Circular hex number token with lightweight vector highlight when its rolled
- * number is active (persists cleanly until the next dice roll begins).
- */
-export const TileHighlight = memo(function TileHighlight({
-  numberToken,
-  pips,
-  isHot,
-  isHighlighted,
-}: TileHighlightProps) {
+  compact: boolean;
+  blocked: boolean;
+}) {
+  const color = numberToken === 6 || numberToken === 8 ? "#b03525" : "#14383c";
+  const pips = NUMBER_PIPS[numberToken] ?? 0;
   return (
-    <g
-      className={`number-token-chit ${isHighlighted ? "is-highlighted" : ""}`}
-      data-number-highlighted={isHighlighted ? "true" : undefined}
-    >
-      {isHighlighted && (
-        <circle
-          className="number-token-halo"
-          cx="0"
-          cy="0"
-          r="22.5"
-          fill="none"
-          stroke="rgba(245, 194, 66, 0.58)"
-          strokeWidth="3.8"
-        />
-      )}
-      <circle
-        className="number-token-disc"
-        cx="0"
-        cy="0"
-        r="19"
-        fill={isHighlighted ? "#fff7d1" : "#f8f1df"}
-        stroke={isHighlighted ? "#d97b14" : "#b59e72"}
-        strokeWidth={isHighlighted ? 3.2 : 2}
-      />
-      <text
-        x="0"
-        y="3"
-        textAnchor="middle"
-        fontSize="16"
-        fontWeight="800"
-        fontFamily="Georgia, serif"
-        fill={isHot ? "#b8291d" : "#1f2428"}
-      >
-        {numberToken}
-      </text>
-      <text
-        x="0"
-        y="13"
-        textAnchor="middle"
-        fontSize="7"
-        letterSpacing="1"
-        fill={isHot ? "#b8291d" : "#4e565e"}
-      >
-        {"•".repeat(pips)}
-      </text>
+    <g transform={blocked ? "translate(0 21) scale(.74)" : compact ? "scale(1.09)" : undefined}>
+      <g className={`number-token-chit ${isHighlighted ? "is-highlighted" : ""}`}
+        data-number-highlighted={isHighlighted || undefined}>
+        {isHighlighted && <circle r="25.4" fill="#ffce64" stroke="#895f29" strokeWidth="1.3"/>}
+        <circle r="21" fill="#fff6df" stroke="#71583a" strokeWidth="1.4"/>
+        <text x="0" y="3" textAnchor="middle" fontSize="23" fontWeight="bold"
+          fontFamily="Georgia, serif" fill={color}>{numberToken}</text>
+        {Array.from({ length: pips }, (_, i) =>
+          <circle key={i} cx={(i - (pips - 1) / 2) * 4.7} cy="12.2" r="1.55" fill={color}/>
+        )}
+      </g>
     </g>
   );
 });

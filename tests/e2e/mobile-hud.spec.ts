@@ -1,198 +1,26 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import {
+  PORTRAIT, LANDSCAPE, SHORT_LANDSCAPE, DESKTOP, RESOURCES, tapBoard, startGame, setup, resolveRobber, roll, capture, grant
+} from "./match.js";
 import { buildBoardTopology, type EdgeId, type VertexId } from "../../packages/geometry/src/index.js";
 import type { PlayerViewDto } from "../../packages/protocol/src/game.js";
 
-const PORTRAIT = { width: 320, height: 568 };
-const LANDSCAPE = { width: 667, height: 320 };
-const SHORT_LANDSCAPE = { width: 800, height: 260 };
-const DESKTOP = { width: 1366, height: 768 };
-const RESOURCES = ["lumber", "brick", "wool", "grain", "ore"] as const;
-
-function observeGame(page: Page) {
-  let latest: PlayerViewDto | undefined;
-  const actions: string[] = [];
-
-  page.on("websocket", (socket) => {
-    socket.on("framereceived", ({ payload }) => {
-      if (typeof payload !== "string" || payload === "pong") return;
-      const packet = JSON.parse(payload) as { gameView?: PlayerViewDto };
-      if (packet.gameView) latest = packet.gameView;
-    });
-    socket.on("framesent", ({ payload }) => {
-      if (typeof payload !== "string" || payload === "ping") return;
-      const packet = JSON.parse(payload) as { action?: { type: string } };
-      if (packet.action) actions.push(packet.action.type);
-    });
-  });
-
-  return {
-    page,
-    actions,
-    view() {
-      if (!latest) throw new Error("Missing authoritative player view");
-      return latest;
-    },
-  };
-}
-
-type Player = ReturnType<typeof observeGame>;
-
-async function tapBoard(page: Page, selector: string) {
-  const matches = page.locator(selector);
-  await expect(matches.first()).toBeAttached();
-  const hit = await matches.evaluateAll((nodes) => {
-    for (const [index, node] of nodes.entries()) {
-      const rect = node.getBoundingClientRect();
-      const x = Math.round(rect.x + rect.width / 2);
-      const y = Math.round(rect.y + rect.height / 2);
-      if (document.elementFromPoint(x, y) === node) {
-        return { index, x, y, isLine: node instanceof SVGLineElement };
-      }
-    }
-    return null;
-  });
-  if (!hit) throw new Error("No accessible board target for " + selector);
-  const target = matches.nth(hit.index);
-  const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
-  if (hit.isLine) {
-    // Vertical SVG lines have zero layout width, but their stroke is clickable.
-    if (touch) await page.touchscreen.tap(hit.x, hit.y);
-    else await page.mouse.click(hit.x, hit.y);
-  } else if (touch) {
-    await target.tap();
-  } else {
-    await target.click();
-  }
-}
-
-async function startGame(browser: Browser) {
-  const contexts = await Promise.all([
-    browser.newContext({ viewport: PORTRAIT, isMobile: true, hasTouch: true, reducedMotion: "reduce" }),
-    browser.newContext({ viewport: LANDSCAPE, isMobile: true, hasTouch: true, reducedMotion: "reduce" }),
-    browser.newContext({ viewport: DESKTOP, reducedMotion: "reduce" }),
-  ]);
-  const players = (await Promise.all(contexts.map((context) => context.newPage()))).map(observeGame);
-  const host = players[0]!;
-  const guest = players[1]!;
-  const desktop = players[2]!;
-  try {
-    await host.page.goto("/");
-    await host.page.getByLabel("Tu nombre en la partida").fill("Alicia");
-    await host.page.getByLabel("Capacidad de la sala").selectOption("3");
-    await host.page.getByRole("button", { name: "Crear nueva partida" }).click();
-    await host.page.waitForURL(/\/room\/[A-Z0-9]{6}$/);
-    for (const [player, name] of [[guest, "Bruno"], [desktop, "Clara"]] as const) {
-      await player.page.goto(host.page.url());
-      await player.page.getByLabel("Elige tu nombre para entrar").fill(name);
-      await player.page.getByRole("button", { name: "Unirse a la sala" }).click();
-      await expect(player.page.getByTestId("ws-status")).toHaveText("En vivo");
-    }
-    await host.page.getByLabel("Generación del tablero").selectOption("fixed");
-    await host.page.getByLabel("Orden inicial aleatorio").uncheck();
-    await host.page.getByLabel("Puntos para la victoria").selectOption("15");
-    await host.page.getByTestId("start-game-btn").click();
-    for (const { page } of players) await expect(page.getByTestId("board-screen")).toBeVisible();
-    return { players, host, guest, desktop, close: () => Promise.all(contexts.map((c) => c.close())) };
-  } catch (error) {
-    await Promise.all(contexts.map((c) => c.close()));
-    throw error;
-  }
-}
-
-async function setup(host: Player, guest: Player, desktop: Player) {
-  for (const player of [host, guest, desktop, desktop, guest, host]) {
-    await expect(player.page.getByTestId("turn-banner")).toContainText("Tu turno");
-    await tapBoard(player.page, '[data-legal-vertex="true"]');
-    await expect.poll(() => player.view().setupSubStep, {
-      message: "The settlement tap sends an action for the active player",
-    }).toBe("PLACE_ROAD");
-    await tapBoard(player.page, '[data-legal-edge="true"]');
-    await expect.poll(() => player.view().setupSubStep).not.toBe("PLACE_ROAD");
-  }
-  await expect(host.page.getByTestId("roll-dice-btn")).toBeEnabled();
-}
-
-async function resolveRobber(active: Player, players: Player[], onDiscard?: (player: Player) => Promise<void>) {
-  if (active.view().phase === "DISCARD") {
-    for (const player of players) {
-      const required = active.view().pendingDiscards[player.view().viewerPlayerId];
-      if (required === undefined) continue;
-      const panel = player.page.getByRole("region", { name: "Descartar recursos" });
-      await expect(panel).toBeVisible();
-      await onDiscard?.(player);
-      let remaining = required;
-      for (const resource of RESOURCES) {
-        const count = Math.min(player.view().myResources[resource], remaining);
-        for (let index = 0; index < count; index += 1) {
-          await panel.getByTestId("discard-plus-" + resource).click();
-        }
-        remaining -= count;
-      }
-      await panel.getByTestId("confirm-discard-btn").click();
-    }
-    await expect.poll(() => active.view().phase).toBe("MOVE_ROBBER");
-  }
-  if (active.view().phase === "MOVE_ROBBER") {
-    await expect(active.page.getByTestId("robber-panel")).toContainText("Mueve el ladrón");
-    await tapBoard(active.page, "[data-legal-robber-hex]");
-    await expect.poll(() => active.view().phase).not.toBe("MOVE_ROBBER");
-  }
-  if (active.view().phase === "STEAL_ROBBER") {
-    await active.page.locator('[data-testid^="steal-victim-"]').first().click();
-  }
-  await expect(active.page.getByTestId("end-turn-btn")).toBeEnabled();
-}
-
-async function roll(player: Player, input: "button" | "readout" = "button") {
-  const { page, actions } = player;
-  const main = page.getByTestId("roll-dice-btn");
-  await expect(main).toBeEnabled();
-  const beforeRolls = actions.filter((action) => action === "ROLL_DICE").length;
-  const beforeEnds = actions.filter((action) => action === "END_TURN").length;
-  const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
-  if (touch) {
-    const faces = page.getByTestId("roll-dice-readout-btn");
-    await expect(faces).toBeEnabled();
-    await expect(main).toHaveClass(/btn-primary/);
-    const mainRect = (await main.boundingBox())!;
-    const x = Math.round(mainRect.x + mainRect.width / 2);
-    const y = Math.round(mainRect.y + mainRect.height / 2);
-    if (input === "readout") await faces.locator("svg").first().tap();
-    else await main.tap();
-
-    // A real second touch, even if the Worker has already changed the label.
-    await expect(main).toBeHidden();
-    const end = page.getByTestId("end-turn-btn");
-    await expect(end).toBeDisabled();
-    await page.touchscreen.tap(x, y);
-    expect(actions.filter((action) => action === "END_TURN")).toHaveLength(beforeEnds);
-  } else {
-    await main.click();
-    await expect(main).toBeHidden();
-  }
-  expect(actions.filter((action) => action === "ROLL_DICE")).toHaveLength(beforeRolls + 1);
-}
-
 async function checkTradePanel(page: Page, title: string, submitId: string) {
-  const panel = page.getByRole("region", { name: title, exact: true });
+  const panel = page.getByRole("dialog", { name: title, exact: true });
   await expect(panel).toBeVisible();
   await expect(panel).toBeInViewport({ ratio: 0.99 });
   await expect(panel).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  const areas = await panel.evaluate((element) => {
+  await expect(panel).toHaveJSProperty("open", true);
+  // A mobile viewport and its native dialog can finish a rotation on different frames.
+  await expect.poll(() => panel.evaluate((element) => {
     const rect = element.getBoundingClientRect();
-    const board = element.closest(".board-page")!;
-    const style = getComputedStyle(board);
+    const style = getComputedStyle(element.closest(".board-page")!);
     return {
-      width: rect.width,
-      top: rect.top,
-      bottom: rect.bottom,
-      safeTop: Number.parseFloat(style.paddingTop),
-      safeBottom: innerHeight - Number.parseFloat(style.paddingBottom),
+      width: rect.width <= Math.min(760, innerWidth),
+      top: rect.top >= Number.parseFloat(style.paddingTop),
+      bottom: rect.bottom <= innerHeight - Number.parseFloat(style.paddingBottom) + 1,
     };
-  });
-  expect(areas.width).toBeLessThanOrEqual(480);
-  expect(areas.top).toBeGreaterThanOrEqual(areas.safeTop + 36);
-  expect(areas.bottom).toBeLessThanOrEqual(areas.safeBottom + 1);
+  })).toEqual({ width: true, top: true, bottom: true });
   for (const id of ["close-trade-drawer-btn", submitId]) {
     const control = panel.getByTestId(id);
     await expect(control).toBeInViewport();
@@ -206,20 +34,22 @@ async function checkTradePanel(page: Page, title: string, submitId: string) {
 async function checkDiceFrame(page: Page) {
   const frame = page.locator(".game-turn-readout .dice-stage");
   const parts = frame.locator(".die-pip-tile svg, .dice-total-box");
-  const outer = (await frame.boundingBox())!;
   await expect(parts).toHaveCount(3);
-  for (const part of await parts.all()) {
-    const inner = (await part.boundingBox())!;
-    expect(inner.x).toBeGreaterThan(outer.x + 1);
-    expect(inner.y).toBeGreaterThan(outer.y + 1);
-    expect(inner.x + inner.width).toBeLessThan(outer.x + outer.width - 1);
-    expect(inner.y + inner.height).toBeLessThan(outer.y + outer.height - 1);
-  }
+  // Read every rectangle on the same frame, including when a rotation just changed the layout.
+  await expect.poll(() => frame.evaluate((element) => {
+    const outer = element.getBoundingClientRect();
+    const parts = element.querySelectorAll(".die-pip-tile svg, .dice-total-box");
+    return parts.length === 3 && Array.from(parts).every((part) => {
+      const inner = part.getBoundingClientRect();
+      return inner.x > outer.x + 1 && inner.y > outer.y + 1 &&
+        inner.right < outer.right - 1 && inner.bottom < outer.bottom - 1;
+    });
+  })).toBe(true);
 }
 
 async function checkLeftPan(page: Page) {
   const svg = page.locator(".board-svg");
-  const world = svg.locator(":scope > g").first();
+  const world = svg.locator("[data-island]");
   const before = await world.getAttribute("transform");
   const stage = page.getByTestId("hex-board-stage");
   const zoomBefore = Number(await stage.getAttribute("data-zoom-percent"));
@@ -232,6 +62,8 @@ async function checkLeftPan(page: Page) {
   });
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect.poll(async () => Number(await stage.getAttribute("data-zoom-percent"))).toBeGreaterThan(zoomBefore);
+  await expect(page.locator(".board-fit")).toHaveCSS("box-shadow", "none");
+  await expect(svg.locator("[data-island]")).toHaveCount(1);
   const afterPinch = await world.getAttribute("transform");
   await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 270, y: 128 }] });
   await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 135, y: 128 }] });
@@ -241,14 +73,14 @@ async function checkLeftPan(page: Page) {
   expect(panX(await world.getAttribute("transform"))).toBeLessThan(panX(afterPinch));
   await expect(svg).toHaveCSS("padding-left", "0px");
   await expect(svg).toHaveCSS("padding-right", "0px");
-  // A position inside the old clipped strip and between the player cards.
+  // A drag between cards still reaches the SVG, without any zoomed tiles under the controls.
   expect(await svg.evaluate((element) => {
     const [first, second] = document.querySelectorAll(".player-strip-card");
     if (!first || !second) return false;
     const a = first.getBoundingClientRect();
     const b = second.getBoundingClientRect();
     const y = (a.bottom + b.top) / 2;
-    return document.elementFromPoint(a.left + a.width / 2, y)?.closest("svg") === element;
+    return document.elementFromPoint(a.left + a.width / 2, y) === element;
   })).toBe(true);
   await capture(page, "01-tablero-paneo-800x260");
   await client.detach();
@@ -263,6 +95,7 @@ async function checkLeftPan(page: Page) {
   await expect(world).toHaveAttribute("transform", camera!);
   await page.getByTestId("recenter-board-btn").tap();
   await expect(world).toHaveAttribute("transform", before!);
+  await expect(page.locator(".board-fit")).toHaveCSS("box-shadow", "none");
 }
 
 async function simulateSafeInsets(page: Page, left: number, right: number) {
@@ -281,45 +114,44 @@ async function simulateSafeInsets(page: Page, left: number, right: number) {
 async function checkMobileHud(page: Page, landscape: boolean) {
   const screen = page.getByTestId("board-screen");
   for (const id of [
-    "game-topbar", "game-players-panel", "hex-board-stage", "recenter-board-btn",
-    "dice-readout", "open-dev-cards-btn", "open-bank-trade-btn",
-    "build-road-btn", "build-settlement-btn", "build-city-btn", "buy-dev-card-btn",
+    "game-players-panel", "hex-board-stage", "recenter-board-btn", "turn-controls",
+    "open-dev-cards-btn", "open-general-trade-btn", "open-build-btn",
+    "history-btn", "info-toggle-btn", "settings-toggle-btn",
     ...RESOURCES.map((res) => "my-resource-" + res),
   ]) {
     const item = screen.getByTestId(id);
     await expect(item).toHaveCount(1);
     await expect(item).toBeInViewport({ ratio: 0.95 });
   }
-  await expect(screen.locator(".mobile-turn-action")).toHaveCount(1);
-  await expect(screen.locator(".mobile-turn-action")).toBeInViewport();
-  await checkDiceFrame(page);
-  await expect(screen.getByTestId("dev-cards-panel")).toBeHidden();
-  await expect(screen.getByTestId("open-general-trade-btn")).toHaveCount(1);
-  if (landscape) {
-    await expect(screen.getByTestId("mobile-trade-btn")).toBeHidden();
-    await expect(screen.getByTestId("open-general-trade-btn")).toBeVisible();
-    await expect(screen.getByTestId("board-sidebar").getByText("Oferta general")).toHaveCount(0);
-    const board = await screen.getByTestId("hex-board-stage").boundingBox();
-    expect(board?.width).toBe(LANDSCAPE.width);
-    expect(board?.height).toBe(LANDSCAPE.height);
+  await expect(screen.locator(".cmd-main")).toHaveCount(1);
+  await expect(screen.locator(".cmd-main")).toBeInViewport({ ratio: 1 });
+  if (await screen.locator(".setup-hint").count()) {
+    await expect(screen.locator(".setup-hint")).toBeInViewport();
   } else {
-    await expect(screen.getByTestId("mobile-trade-btn")).toBeInViewport();
-    await expect(screen.getByTestId("open-general-trade-btn")).toBeHidden();
-    const players = screen.getByTestId("game-players-panel");
-    expect(await players.evaluate((el) => el.scrollWidth)).toBeGreaterThan(PORTRAIT.width - 12);
+    await checkDiceFrame(page);
   }
+  await expect(screen.getByTestId("dev-cards-panel")).toBeHidden();
+  const players = screen.getByTestId("game-players-panel");
+  await expect(players.locator(".player-strip-card")).toHaveCount(3);
+  for (const seat of await players.getByRole("button").all()) {
+    await expect(seat).toBeInViewport({ ratio: 1 });
+  }
+  expect(await players.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  const board = await screen.getByTestId("hex-board-stage").boundingBox();
+  expect(board?.width).toBe(landscape ? LANDSCAPE.width : PORTRAIT.width);
+  expect(board?.height).toBe(landscape ? LANDSCAPE.height : PORTRAIT.height);
+  await screen.getByTestId("open-build-btn").tap();
+  const build = page.getByRole("dialog", { name: "Construir" });
+  await expect(build).toBeInViewport({ ratio: .99 });
+  for (const id of ["build-road-btn", "build-settlement-btn", "build-city-btn", "buy-dev-card-btn"]) {
+    await expect(build.getByTestId(id)).toBeVisible();
+  }
+  await capture(page, landscape ? "landscape-projects" : "portrait-projects");
+  await build.getByRole("button", { name: "Cerrar" }).tap();
   expect(await page.evaluate(() => ({
     x: document.documentElement.scrollWidth - innerWidth,
     y: document.documentElement.scrollHeight - innerHeight,
   }))).toEqual({ x: 0, y: 0 });
-}
-
-async function capture(page: Page, name: string) {
-  const directory = process.env.HEXIA_MOBILE_SCREENSHOTS;
-  if (!directory) return;
-  await expect(page.getByTestId("animation-overlay")).toHaveCount(0);
-  await expect(page.locator(".dice-total-box.is-concealed")).toHaveCount(0);
-  await page.screenshot({ path: directory + "/" + name + ".png" });
 }
 
 test("keeps the live mobile game usable across touch, rotation and desktop", async ({ browser, browserName }) => {
@@ -332,10 +164,19 @@ test("keeps the live mobile game usable across touch, rotation and desktop", asy
     await expect(desktop.page.getByTestId("recenter-board-btn")).toHaveCount(0);
     await expect(desktop.page.getByTestId("open-dev-cards-btn")).toHaveCount(0);
 
+    const candidate = host.page.locator('[data-legal-vertex="true"]').first();
+    await expect(candidate).toHaveAccessibleName(/Colocar poblado/);
+    await candidate.tap();
+    await expect(host.page.getByTestId("confirm-placement")).toHaveText("Colocar poblado");
+    await expect(host.page.locator(".play-spot.is-aimed")).toHaveCount(1);
+    expect(host.actions).not.toContain("PLACE_INITIAL_SETTLEMENT");
+    await host.page.getByRole("button", { name: "Cancelar", exact: true }).tap();
+    await expect(host.page.getByTestId("confirm-placement")).toHaveCount(0);
+    expect(host.actions).not.toContain("PLACE_INITIAL_SETTLEMENT");
     await capture(host.page, "setup-portrait");
     await capture(guest.page, "setup-landscape");
     if (browserName === "chromium") {
-      const world = host.page.locator(".board-svg > g").first();
+      const world = host.page.locator(".board-svg [data-island]");
       const initial = await world.getAttribute("transform");
       const svg = (await host.page.locator(".board-svg").boundingBox())!;
       const client = await host.page.context().newCDPSession(host.page);
@@ -356,6 +197,7 @@ test("keeps the live mobile game usable across touch, rotation and desktop", asy
       await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await expect.poll(async () => Number(await stage.getAttribute("data-zoom-percent"))).toBeGreaterThan(zoom);
       expect(host.actions).not.toContain("PLACE_INITIAL_SETTLEMENT");
+      await expect(host.page.getByTestId("confirm-placement")).toHaveCount(0);
       await host.page.getByTestId("recenter-board-btn").tap();
       await expect(world).toHaveAttribute("transform", initial!);
       await client.detach();
@@ -373,7 +215,7 @@ test("keeps the live mobile game usable across touch, rotation and desktop", asy
     await capture(guest.page, "landscape-667x320");
     await capture(desktop.page, "desktop-1366x768");
 
-    await host.page.getByTestId("mobile-trade-btn").tap();
+    await host.page.getByTestId("open-general-trade-btn").tap();
     await checkTradePanel(host.page, "Oferta general", "propose-trade-btn");
     await host.page.getByTestId("close-trade-drawer-btn").tap();
     await host.page.getByTestId("open-dev-cards-btn").tap();
@@ -394,10 +236,11 @@ test("keeps the live mobile game usable across touch, rotation and desktop", asy
     await host.page.getByTestId("open-general-trade-btn").tap();
     await expect(host.page.getByTestId("trade-panel")).toContainText("Oferta general");
     await host.page.getByTestId("close-trade-drawer-btn").tap();
-    await host.page.getByTestId("open-bank-trade-btn").tap();
+    await host.page.getByTestId("my-resource-lumber").tap();
     await checkTradePanel(host.page, "Banco y puertos", "trade-bank-btn");
     await expect(host.page.getByTestId("trade-rate-lumber")).toBeVisible();
     await host.page.getByTestId("close-trade-drawer-btn").tap();
+    await host.page.getByTestId("game-player-Bruno").getByRole("button").tap();
     await host.page.getByTestId("trade-player-Bruno").tap();
     await expect(host.page.getByTestId("trade-panel")).toContainText("Comercio · Bruno");
     await host.page.getByTestId("close-trade-drawer-btn").tap();
@@ -419,13 +262,14 @@ test("keeps the live mobile game usable across touch, rotation and desktop", asy
     await host.page.emulateMedia({ reducedMotion: "no-preference" });
     await host.page.getByTestId("settings-toggle-btn").tap();
     await host.page.getByTestId("anim-mode-full").tap();
-    await host.page.getByTestId("settings-toggle-btn").tap();
+    await host.page.getByTestId("settings-popover").getByRole("button", { name: "Cerrar" }).tap();
 
     let sampledTwoDigitRoll = false;
-    for (let turn = 0; turn < 54 && !sampledTwoDigitRoll; turn += 1) {
+    let sampledPayout = false;
+    for (let turn = 0; turn < 54 && (!sampledTwoDigitRoll || !sampledPayout); turn += 1) {
       const active = players.find((player) => player.view().viewerPlayerId === host.view().activePlayerId)!;
       await roll(active);
-      if ((active.view().lastRoll?.total ?? 0) >= 10) {
+      if (!sampledTwoDigitRoll && (active.view().lastRoll?.total ?? 0) >= 10) {
         const readout = host.page.getByTestId("dice-readout");
         await expect(readout).toHaveAttribute("data-dice-animating", "true");
         await checkDiceFrame(host.page);
@@ -435,14 +279,45 @@ test("keeps the live mobile game usable across touch, rotation and desktop", asy
         await capture(host.page, "03-dados-total-dos-digitos");
         sampledTwoDigitRoll = true;
       }
+      if (!sampledPayout && active.view().lastProduction.some((record) => Object.keys(record.payouts).length)) {
+        const { lastProduction, revision } = active.view();
+        for (const player of players) {
+          await expect.poll(() => player.view().revision).toBe(revision);
+          const summary = player.page.locator(".payout-summary");
+          await expect(summary).toBeInViewport({ ratio: 1 });
+          const ids = await summary.locator("[data-payout]").evaluateAll((nodes) =>
+            nodes.map((node) => node.getAttribute("data-payout")!));
+          const recipients = [...new Set(lastProduction.flatMap(({ payouts }) => Object.keys(payouts)))];
+          expect(ids.sort()).toEqual(recipients.sort());
+          if (await summary.getAttribute("data-inline") === "true") {
+            await expect(summary.locator("[data-payout]:visible")).toHaveCount(recipients.length);
+          }
+          expect(await summary.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+          for (const id of ids) {
+            const row = summary.locator(`[data-payout="${id}"]`);
+            const seat = player.view().players.find((p) => p.playerId === id)!;
+            await expect(row.locator(".color-mark")).toHaveAttribute("data-color", seat.color);
+            for (const kind of RESOURCES) {
+              const amount = lastProduction.reduce((sum, record) =>
+                sum + (record.resource === kind ? record.payouts[id] ?? 0 : 0), 0);
+              if (amount > 0) {
+                await expect(row.locator(`[data-resource="${kind}"]`).locator("..")).toHaveText("+" + amount);
+              }
+            }
+          }
+          await capture(player.page, "payout-" + player.page.viewportSize()!.width);
+        }
+        sampledPayout = true;
+      }
       await resolveRobber(active, players);
-      if (!sampledTwoDigitRoll) {
+      if (!sampledTwoDigitRoll || !sampledPayout) {
         const nextTurn = host.view().turnNumber + 1;
         await active.page.getByTestId("end-turn-btn").click();
         await expect.poll(() => host.view().turnNumber).toBe(nextTurn);
       }
     }
     expect(sampledTwoDigitRoll).toBe(true);
+    expect(sampledPayout).toBe(true);
   } finally {
     await close();
   }
@@ -480,35 +355,27 @@ test("uses existing preview tools to verify transactions, discard and public awa
   test.setTimeout(150_000);
   const { host, guest, desktop, players, close } = await startGame(browser);
   const page = host.page;
-  async function grant(resource: (typeof RESOURCES)[number], amount: number) {
-    const before = host.view().myResources[resource];
-    const tools = page.getByTestId("preview-tools");
-    await page.getByTestId("devtools-toggle-btn").tap();
-    await tools.getByLabel("Recurso").selectOption(resource);
-    await tools.getByLabel("Cantidad").fill(String(amount));
-    await tools.getByRole("button", { name: "Añadir a mi mano" }).tap();
-    await expect.poll(() => host.view().myResources[resource]).toBe(before + amount);
-    await page.getByTestId("devtools-toggle-btn").tap();
-  }
   try {
     await setup(host, guest, desktop);
     await roll(host);
     await resolveRobber(host, players);
-    await grant("lumber", 10);
-    await page.getByTestId("open-bank-trade-btn").tap();
+    await grant(host, "lumber", 10);
+    await page.getByTestId("my-resource-lumber").tap();
     await checkTradePanel(page, "Banco y puertos", "trade-bank-btn");
     await capture(page, "portrait-bank");
     await page.setViewportSize(SHORT_LANDSCAPE);
     await checkTradePanel(page, "Banco y puertos", "trade-bank-btn");
     await capture(page, "02-banco-800x260-inicio");
     const fields = page.getByTestId("trade-drawer-fields");
-    expect(await fields.evaluate((element) => element.scrollHeight)).toBeGreaterThan(
-      await fields.evaluate((element) => element.clientHeight),
-    );
+    expect(await fields.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
+    expect(await fields.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     const rate = host.view().tradeRates.lumber;
     const beforeBank = host.view().myResources;
     await page.getByTestId("trade-rate-lumber").tap();
     await page.getByTestId("trade-receive-ore").tap();
+    await expect(page.getByTestId("trade-receive-ore")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("trade-receive-brick")).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByTestId("trade-receive-ore")).toHaveCSS("background-color", "rgb(255, 246, 223)");
     await capture(page, "02-banco-800x260");
     await page.getByTestId("trade-bank-btn").tap();
     await expect.poll(() => host.view().myResources.lumber).toBe(beforeBank.lumber - rate);
@@ -517,11 +384,16 @@ test("uses existing preview tools to verify transactions, discard and public awa
       await page.getByTestId("close-trade-drawer-btn").tap();
     }
 
+    // Keep a wood card for the public offer and ensure both players must discard
+    // on the next seven, even if the knights first steal three cards from Bruno.
+    const shortfall = 12 - host.view().myResources.lumber;
+    if (shortfall > 0) await grant(host, "lumber", shortfall);
     const request = RESOURCES.find((res) => res !== "lumber" && guest.view().myResources[res] > 0)!;
     expect(request).toBeTruthy();
+    await page.getByTestId("game-player-Bruno").getByRole("button").tap();
     await page.getByTestId("trade-player-Bruno").tap();
     await checkTradePanel(page, "Comercio · Bruno", "propose-trade-btn");
-    await page.getByTestId("trade-offer-plus-lumber").tap();
+    for (let i = 0; i < 11; i++) await page.getByTestId("trade-offer-plus-lumber").tap();
     await page.getByTestId("trade-request-plus-" + request).tap();
     await capture(page, "02-comercio-directo-800x260");
     await page.getByTestId("propose-trade-btn").tap();
@@ -529,14 +401,14 @@ test("uses existing preview tools to verify transactions, discard and public awa
     await capture(guest.page, "landscape-direct-offer");
     const beforeGuest = guest.view().myResources;
     await guest.page.getByTestId("accept-trade-btn").tap();
-    await expect.poll(() => guest.view().myResources.lumber).toBe(beforeGuest.lumber + 1);
+    await expect.poll(() => guest.view().myResources.lumber).toBe(beforeGuest.lumber + 11);
     expect(guest.view().myResources[request]).toBe(beforeGuest[request] - 1);
     if (await page.getByTestId("close-trade-drawer-btn").isVisible()) {
       await page.getByTestId("close-trade-drawer-btn").tap();
     }
 
     await page.setViewportSize(PORTRAIT);
-    await page.getByTestId("mobile-trade-btn").tap();
+    await page.getByTestId("open-general-trade-btn").tap();
     await checkTradePanel(page, "Oferta general", "propose-trade-btn");
     await page.getByTestId("trade-offer-plus-lumber").tap();
     await page.getByTestId("trade-request-plus-" + request).tap();
@@ -551,9 +423,10 @@ test("uses existing preview tools to verify transactions, discard and public awa
     await freeBuild.tap();
     await expect(freeBuild).toBeChecked();
     await expect.poll(() => host.view().legalRoadEdges.length).toBeGreaterThan(0);
-    await page.getByTestId("devtools-toggle-btn").tap();
+    await page.getByTestId("preview-tools").getByRole("button", { name: "Cerrar" }).tap();
     for (const edge of findRoadPath(host.view())) {
       if (host.view().edgePieces[edge]) continue;
+      await page.getByTestId("open-build-btn").tap();
       await page.getByTestId("build-road-btn").tap();
       await tapBoard(page, '[data-legal-edge="true"][data-edge-id="' + edge + '"]');
       await expect(page.locator('[data-piece-road="' + edge + '"]')).toBeAttached();
@@ -566,23 +439,38 @@ test("uses existing preview tools to verify transactions, discard and public awa
     }
     await capture(page, "portrait-longest-road");
 
-    for (const resource of ["wool", "grain", "ore"] as const) await grant(resource, 10);
+    for (const resource of ["wool", "grain", "ore"] as const) await grant(host, resource, 10);
     const knightCards = () => host.view().myDevCards.filter((card) => card.kind === "knight").length;
     const knightsPlayed = () => host.view().players.find(
       (player) => player.playerId === host.view().viewerPlayerId,
     )!.knightsPlayed;
     while (knightCards() < 3) {
       const count = host.view().myDevCards.length;
+      await page.getByTestId("open-build-btn").tap();
       await page.getByTestId("buy-dev-card-btn").tap();
       await expect.poll(() => host.view().myDevCards.length).toBe(count + 1);
       if (!host.view().canBuyDevCard && knightCards() < 3) {
-        for (const resource of ["wool", "grain", "ore"] as const) await grant(resource, 5);
+        for (const resource of ["wool", "grain", "ore"] as const) await grant(host, resource, 5);
       }
     }
 
     await page.getByTestId("open-dev-cards-btn").tap();
-    await expect(page.getByTestId("dev-card-knight")).toBeVisible();
-    await expect(guest.page.getByTestId("open-dev-cards-btn")).toHaveText("Mis cartas (0)");
+    const bought = page.getByTestId("dev-card-knight");
+    await expect(bought).toBeVisible();
+    await expect(bought).toHaveAttribute("data-stack-bucket", "locked");
+    await expect(bought.locator(".card-print")).toHaveCount(1);
+    await capture(page, "portrait-card-hand");
+    await bought.tap();
+    await expect(page.getByRole("dialog", { name: "Caballero" })).toContainText("Comprada este turno");
+    await expect(page.getByTestId("play-knight-btn")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Caballero" })).toHaveCount(0);
+    await expect(page.getByTestId("dev-cards-panel")).toBeVisible();
+    const rival = guest.page.getByTestId("game-player-Alicia");
+    await expect(rival.getByTestId("seat-development")).toBeVisible();
+    await expect(rival.getByTestId("seat-development")).toHaveText(String(host.view().myDevCards.length));
+    await expect(rival.getByTestId("seat-knights")).toHaveText("0");
+    await expect(guest.page.getByTestId("open-dev-cards-btn")).toHaveAccessibleName("Mis cartas (0)");
     await guest.page.getByTestId("open-dev-cards-btn").tap();
     await expect(guest.page.getByTestId("dev-card-knight")).toHaveCount(0);
     await guest.page.getByTestId("dev-cards-panel").getByRole("button", { name: "Cerrar" }).tap();
@@ -590,9 +478,14 @@ test("uses existing preview tools to verify transactions, discard and public awa
 
     let sawDiscard = false;
     const startedTurn = host.view().turnNumber;
+    let checkedTheft = false;
     for (let index = 0; index < 48; index += 1) {
       const active = players.find((player) => player.view().viewerPlayerId === host.view().activePlayerId)!;
-      if (!sawDiscard && host.view().myResources.lumber < 8) await grant("lumber", 8);
+      const hand = host.view().myResources;
+      if (!sawDiscard && Object.values(hand).reduce((n, count) => n + count, 0) < 9) {
+        const pile = RESOURCES.find((resource) => host.view().bank[resource] >= 8)!;
+        await grant(host, pile, 8);
+      }
       if (active.view().phase === "MAIN") {
         const after = host.view().turnNumber + 1;
         await active.page.getByTestId("end-turn-btn").click();
@@ -600,36 +493,123 @@ test("uses existing preview tools to verify transactions, discard and public awa
         continue;
       }
       if (active === host && host.view().turnNumber > startedTurn && knightsPlayed() < 3) {
-        await page.getByTestId("open-dev-cards-btn").tap();
-        await page.locator('[data-testid="dev-card-knight"][data-stack-bucket="playable"]').tap();
-        const play = page.getByRole("dialog").getByRole("button", { name: "Jugar Caballero" });
-        await expect(play).toBeEnabled();
-        if (knightsPlayed() === 0) await capture(page, "portrait-private-knight");
-        await play.tap();
+        const playable = page.locator('[data-testid="dev-card-knight"][data-stack-bucket="playable"]');
+        if (knightsPlayed() === 1) {
+          await page.setViewportSize(DESKTOP);
+          await expect(playable).toHaveAttribute("data-draggable", "true");
+          for (const cancel of [true, false]) {
+            await playable.hover();
+            await page.mouse.down();
+            await page.mouse.move(DESKTOP.width / 2, DESKTOP.height / 2, { steps: 6 });
+            await expect(page.getByTestId("dev-card-drag-ghost")).toBeVisible();
+            if (cancel) await page.keyboard.press("Escape");
+            else await capture(page, "desktop-play-knight");
+            await page.mouse.up();
+            await expect(page.getByTestId("dev-card-drag-ghost")).toBeHidden();
+            if (cancel) {
+              expect(knightsPlayed()).toBe(1);
+              await expect(page.getByRole("dialog", { name: "Caballero" })).toHaveCount(0);
+            }
+          }
+          await expect.poll(knightsPlayed).toBe(2);
+          await page.setViewportSize(PORTRAIT);
+        } else {
+          await page.getByTestId("open-dev-cards-btn").tap();
+          if (knightsPlayed() === 0) await playable.tap();
+          else await playable.press("Enter");
+          const play = page.getByRole("dialog", { name: "Caballero" }).getByRole("button", { name: "Jugar Caballero" });
+          await expect(play).toBeEnabled();
+          if (knightsPlayed() === 0) await capture(page, "portrait-private-knight");
+          await play.tap();
+        }
         await expect(page.getByTestId("dev-cards-panel")).toBeHidden();
         await expect.poll(() => host.view().phase).toBe("MOVE_ROBBER");
         await expect(page.getByTestId("robber-panel")).toContainText("Ladrón activo");
         if (knightsPlayed() === 1) await capture(page, "portrait-robber");
-        await tapBoard(page, "[data-legal-robber-hex]");
+        const state = host.view();
+        const guestId = guest.view().viewerPlayerId;
+        const topology = buildBoardTopology(state.board.hexes
+          .filter((hex) => hex.terrain !== "sea").map((hex) => hex.coord));
+        const adjacent = topology.vertexIds.filter((id) => state.vertexPieces[id]?.playerId === guestId)
+          .flatMap((vertex) => topology.vertexToHexes[vertex] ?? [])
+          .find((id) => state.legalRobberHexes.includes(id));
+        if (!checkedTheft) {
+          expect(adjacent).toBeDefined();
+          await desktop.page.emulateMedia({ reducedMotion: "no-preference" });
+          await expect(desktop.page.locator("html")).toHaveAttribute("data-motion", "full");
+        }
+        await tapBoard(page, adjacent ? `[data-legal-robber-hex="${adjacent}"]` : "[data-legal-robber-hex]");
         await expect.poll(() => host.view().phase).not.toBe("MOVE_ROBBER");
-        if (host.view().phase === "STEAL_ROBBER") {
+        if (!checkedTheft) {
+          await page.getByTestId("steal-victim-Bruno").click();
+          const hidden = desktop.page.locator('[data-origin="steal"]');
+          await expect(hidden).toHaveAttribute("data-animation-flight", "mystery");
+          await expect(hidden).toHaveAttribute("data-recipient", state.viewerPlayerId);
+          // Frames for three independent sockets can arrive in any order.
+          await expect.poll(() => host.view().lastSteal?.revision ?? -1).toBeGreaterThan(state.revision);
+          const revision = host.view().lastSteal!.revision;
+          await expect.poll(() => players.map((player) => player.view().lastSteal?.revision))
+            .toEqual(players.map(() => revision));
+          const resource = host.view().lastSteal?.resource;
+          expect(resource).toBeTruthy();
+          for (const player of players) {
+            const receipt = player.page.getByTestId("steal-summary");
+            await expect(receipt).toBeInViewport({ ratio: 1 });
+            await expect(receipt.locator(`[data-lost="${guestId}"]`)).toContainText("−1");
+            await expect(receipt.locator(`[data-received="${state.viewerPlayerId}"]`)).toContainText("+1");
+            if (player === desktop) {
+              expect(player.view().lastSteal?.resource).toBeNull();
+              await expect(receipt.locator("[data-resource]")).toHaveCount(0);
+              await expect(receipt).not.toHaveAttribute("aria-label", /Carta robada/);
+            } else {
+              await expect(player.page.locator("html")).toHaveAttribute("data-motion", "reduced");
+              await expect(player.page.locator('[data-origin="steal"]')).toHaveCount(0);
+              await expect(receipt.locator("..")).toHaveCSS("animation-name", "none");
+              expect(player.view().lastSteal?.resource).toBe(resource);
+              await expect(receipt.locator("[data-resource]")).toHaveAttribute("data-resource", resource!);
+            }
+          }
+          await Promise.all([capture(page, "steal-host"), capture(guest.page, "steal-guest"),
+            capture(desktop.page, "steal-observer")]);
+          await desktop.page.emulateMedia({ reducedMotion: "reduce" });
+          checkedTheft = true;
+        } else if (host.view().phase === "STEAL_ROBBER") {
           await page.locator('[data-testid^="steal-victim-"]').first().click();
         }
         await expect(page.getByTestId("roll-dice-btn")).toBeEnabled();
       }
       await roll(active);
-      await resolveRobber(active, players, async (player) => {
-        if (player === host) {
-          sawDiscard = true;
+      const together = !sawDiscard && active.view().phase === "DISCARD";
+      const chosen = RESOURCES.find((key) => host.view().myResources[key] > 0)!;
+      if (together) {
+        expect(active.view().pendingDiscards[guest.view().viewerPlayerId]).toBeGreaterThan(0);
+        await page.getByTestId("discard-plus-" + chosen).tap();
+        await page.keyboard.press("Escape");
+        await expect(page.getByTestId("confirm-discard-btn")).toBeDisabled();
+      }
+      await resolveRobber(active, [guest, host, desktop], async (player) => {
+        if (player === host && together) {
+          await expect.poll(() => host.view().pendingDiscards[guest.view().viewerPlayerId]).toBeUndefined();
+          await expect(page.getByTestId("discard-count")).toHaveText(/^1 de /);
           await capture(page, "portrait-discard");
+          await page.setViewportSize(SHORT_LANDSCAPE);
+          await expect(page.getByTestId("discard-plus-ore")).toBeInViewport();
+          await capture(page, "landscape-discard");
+          await page.getByTestId("discard-minus-" + chosen).tap();
+          await page.setViewportSize(PORTRAIT);
+          sawDiscard = true;
         }
       });
       if (sawDiscard && knightsPlayed() === 3) break;
     }
     expect(sawDiscard).toBe(true);
     expect(knightsPlayed()).toBe(3);
+    expect(checkedTheft).toBe(true);
     for (const { page: viewer } of [host, guest]) {
       const owner = viewer.getByTestId("game-player-Alicia");
+      await expect(owner.getByTestId("seat-knights")).toBeInViewport({ ratio: 1 });
+      await expect(owner.getByTestId("seat-knights")).toHaveText("3");
+      await expect(owner.getByTestId("seat-development")).toHaveText(String(host.view().myDevCards.length));
       await expect(owner.getByText("Gran Ejército", { exact: true })).toBeVisible();
       await expect(owner.getByText("Gran Ejército", { exact: true })).toBeInViewport();
       await expect(owner.getByText("Gran Ruta", { exact: true })).toBeInViewport();

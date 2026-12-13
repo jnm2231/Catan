@@ -8,6 +8,10 @@ import {
 import { RoomInfoSchema } from "./rooms.js";
 
 export {
+  BOT_PACE_SCALE,
+  BOT_OFFER_WINDOW_MS,
+  BotPaceSchema,
+  type BotPace,
   MAX_LOBBY_BOTS,
   lobbyBotLimit,
   botGameMinimum,
@@ -44,6 +48,7 @@ export const WsErrorCodeSchema = z.enum([
   "INVALID_CONFIG",
   "PLAYER_NOT_FOUND",
   "ILLEGAL_ACTION",
+  "STALE_REVISION",
   "INTERNAL_ERROR",
 ]);
 
@@ -53,7 +58,7 @@ export const ClientWsMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("HELLO"),
     protocolVersion: z.number().int().positive(),
-    sessionToken: z.string().min(16),
+    sessionToken: z.string().min(16).max(128),
   }),
   z.object({
     type: z.literal("LOBBY_SELECT_COLOR"),
@@ -109,6 +114,7 @@ export const ServerWsMessageSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("ROOM_SNAPSHOT"),
+    acceptedActionId: z.string().min(8).max(64).optional(),
     revision: z.number().int().nonnegative(),
     room: RoomInfoSchema,
     gameView: PlayerViewSchema.nullable().default(null),

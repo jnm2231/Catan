@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createSeededRng } from "../core/prng.js";
 import { generateBoard } from "../board/generator.js";
 import { applyGameAction, createInitialGameState } from "./setup.js";
 import { getPlayerTradeRates } from "./trade.js";
@@ -13,6 +14,7 @@ function createTradeTestState(): GameState {
     seed: "hito8-trade",
   });
   const base = createInitialGameState({
+    devCardRng: createSeededRng("private-deck"),
     board,
     players: [
       { playerId: "p1", name: "Alicia", color: "terracotta", seatIndex: 0 },
@@ -94,6 +96,7 @@ describe("@catan/engine maritime & domestic trade (Hito 8)", () => {
       NOW,
     );
     expect(res1.ok).toBe(true);
+    if (res1.ok) expect(res1.newEvents[0]?.message).toContain("por 1 Piedra");
     if (!res1.ok) return;
     expect(res1.state.players.p1!.resources.lumber).toBe(1);
     expect(res1.state.players.p1!.resources.ore).toBe(1);
@@ -200,6 +203,12 @@ describe("@catan/engine maritime & domestic trade (Hito 8)", () => {
     if (!dec2.ok) return;
     state = dec2.state;
     expect(state.activeTradeOffer?.declinedBy).toEqual(["p2"]);
+    for (const type of ["ACCEPT_TRADE", "DECLINE_TRADE"] as const) {
+      expect(applyGameAction(state, "p2", { type, tradeId }, NOW)).toMatchObject({
+        ok: false, code: "INVALID_TRADE", message: "Ya rechazaste esta oferta.",
+      });
+    }
+    expect(state).toEqual(dec2.state);
 
     // p3 declines -> all eligible declined, offer clears automatically
     const dec3 = applyGameAction(

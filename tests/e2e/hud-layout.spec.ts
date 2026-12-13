@@ -1,390 +1,136 @@
 import { expect, test, type Page } from "@playwright/test";
+import { capture, expectEvent, observeGame, resolveRobber, roll, setup } from "./match.js";
 
-const SCREENSHOT_DIR =
-  "C:/Users/Juan Nicolás/.gemini/antigravity/brain/b0648ad4-6860-472d-8bdb-9e607b7a07cf/scratch";
-
-const VIEWPORTS = [
-  { name: "1366x768", width: 1366, height: 768 },
-  { name: "1920x1080", width: 1920, height: 1080 },
-  { name: "2560x1440", width: 2560, height: 1440 },
+const SIZES = [
+  [941, 601], [1024, 768], [1366, 768], [1920, 1080], [2560, 1440],
 ] as const;
 
-interface Rect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  right: number;
-  bottom: number;
-}
+async function checkLayout(page: Page, width: number, height: number, count: number) {
+  await page.setViewportSize({ width, height });
+  const screen = page.getByTestId("board-screen");
+  await expect(screen).not.toHaveClass(/is-mobile-hud/);
+  await expect(screen.locator(".player-strip-card")).toHaveCount(count);
+  await expect(screen.locator(".inventory-card")).toHaveCount(5);
+  await expect(screen.getByTestId("action-log")).toHaveCount(0);
+  await expect(screen.getByTestId("build-panel")).toHaveCount(0);
+  await expect(screen.getByTestId("open-general-trade-btn")).toHaveCount(1);
+  await expect(screen.getByTestId("recenter-board-btn")).toHaveCount(0);
 
-function rectsOverlap(a: Rect, b: Rect, tolerance = 2): boolean {
-  return !(
-    a.right <= b.x + tolerance ||
-    b.right <= a.x + tolerance ||
-    a.bottom <= b.y + tolerance ||
-    b.bottom <= a.y + tolerance
-  );
-}
-
-async function placeNextSetupTurn(page: Page) {
-  await page.locator('[data-legal-vertex="true"]').first().click({ force: true });
-  await expect(page.locator('[data-legal-edge="true"]').first()).toBeAttached();
-  await page.locator('[data-legal-edge="true"]').first().click({ force: true });
-}
-
-async function assertHudLayoutAtViewport(
-  page: Page,
-  viewport: (typeof VIEWPORTS)[number],
-  expectedPlayers: number,
-) {
-  await page.setViewportSize({ width: viewport.width, height: viewport.height });
-  await page.waitForTimeout(120);
-
-  const metrics = await page.evaluate(() => {
+  // The SVG camera refits after the DOM has received its new size.
+  await expect.poll(() => screen.evaluate((root) => {
+    const issues: string[] = [];
+    const rect = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+    const inside = (a: DOMRect, b: DOMRect) => a.left >= b.left - 1 && a.right <= b.right + 1 &&
+      a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+    const overlaps = (a: DOMRect, b: DOMRect) => a.right > b.left + 1 && b.right > a.left + 1 &&
+      a.bottom > b.top + 1 && b.bottom > a.top + 1;
+    const bounded = (selector: string, parent: string) => {
+      const area = rect(parent);
+      for (const element of root.querySelectorAll(selector)) {
+        const box = element.getBoundingClientRect();
+        if (!inside(box, area) || !box.width || !box.height) issues.push(selector + " outside " + parent);
+      }
+    };
+    const separate = (selector: string) => {
+      const boxes = Array.from(root.querySelectorAll(selector), (el) => el.getBoundingClientRect());
+      for (const [i, a] of boxes.entries()) {
+        if (boxes.slice(i + 1).some((b) => overlaps(a, b))) issues.push(selector + " overlap " + i);
+      }
+    };
     const doc = document.documentElement;
-    const readRect = (selector: string) => {
-      const el = document.querySelector(selector);
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return {
-        x: r.left,
-        y: r.top,
-        width: r.width,
-        height: r.height,
-        right: r.right,
-        bottom: r.bottom,
-      };
-    };
-
-    const playerRects = Array.from(
-      document.querySelectorAll('[data-testid^="game-player-"]'),
-    ).map((el) => {
-      const r = el.getBoundingClientRect();
-      return {
-        x: r.left,
-        y: r.top,
-        width: r.width,
-        height: r.height,
-        right: r.right,
-        bottom: r.bottom,
-      };
-    });
-
-    const bottomRows = [
-      readRect('[data-testid="my-hand-panel"]'),
-      readRect('[data-testid="build-panel"]'),
-    ];
-
-    const actionLogEl = document.querySelector('[data-testid="action-log"]');
-    const actionLogRect = actionLogEl?.getBoundingClientRect() ?? null;
-
-    return {
-      innerWidth: window.innerWidth,
-      innerHeight: window.innerHeight,
-      scrollWidth: doc.scrollWidth,
-      scrollHeight: doc.scrollHeight,
-      topbar: readRect('[data-testid="game-topbar"]'),
-      playersBar: readRect('[data-testid="game-players-panel"]'),
-      awardRack: readRect(".board-award-rack"),
-      boardStage: readRect('[data-testid="hex-board-stage"]'),
-      turnBanner: readRect('[data-testid="turn-banner"]'),
-      sidebar: readRect('[data-testid="board-sidebar"]'),
-      devCardsPanel: readRect('[data-testid="dev-cards-panel"]'),
-      bottomBar: readRect('[data-testid="bottom-hud-bar"]'),
-      tradeDrawer: readRect('[data-testid="trade-panel"]'),
-      bankBtn: readRect('[data-testid="open-bank-trade-btn"]'),
-      generalTradeBtn: readRect('[data-testid="open-general-trade-btn"]'),
-      opponentTradeBtns: document.querySelectorAll('[data-testid^="trade-player-"]')
-        .length,
-      playerRects,
-      bottomRows,
-      actionLogHeight: actionLogRect?.height ?? 0,
-      zoomControlsCount: document.querySelectorAll(
-        '[data-testid="board-zoom-label"], .board-controls',
-      ).length,
-    };
-  });
-
-  // Zero general scroll or horizontal overflow
-  expect(
-    metrics.scrollHeight,
-    `Vertical overflow at ${viewport.name} (${expectedPlayers}p)`,
-  ).toBeLessThanOrEqual(metrics.innerHeight + 1);
-  expect(
-    metrics.scrollWidth,
-    `Horizontal overflow at ${viewport.name} (${expectedPlayers}p)`,
-  ).toBeLessThanOrEqual(metrics.innerWidth + 1);
-
-  expect(metrics.topbar).not.toBeNull();
-  expect(metrics.playersBar).not.toBeNull();
-  expect(metrics.boardStage).not.toBeNull();
-  expect(metrics.turnBanner).not.toBeNull();
-  expect(metrics.sidebar).not.toBeNull();
-  expect(metrics.devCardsPanel).not.toBeNull();
-  expect(metrics.bottomBar).not.toBeNull();
-  expect(metrics.bankBtn).not.toBeNull();
-  expect(metrics.generalTradeBtn).not.toBeNull();
-  expect(metrics.opponentTradeBtns).toBe(expectedPlayers - 1);
-  expect(metrics.actionLogHeight).toBe(0);
-  expect(metrics.zoomControlsCount).toBe(0);
-
-  // Full-bleed background board spans the viewport
-  expect(metrics.boardStage!.width).toBeGreaterThanOrEqual(
-    metrics.innerWidth - 2,
-  );
-  expect(metrics.boardStage!.height).toBeGreaterThanOrEqual(
-    metrics.innerHeight - 2,
-  );
-
-  // Turn status lives cleanly inside right dock; dev cards live inside right dock
-  expect(metrics.turnBanner!.x).toBeGreaterThanOrEqual(metrics.sidebar!.x - 1);
-  expect(metrics.turnBanner!.right).toBeLessThanOrEqual(
-    metrics.sidebar!.right + 1,
-  );
-  expect(metrics.devCardsPanel!.x).toBeGreaterThanOrEqual(
-    metrics.sidebar!.x - 1,
-  );
-
-  // Floating HUD regions stay within viewport bounds and never overlap each other
-  const floatingRegions: Rect[] = [
-    metrics.topbar!,
-    metrics.playersBar!,
-    metrics.sidebar!,
-    metrics.bottomBar!,
-    ...(metrics.awardRack ? [metrics.awardRack] : []),
-  ];
-
-  for (const r of floatingRegions) {
-    expect(r.x).toBeGreaterThanOrEqual(-1);
-    expect(r.y).toBeGreaterThanOrEqual(-1);
-    expect(r.right).toBeLessThanOrEqual(metrics.innerWidth + 2);
-    expect(r.bottom).toBeLessThanOrEqual(metrics.innerHeight + 2);
-  }
-  for (let i = 0; i < floatingRegions.length; i += 1) {
-    for (let j = i + 1; j < floatingRegions.length; j += 1) {
-      expect(
-        rectsOverlap(floatingRegions[i]!, floatingRegions[j]!),
-        `Floating HUD overlap ${i} vs ${j} at ${viewport.name}`,
-      ).toBe(false);
+    if (doc.scrollHeight > innerHeight + 1 || doc.scrollWidth > innerWidth + 1) issues.push("page scroll");
+    const stage = rect(".board-stage");
+    if (stage.width !== innerWidth || stage.height !== innerHeight) issues.push("stage");
+    const dock = rect(".bottom-hud-bar");
+    if (Math.abs(dock.left + dock.right - innerWidth) > 2 || dock.width < innerWidth * .88) issues.push("dock");
+    const regions = ".game-topbar, .game-players, .board-sidebar, .bottom-hud-bar, .board-fit";
+    bounded(regions, ".board-stage");
+    separate(regions);
+    bounded(".game-turn-readout, .card-shelf", ".board-sidebar");
+    separate(".game-turn-readout, .card-shelf");
+    bounded(".player-strip-card", ".game-players");
+    bounded('[data-testid="seat-development"], [data-testid="seat-knights"]', ".game-players");
+    separate(".player-strip-card");
+    for (const card of root.querySelectorAll(".player-strip-card")) {
+      const line = card.getBoundingClientRect();
+      if (Math.abs(line.left - rect(".game-players").left) > 1) issues.push("player column");
+      for (const label of card.querySelectorAll(".seat-name, .seat-count, .seat-score, .seat-count > span")) {
+        if (!inside(label.getBoundingClientRect(), line)) issues.push("overflow " + label.className);
+      }
     }
-  }
-
-  // Player list forms 1 vertical left column without card overlap
-  expect(metrics.playerRects).toHaveLength(expectedPlayers);
-  const firstLeft = metrics.playerRects[0]!.x;
-  for (let i = 0; i < metrics.playerRects.length; i += 1) {
-    expect(Math.abs(metrics.playerRects[i]!.x - firstLeft)).toBeLessThanOrEqual(
-      3,
-    );
-    for (let j = i + 1; j < metrics.playerRects.length; j += 1) {
-      expect(
-        rectsOverlap(metrics.playerRects[i]!, metrics.playerRects[j]!),
-      ).toBe(false);
+    bounded(".inventory-card, .cmd-main, .cmd", ".bottom-hud-bar");
+    separate(".inventory-card, .cmd-main, .cmd");
+    // The terrain uses clipped symbols. Its unpainted source extends past the coast.
+    bounded("[data-port-id] rect, [data-layer=ocean] path", ".board-fit");
+    for (const control of root.querySelectorAll(".cmd, .inventory-card, .table-tools button")) {
+      if (control.scrollWidth > control.clientWidth + 1) issues.push("text " + control.textContent);
     }
-  }
-
-  // Bottom HUD dock is centered and keeps resources/bank stacked above build costs
-  const bottomCenter = (metrics.bottomBar!.x + metrics.bottomBar!.right) / 2;
-  expect(Math.abs(bottomCenter - metrics.innerWidth / 2)).toBeLessThanOrEqual(
-    24,
-  );
-  expect(metrics.bottomBar!.width / metrics.innerWidth).toBeGreaterThanOrEqual(
-    0.42,
-  );
-  expect(metrics.bottomBar!.width / metrics.innerWidth).toBeLessThanOrEqual(
-    0.62,
-  );
-  for (const row of metrics.bottomRows) {
-    expect(row).not.toBeNull();
-  }
-  expect(
-    rectsOverlap(metrics.bottomRows[0]!, metrics.bottomRows[1]!),
-  ).toBe(false);
-
-  // Right sidebar cards keep stable fixed dimensions between Setup and Main phases
-  const turnControlsHeight = await page
-    .getByTestId("turn-controls")
-    .evaluate((el) => el.getBoundingClientRect().height);
-  expect(Math.abs(turnControlsHeight - 198)).toBeLessThanOrEqual(4);
-  expect(Math.abs(metrics.devCardsPanel!.height - 224)).toBeLessThanOrEqual(4);
+    return issues;
+  }), { message: count + " players at " + width + " × " + height }).toEqual([]);
 }
 
-test.describe("HUD estratégico en partida — Validación multi-resolución", () => {
-  test("mantiene diseño sin scroll ni solapamientos en 1366x768, 1920x1080 y 2560x1440 (3 y 6 jugadores)", async ({
-    browser,
-  }) => {
-    const captureScreenshots = process.env.CAPTURE_HUD_SCREENSHOTS === "1";
-
-    // --- 1. Partida de 3 jugadores hasta fase MAIN ---
-    const ctx3 = await Promise.all([
-      browser.newContext(),
-      browser.newContext(),
-      browser.newContext(),
-    ]);
-
+for (const seats of [3, 6]) {
+  test("fits the island, controls and " + seats + " players at desktop sizes and large text", async ({ browser }) => {
+    const contexts = await Promise.all(Array.from({ length: seats }, (_, i) =>
+      browser.newContext({ deviceScaleFactor: i === 0 && seats === 6 ? 2 : 1, reducedMotion: "reduce" })));
     try {
-      const [p1, p2, p3] = await Promise.all(ctx3.map((c) => c.newPage()));
-
-      await p1!.goto("/");
-      await p1!.getByLabel("Tu nombre en la partida").fill("Alicia");
-      await p1!.getByLabel("Capacidad de la sala").selectOption("3");
-      await p1!.getByRole("button", { name: "Crear nueva partida" }).click();
-      await p1!.waitForURL(/\/room\/[A-Z0-9]{6}$/);
-      const roomCode3 = (await p1!.getByTestId("room-code").innerText()).trim();
-
-      for (const [page, name] of [
-        [p2!, "Bruno"],
-        [p3!, "Clara"],
-      ] as const) {
-        await page.goto(`/room/${roomCode3}`);
-        await page.getByLabel("Elige tu nombre para entrar").fill(name);
-        await page.getByRole("button", { name: "Unirse a la sala" }).click();
-        await expect(page.getByTestId("ws-status")).toHaveText("En vivo");
-      }
-
-      await p1!.getByLabel("Generación del tablero").selectOption("fixed");
-      await p1!.getByLabel("Orden inicial aleatorio").uncheck();
-      await p1!.getByTestId("start-game-btn").click();
-      for (const page of [p1!, p2!, p3!]) {
-        await expect(page.getByTestId("board-screen")).toBeVisible();
-      }
-
-      await p1!.locator('[data-legal-vertex="true"]').first().click({ force: true });
-      await expect(p1!.locator('[data-legal-edge="true"]').first()).toBeAttached();
-      if (captureScreenshots) {
-        await p1!.setViewportSize({ width: 1366, height: 768 });
-        await p1!.waitForTimeout(100);
-        await p1!.screenshot({
-          path: `${SCREENSHOT_DIR}/hud-legal-roads-1366x768.png`,
-        });
-      }
-      await p1!.locator('[data-legal-edge="true"]').first().click({ force: true });
-      await placeNextSetupTurn(p2!);
-      await placeNextSetupTurn(p3!);
-      await placeNextSetupTurn(p3!);
-      await placeNextSetupTurn(p2!);
-      await placeNextSetupTurn(p1!);
-
-      await expect(p1!.getByTestId("roll-dice-btn")).toBeEnabled();
-      await p1!.getByTestId("roll-dice-btn").click();
-      await expect(p1!.getByTestId("roll-dice-btn")).toBeHidden();
-      await expect(p1!.getByTestId("dice-readout")).toContainText("=");
-
-      // Si sale 7, avanzar cualquier descarte/ladrón rápido para capturar vista MAIN
-      if (
-        await p1!
-          .getByTestId("robber-panel")
-          .isVisible()
-          .catch(() => false)
-      ) {
-        for (const p of [p1!, p2!, p3!]) {
-          const btn = p.getByTestId("confirm-discard-btn");
-          if (await btn.isVisible().catch(() => false)) {
-            const keys = ["lumber", "brick", "wool", "grain", "ore"] as const;
-            for (let step = 0; step < 12; step += 1) {
-              if (await btn.isEnabled().catch(() => false)) break;
-              for (const k of keys) {
-                const plus = p.getByTestId(`discard-plus-${k}`);
-                if (await plus.isEnabled().catch(() => false)) {
-                  await plus.click();
-                  break;
-                }
-              }
-            }
-            await btn.click();
-          }
-        }
-        if ((await p1!.locator("[data-legal-robber-hex]").count()) > 0) {
-          await p1!
-            .locator("[data-legal-robber-hex]")
-            .first()
-            .click({ force: true });
-          await expect(
-            p1!.locator("[data-legal-robber-hex]"),
-          ).toHaveCount(0);
-        }
-        const stealBtn = p1!.locator('[data-testid^="steal-victim-"]').first();
-        if (await stealBtn.isVisible().catch(() => false)) {
-          await stealBtn.click();
-        }
-      }
-
-      await expect(p1!.getByTestId("end-turn-btn")).toBeEnabled();
-      await expect(p1!.getByTestId("selection-inspector")).toBeHidden();
-
-      // Abrir Info popover temporalmente y verificar que tampoco genera scroll
-      await p1!.getByTestId("info-toggle-btn").click();
-      await expect(p1!.getByTestId("selection-inspector")).toBeVisible();
-      await p1!.getByTestId("info-toggle-btn").click();
-      await expect(p1!.getByTestId("selection-inspector")).toBeHidden();
-
-      for (const vp of VIEWPORTS) {
-        await assertHudLayoutAtViewport(p1!, vp, 3);
-        if (captureScreenshots) {
-          await p1!.screenshot({
-            path: `${SCREENSHOT_DIR}/hud-3p-${vp.name}.png`,
-          });
-        }
-        // Verificar apertura del cajón de comercio (Banco y Oferta general) sin scroll ni solapamientos
-        await p1!.getByTestId("open-bank-trade-btn").click();
-        await expect(p1!.getByTestId("trade-panel")).toBeVisible();
-        await assertHudLayoutAtViewport(p1!, vp, 3);
-        if (captureScreenshots && vp.name === "1366x768") {
-          await p1!.screenshot({
-            path: `${SCREENSHOT_DIR}/hud-3p-bank-${vp.name}.png`,
-          });
-        }
-        await p1!.getByTestId("open-general-trade-btn").click();
-        await expect(p1!.getByTestId("trade-panel")).toBeVisible();
-        await assertHudLayoutAtViewport(p1!, vp, 3);
-        if (captureScreenshots && vp.name === "1366x768") {
-          await p1!.screenshot({
-            path: `${SCREENSHOT_DIR}/hud-3p-offer-${vp.name}.png`,
-          });
-        }
-        await p1!.getByTestId("open-general-trade-btn").click();
-        await expect(p1!.getByTestId("trade-panel")).toBeHidden();
-      }
-    } finally {
-      await Promise.all(ctx3.map((c) => c.close()));
-    }
-
-    // --- 2. Partida de 6 jugadores (barra superior de 6 jugadores + tablero ampliado) ---
-    const ctx6 = await Promise.all(
-      Array.from({ length: 6 }, () => browser.newContext()),
-    );
-    try {
-      const pages = await Promise.all(ctx6.map((c) => c.newPage()));
-      const host = pages[0]!;
-      await host.goto("/");
-      await host.getByLabel("Tu nombre en la partida").fill("Jug1");
-      await host.getByLabel("Capacidad de la sala").selectOption("6");
-      await host.getByRole("button", { name: "Crear nueva partida" }).click();
-      await host.waitForURL(/\/room\/[A-Z0-9]{6}$/);
-      const roomCode6 = (await host.getByTestId("room-code").innerText()).trim();
-
-      for (let i = 1; i < 6; i += 1) {
-        const guest = pages[i]!;
-        await guest.goto(`/room/${roomCode6}`);
-        await guest.getByLabel("Elige tu nombre para entrar").fill(`Jug${i + 1}`);
+      const players = (await Promise.all(contexts.map((context) => context.newPage()))).map(observeGame);
+      const host = players[0]!;
+      const { page } = host;
+      await page.goto("/");
+      await page.getByLabel("Tu nombre en la partida").fill("Alicia");
+      await page.getByLabel("Capacidad de la sala").selectOption(String(seats));
+      await page.getByRole("button", { name: "Crear nueva partida" }).click();
+      await page.waitForURL(/\/room\/[A-Z0-9]{6}$/);
+      for (const [i, player] of players.slice(1).entries()) {
+        const guest = player.page;
+        await guest.goto(page.url());
+        await guest.getByLabel("Elige tu nombre para entrar").fill(i ? "Jugador " + (i + 2) : "Bruno");
         await guest.getByRole("button", { name: "Unirse a la sala" }).click();
         await expect(guest.getByTestId("ws-status")).toHaveText("En vivo");
       }
+      await page.getByLabel("Generación del tablero").selectOption("fixed");
+      await page.getByLabel("Orden inicial aleatorio").uncheck();
+      await page.getByTestId("start-game-btn").click();
+      for (const player of players) {
+        await expect(player.page.getByTestId("board-screen")).toBeVisible();
+        await expect(player.page.getByTestId("ws-status")).toHaveText("En vivo");
+      }
+      if (seats === 3) {
+        await setup(host, players[1]!, players[2]!);
+        await roll(host);
+        await resolveRobber(host, players);
+        await expectEvent(page, "Colocación inicial completada");
+      }
+      await page.getByTestId("info-toggle-btn").click();
+      await expect(page.getByTestId("selection-inspector")).toBeInViewport({ ratio: .99 });
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("selection-inspector")).toBeHidden();
+      await expect(page.getByTestId("info-toggle-btn")).toBeFocused();
 
-      await host.getByTestId("start-game-btn").click();
-      await expect(host.getByTestId("board-screen")).toBeVisible();
-
-      for (const vp of VIEWPORTS) {
-        await assertHudLayoutAtViewport(host, vp, 6);
-        if (captureScreenshots && vp.name === "1366x768") {
-          await host.screenshot({
-            path: `${SCREENSHOT_DIR}/hud-6p-${vp.name}.png`,
-          });
+      for (const [width, height] of SIZES) {
+        await checkLayout(page, width, height, seats);
+        await capture(page, "hud-" + seats + "p-" + width + "x" + height);
+        if (seats === 3) {
+          await page.getByTestId("my-resource-ore").click();
+          const trade = page.getByTestId("trade-panel");
+          await expect(trade).toBeInViewport({ ratio: .99 });
+          await expect(page.getByTestId("trade-rate-ore")).toHaveAttribute("aria-pressed", "true");
+          await page.getByTestId("trade-tab-players").click();
+          await expect(trade).toBeInViewport({ ratio: .99 });
+          await expect(page.getByTestId("propose-trade-btn")).toBeInViewport({ ratio: .99 });
+          await page.getByTestId("close-trade-drawer-btn").click();
+          await expect(trade).toBeHidden();
         }
       }
+      await page.getByTestId("settings-toggle-btn").click();
+      await page.getByTestId("hud-scale-xlarge").click();
+      await page.keyboard.press("Escape");
+      for (const [width, height] of SIZES.slice(0, 3)) {
+        await checkLayout(page, width, height, seats);
+      }
     } finally {
-      await Promise.all(ctx6.map((c) => c.close()));
+      await Promise.all(contexts.map((context) => context.close()));
     }
   });
-});
+}

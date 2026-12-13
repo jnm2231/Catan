@@ -5,7 +5,8 @@ import {
 } from "@catan/engine";
 import { observeBot } from "./bot-board.js";
 import { chooseBotActions } from "./bot-policy.js";
-import { BOT_OFFER_TIMEOUT_MS, nextBotWork } from "./bot-scheduler.js";
+import { BOT_OFFER_WINDOW_MS } from "@catan/protocol";
+import { nextBotWork } from "./bot-scheduler.js";
 
 const NOW = "2026-12-11T12:00:00.000Z";
 const START = Date.parse(NOW);
@@ -17,7 +18,7 @@ const players = IDS.map((playerId, seatIndex) => ({
 function create(seed: string) {
   return createInitialGameState({
     board: generateBoard({ layoutId: "standard_3_4", mode: "balanced_random", seed }),
-    players, randomTurnOrder: false, seed, devCardSeed: "independent:" + seed, nowIso: NOW,
+    players, randomTurnOrder: false, seed, devCardRng: createSeededRng(`independent:${seed}:dev-deck`), nowIso: NOW,
   });
 }
 
@@ -134,7 +135,7 @@ describe("bot policy against the authoritative engine", () => {
       offering: { lumber: 2, brick: 0, wool: 2, grain: 2, ore: 0 },
       requesting: { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 1 },
     });
-    expect(nextBotWork(offered, [seller], START)?.earliestAt).toBe(START + BOT_OFFER_TIMEOUT_MS);
+    expect(nextBotWork(offered, [seller], START)?.earliestAt).toBe(START + BOT_OFFER_WINDOW_MS.normal);
     expect(nextBotWork(offered, [seller, buyer], START)?.playerId).toBe(buyer);
     expect(intents(offered, seller)[0]?.type).toBe("CANCEL_TRADE");
     const answer = intents(offered, buyer)[0]!;
@@ -144,7 +145,7 @@ describe("bot policy against the authoritative engine", () => {
   });
 
   it.each(["mesa-norte", "mesa-sur", "mesa-este"])(
-    "simulates a full game or a bounded cap using independent seeded dice (%s)",
+    "finishes a complete match with independent seeded dice (%s)",
     (seed) => {
       let state = create(seed);
       const rng = createSeededRng("test-dice:" + seed);
@@ -153,7 +154,7 @@ describe("bot policy against the authoritative engine", () => {
       for (let step = 0; step < 2000 && state.turnNumber < 350 && !state.winnerPlayerId; step += 1) {
         const work = nextBotWork(state, IDS, now);
         expect(work).toBeDefined();
-        now = Math.max(now, work!.earliestAt) + 450;
+        now = work!.earliestAt;
         const actions = intents(state, work!.playerId);
         let advanced = false;
         for (const candidate of actions) {
@@ -173,7 +174,8 @@ describe("bot policy against the authoritative engine", () => {
         turn: state.turnNumber, winner: state.winnerPlayerId,
         actions: Object.fromEntries(counts),
       });
-      expect(state.winnerPlayerId !== null || state.turnNumber >= 350).toBe(true);
+      expect(state.winnerPlayerId).not.toBeNull();
+      expect(state.phase).toBe("FINISHED");
       expect(counts.get("BUILD_SETTLEMENT")).toBeGreaterThan(0);
       expect(counts.get("BUILD_CITY")).toBeGreaterThan(0);
       expect(counts.get("PROPOSE_TRADE")).toBeGreaterThan(0);

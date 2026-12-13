@@ -1,6 +1,19 @@
 import { z } from "zod";
 
-export const MAX_LOBBY_BOTS = 4;
+// One seat always belongs to a human host, even on the extended board.
+export const MAX_LOBBY_BOTS = 5;
+
+export const BotPaceSchema = z.enum(["calm", "normal", "fast"]);
+export type BotPace = z.infer<typeof BotPaceSchema>;
+
+/** Shared presentation scale, independent of the client's motion preference. */
+export const BOT_PACE_SCALE: Readonly<Record<BotPace, number>> = {
+  calm: 1.45, normal: 1, fast: 0.58,
+};
+
+export const BOT_OFFER_WINDOW_MS: Readonly<Record<BotPace, number>> = {
+  calm: 16_000, normal: 11_000, fast: 7_000,
+};
 
 export function lobbyBotLimit(capacity: number, humans: number): number {
   return Math.max(0, Math.min(MAX_LOBBY_BOTS, capacity - humans));
@@ -54,6 +67,7 @@ export const LobbyConfigSchema = z.object({
   turnTimerSeconds: TurnTimerOptionSchema.default(null),
   fiveSixRuleSet: FiveSixRuleSetSchema.default("paired_players"),
   friendlyRobber: z.boolean().default(false),
+  botPace: BotPaceSchema.default("normal"),
 });
 
 export type LobbyConfig = z.infer<typeof LobbyConfigSchema>;
@@ -71,6 +85,7 @@ export const LobbyConfigPatchSchema = z
     turnTimerSeconds: TurnTimerOptionSchema,
     fiveSixRuleSet: FiveSixRuleSetSchema,
     friendlyRobber: z.boolean(),
+    botPace: BotPaceSchema,
   })
   .partial();
 

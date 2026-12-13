@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expectEvent } from "./match.js";
 
 const RESOURCE_KEYS = ["lumber", "brick", "wool", "grain", "ore"] as const;
 type ResourceKey = (typeof RESOURCE_KEYS)[number];
@@ -129,8 +130,8 @@ test.describe("Hito 8 — Sistema de comercio", () => {
 
       // 3. Turno 1: Alicia tira los dados -> MAIN, abre Comercio con el banco y muestra ratios
       await rollToMain(pageA, [pageA, pageB, pageC]);
-      await expect(pageA.getByTestId("open-bank-trade-btn")).toBeEnabled();
-      await pageA.getByTestId("open-bank-trade-btn").click();
+      await expect(pageA.getByTestId("my-resource-lumber")).toBeEnabled();
+      await pageA.getByTestId("my-resource-lumber").click();
       await expect(pageA.getByTestId("trade-panel")).toBeVisible();
       await expect(pageA.getByTestId("trade-rate-lumber")).toBeVisible();
 
@@ -164,13 +165,14 @@ test.describe("Hito 8 — Sistema de comercio", () => {
               const msg = JSON.parse(ev.data) as {
                 type: string;
                 code?: string;
+                revision: number;
               };
               if (msg.type === "WELCOME") {
                 ws.send(
                   JSON.stringify({
                     type: "GAME_ACTION",
                     actionId: "invalid-bank-same-res",
-                    expectedRevision: 1,
+                    expectedRevision: msg.revision,
                     action: {
                       type: "TRADE_BANK",
                       give: "lumber",
@@ -267,9 +269,7 @@ test.describe("Hito 8 — Sistema de comercio", () => {
 
       for (const page of [pageA, pageB, pageC]) {
         await expect(page.getByTestId("active-trade-offer")).toBeHidden();
-        await expect(page.getByTestId("action-log")).toContainText(
-          "aceptó el intercambio",
-        );
+        await expectEvent(page, "aceptó el intercambio");
       }
 
       const proposerAfter = await readHand(proposerPage);

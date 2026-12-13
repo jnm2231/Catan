@@ -1,6 +1,6 @@
+import { RESOURCE_LABELS_ES } from "./resources.js";
 import type { BoardTopology } from "@catan/geometry";
-import type { ResourceType } from "../board/types.js";
-import { createSeededRng } from "../core/prng.js";
+import type { DeterministicRng } from "../core/prng.js";
 import {
   evaluateActivePlayerVictory,
   recalculateLargestArmy,
@@ -24,14 +24,6 @@ import type {
 } from "./types.js";
 
 const MAX_EVENTS_LOG = 80;
-
-const RESOURCE_LABELS_ES: Readonly<Record<ResourceType, string>> = {
-  lumber: "Madera",
-  brick: "Arcilla",
-  wool: "Lana",
-  grain: "Trigo",
-  ore: "Mineral",
-};
 
 export type DevCardAction = Extract<
   GameAction,
@@ -79,10 +71,10 @@ function appendCappedEvents(
 }
 
 /**
- * Generates the official 25-card base development deck shuffled deterministically.
+ * Shuffles the base deck using a private source supplied by the server.
  * (14 Knight, 5 Victory Point, 2 Road Building, 2 Year of Plenty, 2 Monopoly)
  */
-export function createShuffledDevCardDeck(seed: string): readonly DevCardType[] {
+export function createShuffledDevCardDeck(rng: DeterministicRng): readonly DevCardType[] {
   const deck: DevCardType[] = [
     ...Array<DevCardType>(14).fill("knight"),
     ...Array<DevCardType>(5).fill("victory_point"),
@@ -90,7 +82,6 @@ export function createShuffledDevCardDeck(seed: string): readonly DevCardType[] 
     ...Array<DevCardType>(2).fill("year_of_plenty"),
     ...Array<DevCardType>(2).fill("monopoly"),
   ];
-  const rng = createSeededRng(`${seed}:dev-deck`);
   for (let i = deck.length - 1; i > 0; i -= 1) {
     const j = rng.nextInt(0, i);
     const tmp = deck[i]!;
@@ -161,7 +152,7 @@ export function applyDevCardAction(
         ok: false,
         code: "INSUFFICIENT_RESOURCES",
         message:
-          "Necesitas 1 Lana, 1 Trigo y 1 Mineral para comprar una carta de desarrollo.",
+          "Necesitas 1 Lana, 1 Trigo y 1 Piedra para comprar una carta de desarrollo.",
       };
     }
 
@@ -555,7 +546,7 @@ export function applyDevCardAction(
     revision: nextRevision,
     type: "DEV_CARD_PLAYED",
     playerId,
-    message: `${actor.name} jugó Monopolio sobre ${RESOURCE_LABELS_ES[targetRes]} y obtuvo ${totalCollected} cartas.`,
+    message: `${actor.name} jugó Monopolio sobre ${RESOURCE_LABELS_ES[targetRes]} y obtuvo ${totalCollected} ${totalCollected === 1 ? "carta" : "cartas"}.`,
     timestamp: nowIso,
   };
 

@@ -19,6 +19,7 @@ export interface LobbySocketCallbacks {
 }
 
 const HEARTBEAT_INTERVAL_MS = 25_000;
+const RESPONSE_TIMEOUT_MS = 12_000;
 const BASE_RECONNECT_MS = 500;
 const MAX_RECONNECT_MS = 8_000;
 
@@ -39,6 +40,8 @@ export class LobbySocketClient {
   private reconnectAttempt = 0;
   private reconnectTimer: number | null = null;
   private heartbeatTimer: number | null = null;
+  private responseTimer: number | null = null;
+  private authenticated = false;
 
   constructor(
     roomCode: string,
@@ -63,30 +66,27 @@ export class LobbySocketClient {
     const url = `${protocol}//${window.location.host}/ws/rooms/${encodeURIComponent(this.roomCode)}`;
     const socket = new WebSocket(url);
     this.ws = socket;
+    this.authenticated = false;
+    this.awaitResponse(socket);
 
     socket.addEventListener("open", () => {
       if (this.disposed || this.ws !== socket) {
         return;
       }
-      this.reconnectAttempt = 0;
-      this.callbacks.onStateChange("connected");
       this.send({
         type: "HELLO",
         protocolVersion: PROTOCOL_VERSION,
         sessionToken: this.sessionToken,
       });
-      this.heartbeatTimer = window.setInterval(() => {
-        if (this.ws?.readyState === WebSocket.OPEN) {
-          this.ws.send("ping");
-        }
-      }, HEARTBEAT_INTERVAL_MS);
     });
 
     socket.addEventListener("message", (event) => {
       if (this.disposed || this.ws !== socket) {
         return;
       }
-      if (typeof event.data !== "string" || event.data === "pong") {
+      if (typeof event.data !== "string") return;
+      if (event.data === "pong") {
+        if (this.authenticated) this.clearResponseTimer();
         return;
       }
       let raw: unknown;
@@ -97,7 +97,22 @@ export class LobbySocketClient {
       }
       const parsed = ServerWsMessageSchema.safeParse(raw);
       if (parsed.success) {
-        this.callbacks.onMessage(parsed.data);
+        if (parsed.data.type === "WELCOME") {
+          if (parsed.data.roomCode !== this.roomCode || this.authenticated) return;
+          this.authenticated = true;
+          this.reconnectAttempt = 0;
+          this.clearResponseTimer();
+          this.heartbeatTimer = window.setInterval(() => {
+            if (this.ws === socket && socket.readyState === WebSocket.OPEN) {
+              socket.send("ping");
+              this.awaitResponse(socket);
+            }
+          }, HEARTBEAT_INTERVAL_MS);
+          this.callbacks.onMessage(parsed.data);
+          if (!this.disposed) this.callbacks.onStateChange("connected");
+          return;
+        }
+        if (this.authenticated || parsed.data.type === "ERROR") this.callbacks.onMessage(parsed.data);
       } else {
         console.warn(
           "[hexia] Mensaje del servidor incompatible con la versión del cliente:",
@@ -134,7 +149,8 @@ export class LobbySocketClient {
   }
 
   send(message: ClientWsMessage): boolean {
-    if (this.disposed || !this.ws || this.ws.readyState !== WebSocket.OPEN) {
+    if (this.disposed || !this.ws || this.ws.readyState !== WebSocket.OPEN ||
+      (!this.authenticated && message.type !== "HELLO")) {
       return false;
     }
     this.ws.send(JSON.stringify(message));
@@ -155,6 +171,23 @@ export class LobbySocketClient {
     this.callbacks.onStateChange("disconnected");
   }
 
+  private awaitResponse(socket: WebSocket): void {
+    this.clearResponseTimer();
+    this.responseTimer = window.setTimeout(() => {
+      if (this.disposed || this.ws !== socket) return;
+      // Do not wait for a close frame on a dead mobile network.
+      this.ws = null;
+      this.clearTimers();
+      socket.close();
+      this.scheduleReconnect();
+    }, RESPONSE_TIMEOUT_MS);
+  }
+
+  private clearResponseTimer(): void {
+    if (this.responseTimer !== null) window.clearTimeout(this.responseTimer);
+    this.responseTimer = null;
+  }
+
   private scheduleReconnect(): void {
     this.callbacks.onStateChange("reconnecting");
     const exponential = Math.min(
@@ -169,6 +202,7 @@ export class LobbySocketClient {
   }
 
   private clearTimers(): void {
+    this.clearResponseTimer();
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;

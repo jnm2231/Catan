@@ -57,3 +57,7 @@ Este documento define las reglas obligatorias para cualquier desarrollador o age
 - Prohibido hacer `git commit` de funcionalidades declaradas completas si sus pruebas fallan.
 - Prohibido `git push --force`, reescribir historial o eliminar trabajo existente.
 - **No ejecutar `git push` sin autorización explícita del propietario del repositorio.**
+
+## 5. Feedback del usuario
+
+He creado en docs el documento FEEDBACK_USUARIO.md, donde iré poniendo problemas y consideraciones que me he ido encontrando mientras pruebo el juego. Debes ir revisando este feedback e incorporandolo, siempre que no tengas tareas mas importantes que realizar.
