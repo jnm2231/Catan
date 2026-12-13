@@ -1,11 +1,11 @@
 # Hexia · Continuidad de Astra
 
-Actualizado el 13 de diciembre de 2026. **En curso, fases 5 y 6.** Último bloque verificado, reconexión con ambos mapas.
+Actualizado el 13 de diciembre de 2026. **En curso, fases 5 y 6.** Último bloque verificado, contadores de jugadores.
 
 ## Identificar el punto de partida
 
 - Rama de trabajo exclusiva `experimental-astra`, local y sin publicar. Base comprobada `6359cb09c9a72782a3ee1b9a643260cb1826779c`. Se mantienen intactas `main` y `experimental`.
-- Último cambio de código validado **`d74d21b312c15cd6bc4d79facb8728366fa76d54`**, reconexión con ambos mapas. El registro de continuidad se guarda en un commit de documentación independiente. Para identificarlo exactamente se usa `git log -1 --format=%H -- docs/HEXIA-ESTADO.md`.
+- Último cambio de código validado **`ef0a1e7819c90a556363d8bfd7a857a6549736f3`**, contadores de jugadores. El registro de continuidad se guarda en un commit de documentación independiente. Para identificarlo exactamente se usa `git log -1 --format=%H -- docs/HEXIA-ESTADO.md`.
 - Revisar siempre `git status -sb`, `git log -5 --oneline` y `git diff` antes de editar. Si hay trabajo posterior o cambios locales, conservarlos y comprobar su alcance. Sin reescritura, integración, push ni despliegue. La instrucción más reciente de Juan es mantener los puntos de control locales.
 - Acuerdo de Juan en la conversación, tras dos rondas de propuestas y la orden de empezar, **Costa Serena** con los detalles de fondo de **Atlas de marea** y **Piedra** en la interfaz. Ver [selección y principios](hexia-astra-costas.md). La dirección elegida es clásica y contenida. La ciudad y el camino se han refinado a partir del estudio. Los bocetos no constituyen una aprobación individual de cada pieza final.
 - No hay una decisión de Juan pendiente para continuar Astra. Se requeriría su intervención para cambiar sustancialmente la dirección elegida, publicar o empezar un hito de producto posterior. Sin nuevas mecánicas, expansiones, chat ni estrategia adicional de bots. Conservar las restricciones de [AGENTS.md](../AGENTS.md).
@@ -69,6 +69,7 @@ Abrir [127.0.0.1:8787](http://127.0.0.1:8787). El Worker sirve la compilación l
 | Hecho · inspección y cámara | `38eb63f`. `BoardTargets.tsx` separa la colocación de la selección. Se borra el aro al cerrar la consulta. `HexBoard.tsx`, `useBoardCamera.ts` y `styles/game.css` recortan solo la isla al hacer zoom y mantienen el mar sin bandas. Se conserva la superficie de gestos y la cámara sigue el foco del teclado cuando sale del encuadre. |
 | Hecho · quinta plaza de bot | `dc64366`. `packages/protocol/src/lobby-config.ts` permite de cero a cinco bots en preview. El cliente y el Worker comparten el límite por plazas libres. Un segundo humano reduce el máximo a cuatro en la sala de seis. |
 | Hecho · reconexión con ambos mapas | `d74d21b`. `tests/e2e/full-match.spec.ts` interrumpe el WebSocket en el turno del jugador y `watch-room.ts` espera otro WELCOME. La prueba compara el contenido completo para ese jugador antes y después y sigue hasta la victoria con tres y cinco bots. |
+| Hecho · contadores de jugadores | `ef0a1e7`. `components/game/Players.tsx`, `components/icons/LineIcon.tsx`, `styles/game.css` y `styles/mobile-game.css`. Desarrollo y caballeros por persona visibles en mesa. Si la columna es estrecha, el total de recursos se consulta en la ficha. Las pantallas verticales reservan la fila de premios para evitar que la isla salte. |
 | En curso · fases 5 y 6 | Incorporar el feedback recibido el 13 de diciembre y revalidar el flujo ampliado. |
 | Pendiente · resto de fases 5 a 8 | Inspección visual integral con rotación y zonas seguras. Revisar la privacidad, la presentación y el movimiento reducido tras los últimos ajustes. Repetir pruebas completas en ambas configuraciones. Medir de nuevo carga, red, memoria y tiempos de fotograma, comparar y corregir. |
 | Pendiente · fase 9 | Completar el informe en español con pruebas, licencias, capturas comparativas y mediciones. Actualizar README, arquitectura, protocolo, pruebas, hoja de ruta, registro de cambios y este archivo. Entregar el paquete actualizado fuera del repositorio. |
@@ -102,6 +103,8 @@ Abrir [127.0.0.1:8787](http://127.0.0.1:8787). El Worker sirve la compilación l
 
 - **Reconexión con ambos mapas**. Con `HEXIA_E2E_PREVIEW=1` y `HEXIA_LONG_MATCH=1` en preview, `pnpm exec playwright test full-match -g "3 bots"` (1) y `pnpm exec playwright test full-match -g "5 bots"` (1). Cuatro jugadores, reconexión en turno 13 y victoria en turno 77, 376 mensajes con vista, 12 297 590 bytes. Seis jugadores, reconexión en turno 10 y victoria en turno 101, 534 mensajes, 20 568 694 bytes. Ambas alcanzaron 10 PV y pasaron la reapertura, recarga de resultados y vuelta a la sala. Duración hasta victoria 238 y 358 s respectivamente con ritmo rápido y una plaza automatizada. Se cerró el socket de la página en la prueba, sin simular conectividad de una red móvil física.
 
+- **Contadores de jugadores**. Pasaron las 55 pruebas del cliente, ESLint, tipos de cliente y pruebas, build web, `pnpm exec playwright test animations hud-layout mobile-hud` en producción local (4) y `pnpm exec playwright test mobile-hud -g "uses existing preview"` en preview (1). Se compararon compras y tres caballeros desde otro jugador, manteniendo las caras privadas. Se repitieron comercio y móvil tras alinear los iconos en las fichas. Se revisaron 27 tamaños con 4 y 6 jugadores, letra normal y muy grande. Se corrigió un desbordamiento en 430 × 932.
+
 ## Siguiente paso ejecutable
 
-Completar las pruebas del recuento público en `apps/web/src/components/game/Players.tsx`, `mobile-hud.spec.ts` y `hud-layout.spec.ts`. Verificar la legibilidad con seis jugadores y texto muy grande. Después revisar el reparto, la identificación del robo y la estabilidad al cambiar la capacidad.
+Corregir los saltos de la sala en `LobbyConfigPanel.tsx`, `RoomScreen.tsx` y `styles/lobby.css` al añadir la explicación del tablero ampliado, cambiar bots y alternar el ladrón amigable. Medir posiciones con Playwright en los dos sentidos y con movimiento reducido. Completar reparto y robo por jugador.
