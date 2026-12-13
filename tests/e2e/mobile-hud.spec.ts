@@ -434,6 +434,10 @@ test("uses existing preview tools to verify transactions, discard and public awa
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Caballero" })).toHaveCount(0);
     await expect(page.getByTestId("dev-cards-panel")).toBeVisible();
+    const rival = guest.page.getByTestId("game-player-Alicia");
+    await expect(rival.getByTestId("seat-development")).toBeVisible();
+    await expect(rival.getByTestId("seat-development")).toHaveText(String(host.view().myDevCards.length));
+    await expect(rival.getByTestId("seat-knights")).toHaveText("0");
     await expect(guest.page.getByTestId("open-dev-cards-btn")).toHaveAccessibleName("Mis cartas (0)");
     await guest.page.getByTestId("open-dev-cards-btn").tap();
     await expect(guest.page.getByTestId("dev-card-knight")).toHaveCount(0);
@@ -524,6 +528,9 @@ test("uses existing preview tools to verify transactions, discard and public awa
     expect(knightsPlayed()).toBe(3);
     for (const { page: viewer } of [host, guest]) {
       const owner = viewer.getByTestId("game-player-Alicia");
+      await expect(owner.getByTestId("seat-knights")).toBeInViewport({ ratio: 1 });
+      await expect(owner.getByTestId("seat-knights")).toHaveText("3");
+      await expect(owner.getByTestId("seat-development")).toHaveText(String(host.view().myDevCards.length));
       await expect(owner.getByText("Gran Ejército", { exact: true })).toBeVisible();
       await expect(owner.getByText("Gran Ejército", { exact: true })).toBeInViewport();
       await expect(owner.getByText("Gran Ruta", { exact: true })).toBeInViewport();

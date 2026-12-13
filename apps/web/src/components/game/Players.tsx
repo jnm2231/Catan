@@ -37,7 +37,8 @@ export function Players({ view, room, anim, inspect }: {
               data-knights-played={p.knightsPlayed} data-road-length={p.roadLength}
               style={{ "--seat-color": PLAYER_COLOR_META[color].hex } as CSSProperties}>
               <button type="button" className="inspect-player" onClick={() => inspect(p.playerId)}
-                aria-haspopup="dialog" aria-current={active ? "step" : undefined} title={p.name}>
+                aria-haspopup="dialog" aria-current={active ? "step" : undefined} title={p.name}
+                data-wide-counts={p.victoryPoints > 9 || p.devCardCount > 9 || p.knightsPlayed > 9}>
                 <PlayerColorSymbol color={color} size={17}/>
                 <span className="seat-name">
                   <strong>{p.name}</strong>
@@ -45,12 +46,23 @@ export function Players({ view, room, anim, inspect }: {
                   {seat?.isBot && !p.name.startsWith("Bot ") && <small>Bot</small>}
                   {offline && <span className="seat-offline" role="img" aria-label="Sin conexión"/>}
                 </span>
-                <span className="seat-count" data-testid={own ? "my-total-cards" : undefined}>
-                  <span key={pulse} className={pulse ? "is-counter-pop" : ""}>{cards}</span>
-                  <span>{cards === 1 ? " carta" : " cartas"}</span>
+                <span className="seat-count">
+                  <span className="seat-resources" title="Cartas de recurso" data-testid={own ? "my-total-cards" : undefined}>
+                    <LineIcon kind="resources"/>
+                    <span key={pulse} className={pulse ? "is-counter-pop" : ""}>{cards}</span>
+                    <span className="sr-only">{cards === 1 ? " carta de recurso" : " cartas de recurso"}</span>
+                  </span>
+                  <span title="Cartas de desarrollo" data-testid="seat-development" role="img"
+                    aria-label={`Cartas de desarrollo: ${p.devCardCount}`}>
+                    <LineIcon kind="dev_card"/>{p.devCardCount}
+                  </span>
+                  <span title="Caballeros jugados" data-testid="seat-knights" role="img"
+                    aria-label={`Caballeros jugados: ${p.knightsPlayed}`}>
+                    <LineIcon kind="knight"/>{p.knightsPlayed}
+                  </span>
                 </span>
                 <span className="seat-score">
-                  <b>{p.victoryPoints} PV</b>
+                  <b>{p.victoryPoints}<span className="points-unit"> PV</span></b>
                   {hidden > 0 && <span className="private-points" title="Puntos ocultos" data-testid="my-hidden-vp-tag">(+{hidden})</span>}
                 </span>
               </button>
@@ -93,12 +105,12 @@ export function PlayerDetails({ player, room, view, close, trade }: {
       </div>
       {hidden > 0 && <p>Además, tienes {hidden} {hidden === 1 ? "punto oculto" : "puntos ocultos"}.</p>}
       <dl className="facts">
-        <dt>Cartas de recurso</dt><dd>{player.resourceCount}</dd>
-        <dt>Cartas de desarrollo</dt><dd>{player.devCardCount}</dd>
+        <dt><LineIcon kind="resources" size={16}/> Cartas de recurso</dt><dd>{player.resourceCount}</dd>
+        <dt><LineIcon kind="dev_card" size={16}/> Cartas de desarrollo</dt><dd>{player.devCardCount}</dd>
         <dt>Poblados</dt><dd>{player.settlementCount}</dd>
         <dt>Ciudades</dt><dd>{player.cityCount}</dd>
         <dt>Longitud de la ruta</dt><dd>{player.roadLength}{player.hasLongestRoad && " · Gran Ruta"}</dd>
-        <dt>Caballeros jugados</dt><dd>{player.knightsPlayed}{player.hasLargestArmy && " · Gran Ejército"}</dd>
+        <dt><LineIcon kind="knight" size={16}/> Caballeros jugados</dt><dd>{player.knightsPlayed}{player.hasLargestArmy && " · Gran Ejército"}</dd>
       </dl>
     </Dialog>
   );

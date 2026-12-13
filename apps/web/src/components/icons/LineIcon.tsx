@@ -20,6 +20,8 @@ const strokes = {
   expand: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
   shrink: "M9 3v6H3m12-6v6h6m0 6h-6v6m-6 0v-6H3",
   fit: "M12 2v5m10 5h-5m-5 10v-5M2 12h5m5-8a8 8 0 1 0 0 16 8 8 0 1 0 0-16Zm0 8h.1",
+  resources: "M3 8l9-5 9 5v9l-9 5-9-5ZM3 8l9 5 9-5m-9 5v9M7.5 5.5l9 5",
+  knight: "M4 3h16v9q0 6-8 10-8-4-8-10ZM12 3v18M5 9h14",
   dev_card: "M7 3h13v17H7zM4 6v16h13M13.5 7l3 4-3 4-3-4Z",
   dice: "M3 3h18v18H3zM8 8h.4m3.6 4h.4m3.6 4h.4",
   build: "m3 11 9-9 9 9v10h-7v-7h-4v7H3z",

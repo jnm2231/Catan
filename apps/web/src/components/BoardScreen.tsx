@@ -110,7 +110,6 @@ export function BoardScreen({ room, view, leave }: {
   return (
     <div className={"board-page" + (mobile ? " is-mobile-hud" : "")} data-testid="board-screen"
       data-pace={pace} data-hud-scale={preferences.scale} data-many={view.players.length > 4}
-      data-awards={Boolean(view.longestRoadHolderId || view.largestArmyHolderId)}
       style={{
         "--hud-scale": HUD_SCALE_VALUES[preferences.scale],
         "--piece-ms": anim.placedPieces ? anim.placedPieces.durationMs + "ms" : undefined,

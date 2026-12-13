@@ -145,6 +145,7 @@
   gap: .24em;
 }
 .player-strip-card {
+  container-type: inline-size;
   position: relative;
   border-bottom: 1px solid var(--line);
   padding-inline: .55em;
@@ -167,7 +168,7 @@
   min-height: 44px;
   text-align: left;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "symbol name score" "symbol cards score";
+  grid-template-areas: "symbol name score" "symbol cards cards";
   align-items: center;
   gap: .1em .68em;
 }
@@ -191,12 +192,28 @@
 .seat-name small { font-size: .73em; color: var(--mist); }
 .self-name { font-weight: 600; }
 .self-name::before { content: "· "; }
-.seat-count { grid-area: cards; font-size: .86em; color: var(--mist); }
+.seat-count {
+  grid-area: cards;
+  display: flex;
+  gap: .94em;
+  align-items: center;
+  font-size: min(.86em, 8.6cqi);
+  line-height: 1;
+  color: var(--mist);
+}
+.seat-count > span {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: .22em;
+}
+.seat-count .game-icon { width: 1.15em; height: 1.15em; }
+.player-details dt .game-icon { display: inline-block; vertical-align: -.18em; margin-right: .18em; }
 .seat-score {
   grid-area: score;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  gap: .22em;
+  align-items: center;
   white-space: nowrap;
 }
 .private-points { color: var(--honey); font-size: .78em; font-weight: 600; }

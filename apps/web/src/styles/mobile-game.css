@@ -4,7 +4,7 @@
   --mobile-bottom: max(8px, env(safe-area-inset-bottom));
   --unit: clamp(14px, calc(3.9vw * var(--hud-scale)), 20px);
   --header: clamp(44px, 6.45dvh, 68px);
-  --roster: clamp(54px, 8dvh, 92px);
+  --roster: clamp(64px, 8dvh, 92px);
   --action: clamp(44px, 6.3dvh, 70px);
   --piles: clamp(53px, 9.2dvh, 96px);
   --commands: calc(var(--action) * 2 + 6px);
@@ -68,15 +68,15 @@
 }
 .is-mobile-hud .inspect-player {
   font-size: .92em;
-  grid-template-areas: "symbol name" "blank score";
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "symbol name score" "symbol cards cards";
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: .15em .42em;
   padding: .3em .25em;
 }
 .is-mobile-hud .inspect-player .color-mark { width: .84em; }
 .is-mobile-hud .seat-score { flex-direction: row; align-items: center; gap: .24em; font-size: .92em; }
 .is-mobile-hud .seat-name strong { font-size: 1em; }
-.is-mobile-hud .seat-count { display: none; }
+.is-mobile-hud .seat-count { gap: .56em; font-size: min(.9em, 8.25cqi); }
 .is-mobile-hud .player-award-slot {
   padding: 0 0 5px;
   flex-wrap: wrap;
@@ -191,14 +191,13 @@
   .is-mobile-hud .game-identity { gap: .4em; }
   .is-mobile-hud .table-tools { gap: 0; }
   .is-mobile-hud .table-tools button { padding: .25em; min-width: 39px; }
-  .is-mobile-hud[data-many=true] { --roster: clamp(90px, 13dvh, 125px); }
+  .is-mobile-hud[data-many=true] { --roster: clamp(116px, 14dvh, 136px); }
   .is-mobile-hud[data-many=true] .roster {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-auto-flow: row;
+    grid-auto-rows: minmax(0, 1fr);
     gap: 0 4px;
   }
-  .is-mobile-hud[data-awards=true] { --roster: clamp(78px, 11dvh, 116px); }
-  .is-mobile-hud[data-many=true][data-awards=true] { --roster: clamp(118px, 16dvh, 145px); }
 }
 @media (max-width: 410px) {
   .is-mobile-hud .turn-event .gain-label { font-size: .9em; }
@@ -307,14 +306,13 @@
   }
   .is-mobile-hud .inspect-player {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "symbol name score" "symbol cards score";
+    grid-template-areas: "symbol name score" "symbol cards cards";
     gap: 1px .55em;
     padding: .3em .45em .3em .6em;
     min-height: 0;
     font-size: 1em;
   }
-  .is-mobile-hud .seat-count { display: block; font-size: .88em; }
-  .is-mobile-hud .seat-score { flex-direction: column; align-items: flex-end; gap: 0; }
+  .is-mobile-hud .seat-count { font-size: min(.88em, 8.25cqi); }
   .is-mobile-hud .player-award-slot { padding: .12em 0; gap: 3px; }
   .is-mobile-hud .inventory {
     position: absolute;
@@ -408,13 +406,10 @@
     height: 100%;
   }
   .is-mobile-hud[data-many=true] .inspect-player {
-    grid-template-areas: "symbol name" "blank score";
-    grid-template-columns: auto minmax(0,1fr);
     column-gap: 3px;
     font-size: .87em;
     padding-inline: .5em .1em;
   }
-  .is-mobile-hud[data-many=true] .seat-count { display: none; }
   .is-mobile-hud[data-many=true] .seat-score { flex-direction: row; gap: 2px; }
 }
 @media (min-aspect-ratio: 6/5) and (max-height: 310px) {
@@ -432,4 +427,52 @@
   .is-mobile-hud .placement-confirm .btn { font-size: 1em; }
   .is-mobile-hud .inspect-player { font-size: .9em; }
   .is-mobile-hud .dice-stage { --die: 23px; }
+}
+/* On a narrow seat, keep both public counters beside the score. The full
+   inventory count is always available in the player's details. */
+@container (max-width: 142px) {
+  .is-mobile-hud .inspect-player {
+    grid-template-areas: "symbol name name" "score score cards";
+    gap: 2px 4px;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    font-size: min(.95em, 15.5cqi);
+    padding: 2px;
+  }
+  .is-mobile-hud .seat-count {
+    font-size: clamp(10px, 12cqi, 14px);
+    gap: .5em;
+    justify-self: start;
+  }
+  .is-mobile-hud .seat-count > span { gap: .1em; }
+  .is-mobile-hud .seat-count .seat-resources { display: none; }
+  .is-mobile-hud .seat-score { font-size: clamp(10px, 12cqi, 14px); }
+  .is-mobile-hud .inspect-player:has(.private-points) {
+    grid-template-areas: "symbol name private" "score score cards";
+  }
+  .is-mobile-hud .inspect-player:has(.private-points) .seat-score { display: contents; }
+  .is-mobile-hud .seat-score b { grid-area: score; }
+  .is-mobile-hud .private-points { grid-area: private; justify-self: end; }
+}
+@container (max-width: 84px) {
+  .is-mobile-hud .seat-count { gap: .25em; }
+  .is-mobile-hud .seat-count .game-icon { width: 1.05em; height: 1.05em; }
+  .is-mobile-hud .seat-score b { font-size: 10px; }
+  .is-mobile-hud .seat-count > span { gap: 0; }
+  .is-mobile-hud [data-wide-counts=true] .points-unit {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+@media (max-aspect-ratio: 6/5), (min-height: 781px) {
+  .is-mobile-hud .player-strip-card { justify-content: flex-start; }
+  .is-mobile-hud .inspect-player { min-height: 38px; padding-block: 4px 1px; }
+  .is-mobile-hud .player-award-slot { padding: 0; }
+  .is-mobile-hud .player-award-mini-card { line-height: 1.05; }
+  .is-mobile-hud .player-award-slot:has(.player-award-mini-card + .player-award-mini-card) {
+    font-size: 10px;
+    column-gap: .6em;
+  }
 }

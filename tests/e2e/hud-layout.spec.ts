@@ -49,11 +49,12 @@ async function checkLayout(page: Page, width: number, height: number, count: num
     bounded(".game-turn-readout, .card-shelf", ".board-sidebar");
     separate(".game-turn-readout, .card-shelf");
     bounded(".player-strip-card", ".game-players");
+    bounded('[data-testid="seat-development"], [data-testid="seat-knights"]', ".game-players");
     separate(".player-strip-card");
     for (const card of root.querySelectorAll(".player-strip-card")) {
       const line = card.getBoundingClientRect();
       if (Math.abs(line.left - rect(".game-players").left) > 1) issues.push("player column");
-      for (const label of card.querySelectorAll(".seat-name, .seat-count, .seat-score")) {
+      for (const label of card.querySelectorAll(".seat-name, .seat-count, .seat-score, .seat-count > span")) {
         if (!inside(label.getBoundingClientRect(), line)) issues.push("overflow " + label.className);
       }
     }
