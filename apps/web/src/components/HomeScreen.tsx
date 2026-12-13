@@ -58,14 +58,17 @@ export function HomeScreen({ onNavigateToRoom }: { onNavigateToRoom: (roomCode: 
       <div className="menu-actions">
         <button type="submit" className="btn btn-primary" disabled={loading}
           aria-label={joining ? "Entrar en la sala" : "Crear nueva partida"}>
-          {joining ? (loading ? "Entrando…" : "Entrar en la sala") : (loading ? "Creando…" : "Crear partida")}
+          <span className="text-in" key={String(joining) + loading}>
+            {joining ? (loading ? "Entrando…" : "Entrar en la sala") : (loading ? "Creando…" : "Crear partida")}
+          </span>
         </button>
         <button type="button" className="btn btn-outline" disabled={loading} onClick={() => switchMode(!joining)}>
-          {joining ? "Volver" : "Entrar con código"}
+          <span className="text-in" key={String(joining)}>{joining ? "Volver" : "Entrar con código"}</span>
         </button>
       </div>
-      {!joining && recent && (
-        <button type="button" className="resume-btn" data-testid="resume-room" disabled={loading}
+      {recent && (
+        <button type="button" className="resume-btn" data-testid="resume-room" disabled={loading || joining}
+          style={{ visibility: joining ? "hidden" : "visible" }}
           onClick={() => onNavigateToRoom(recent.roomCode)}>
           <LineIcon kind="ship" size={22} />
           <span>Volver a <strong>{recent.roomCode}</strong> como {recent.playerName}</span>

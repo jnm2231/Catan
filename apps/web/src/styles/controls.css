@@ -256,6 +256,12 @@
   .preferences .choice-row button { flex-basis: 0; padding-inline: 5px; }
   .preferences .dialog-content .option-toggle { padding-right: 10px; }
 }
+@keyframes textIn { from { opacity: 0; } }
+.text-in, .error-banner, .menu-field, .turn-event > span, .turn-instruction,
+.turn-title > strong, .setup-hint > span, .player-award-slot, .reconnect-notice {
+  animation: textIn .16s ease-out;
+}
+
 @keyframes rise {
   from { opacity: .15; transform: translateY(8px); }
 }

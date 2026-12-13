@@ -55,7 +55,7 @@ export function Turn({ view, mode, dice, disabled, roll, history }: {
       <div className="turn-title" data-testid="turn-banner" aria-live="polite">
         <h2 className="hud-eyebrow">{setup ? "Inicio" : "Turno " + view.turnNumber}</h2>
         <strong title={name} key={view.activePlayerId}>{name}</strong>
-        <span className="turn-instruction" data-testid={robber ? "robber-panel" : undefined}>
+        <span key={instruction} className="turn-instruction" data-testid={robber ? "robber-panel" : undefined}>
           {robber && <span className="sr-only">Ladrón activo · </span>}
           {instruction}
         </span>
@@ -64,7 +64,7 @@ export function Turn({ view, mode, dice, disabled, roll, history }: {
         <div className="setup-hint">
           <BuildingIcon kind={view.setupSubStep === "PLACE_ROAD" ? "road" : "settlement"} size={42}
             color={PLAYER_COLOR_META[asPlayerColor(active?.color)].hex}/>
-          <span>{view.setupSubStep === "PLACE_ROAD" ? "Junto al nuevo poblado" : "En un cruce libre"}</span>
+          <span key={view.setupSubStep}>{view.setupSubStep === "PLACE_ROAD" ? "Junto al nuevo poblado" : "En un cruce libre"}</span>
         </div>
       ) : before ? (
         <button type="button" className="dice-stage" aria-label="Tirar dados desde el marcador"
@@ -72,7 +72,7 @@ export function Turn({ view, mode, dice, disabled, roll, history }: {
           data-roll-trigger="">{faces}</button>
       ) : <div className="dice-stage">{faces}</div>}
       {!setup && <button type="button" className="turn-event" onClick={history} aria-label="Ver el historial de la partida">
-        <span key={latest?.id} aria-live="polite">{dice ? "Tirando…" : <LatestPlay view={view}/>}</span>
+        <span key={dice ? "rolling" : latest?.id} aria-live="polite">{dice ? "Tirando…" : <LatestPlay view={view}/>}</span>
         <LineIcon kind="next" size={15}/>
       </button>}
     </section>

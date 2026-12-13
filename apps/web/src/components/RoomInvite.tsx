@@ -25,7 +25,7 @@ export function RoomInvite({ code }: { code: string }) {
   }
 
   return (
-    <div className="room-invite">
+    <div className="room-invite" data-flow="">
       <div>
         <h1 className="eyebrow">Sala de espera</h1>
         <button type="button" className="code-btn" aria-label="Copiar código" title="Copiar código"
@@ -36,7 +36,7 @@ export function RoomInvite({ code }: { code: string }) {
       </div>
       <button type="button" className="btn btn-outline invite-btn" onClick={() => void copy("link")}>
         <LineIcon kind={copied === "link" ? "check" : "link"} size={18} />
-        {copied === "link" ? "Enlace copiado" : "Copiar enlace"}
+        <span key={String(copied === "link")} className="text-in">{copied === "link" ? "Enlace copiado" : "Copiar enlace"}</span>
       </button>
       <span className="sr-only" role="status">{copied && (copied === "code" ? "Código copiado" : "Enlace copiado")}</span>
       {manual && (

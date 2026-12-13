@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { getAnimationMode, setAnimationMode, systemPrefersStillness, type AnimationMode } from "../lib/animation-prefs.js";
 import { getHudScale, setHudScale, type HudScalePreset } from "../lib/hud-prefs.js";
 import { isSoundEnabled, setSoundEnabled } from "../lib/sound.js";
@@ -11,7 +11,7 @@ export function usePreferences() {
   const [scale, setScale] = useState(getHudScale);
   const [sound, setSound] = useState(isSoundEnabled);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.motion = mode;
   }, [mode]);
 

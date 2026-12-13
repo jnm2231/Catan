@@ -20,9 +20,12 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  animation: rise .24s var(--ease-out);
+  animation: textIn .18s ease-out;
 }
 .room-scroll {
+  position: relative;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -69,8 +72,10 @@
 .room-connection[data-live=true] .status-dot { color: #a7cf9f; }
 .room-invite {
   padding-block: clamp(16px, 3vh, 48px);
-  margin-top: auto;
+  /* Anchor the heading to the viewport, independently of optional rule notes. */
+  margin-top: clamp(0px, 26dvh - 186px, 18dvh);
 }
+.invite-btn { min-width: 10.4rem; }
 .eyebrow {
   text-transform: uppercase;
   letter-spacing: .17em;
@@ -108,7 +113,7 @@
   display: grid;
   grid-template-columns: minmax(0, 47fr) minmax(0, 53fr);
   column-gap: clamp(30px, 7vw, 90px);
-  margin-bottom: auto;
+  align-items: start;
   padding-bottom: clamp(20px, 3.3vh, 60px);
 }
 .room-heading {
@@ -138,7 +143,7 @@
   min-height: clamp(52px, 7.3vh, 68px);
   border-bottom: 1px solid var(--line);
   padding-block: 4px;
-  animation: rise .18s var(--ease-out);
+  animation: textIn .16s ease-out;
 }
 .crew-identity {
   min-width: 0;
@@ -166,7 +171,8 @@
 .crew-manage { color: var(--mist); }
 .crew-manage .icon-btn:last-child:hover { color: var(--coral); }
 .crew-colors {
-  margin-top: 16px;
+  margin-block: 8px;
+  padding: 1px 0;
   flex-wrap: wrap;
   gap: 8px;
 }
@@ -224,7 +230,7 @@
   color: var(--mist);
   min-width: 0;
 }
-.rules .add-bots { grid-column: 1/-1; }
+.rules:enabled select:disabled { color: var(--mist); opacity: .8; }
 .rules select,
 .rules input[type=text] {
   width: 100%;
@@ -250,7 +256,7 @@
   padding-inline: 0;
   border: none;
   background: none;
-  min-height: 32px;
+  min-height: 44px;
 }
 .rules .option-toggle {
   display: flex;
@@ -258,7 +264,14 @@
   border-block: 1px solid var(--line);
 }
 .rules:disabled .option-toggle { cursor: default; }
-.rule-hint { margin: 10px 0 0; }
+.rule-hints {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  column-gap: 5%;
+  margin-top: 10px;
+}
+.rule-hint { margin: 0; text-wrap: pretty; }
+.rule-hint[aria-hidden=true] { visibility: hidden; }
 .room-foot {
   border-top: 1px solid var(--line);
   padding: clamp(12px, 2.9vh, 34px) 0 max(clamp(16px, 4vh, 48px), env(safe-area-inset-bottom));
@@ -275,7 +288,7 @@
 }
 @media (max-width: 940px) {
   .waiting-body { column-gap: 26px; }
-  .rules { column-gap: 12px; }
+  .rules, .rule-hints { column-gap: 12px; }
   .rules select { padding-inline: 3px; font-size: .92rem; }
   .crew-list li { gap: 7px; }
   .crew-presence { font-size: .8rem; }
@@ -298,7 +311,9 @@
 @media (max-width: 750px) {
   .main-container.is-lobby { max-width: 550px; }
   .waiting-body { grid-template-columns: minmax(0, 1fr); row-gap: 30px; }
-  .crew-colors { margin-top: 12px; }
+  .crew-colors { margin-top: 8px; }
+  .room-invite { margin-top: 0; }
+  .room-foot p { min-height: 2lh; display: grid; place-items: center; }
   .room-foot { flex-direction: column; gap: 7px; text-align: center; }
   .room-start { width: 100%; gap: 8px; }
   .room-start .btn { flex: 1; min-width: 0; }
@@ -310,7 +325,7 @@
   .room-heading h2 { font-size: 1.3rem; }
   .room-invite { padding-block: 23px; }
   .code-btn strong { font-size: clamp(1.5rem, 7vw, 2.2rem); }
-  .waiting-room .invite-btn { padding: .5em .65em; font-size: .9rem; }
+  .waiting-room .invite-btn { min-width: min(9.8rem, 45vw); padding: .5em .65em; font-size: .9rem; }
   .rules { row-gap: 12px; }
   .rules :is(.map-mode, .map-seed) { grid-column: auto; }
   .rules .option-toggle { grid-column: 1/-1; border-bottom: none; font-size: .98rem; }
@@ -320,7 +335,7 @@
 @media (max-width: 420px) {
   .room-invite { gap: 5px; }
   .code-btn { gap: 4px; }
-  .rules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rules, .rule-hints { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rules :is(.map-mode, .map-seed) { grid-column: 1/-1; }
   .crew-presence { font-size: .75rem; }
   .waiting-room .invite-btn { padding-inline: .5em; }
@@ -333,7 +348,7 @@
   .crew-manage { flex-direction: column; }
   .crew-identity strong { font-size: .9rem; }
   .code-btn strong { font-size: 1.34rem; }
-  .room-invite .invite-btn { font-size: .82rem; gap: 4px; }
+  .room-invite .invite-btn { font-size: .82rem; gap: 4px; min-width: 8.25rem; }
 }
 @media (max-height: 450px) and (min-width: 640px) {
   .main-container.is-lobby { max-width: 1160px; }

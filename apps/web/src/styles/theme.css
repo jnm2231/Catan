@@ -123,19 +123,13 @@ html[data-motion="off"] *::after,
 html[data-motion="reduced"] *,
 html[data-motion="reduced"] *::before,
 html[data-motion="reduced"] *::after {
-  transition-duration: 0.01ms !important;
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  animation-delay: 0ms !important;
+  transition: none !important;
+  animation: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    animation-delay: 0ms !important;
-    animation-duration: 0.01ms !important;
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
   }
 }

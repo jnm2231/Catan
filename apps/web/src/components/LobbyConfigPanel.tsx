@@ -31,14 +31,14 @@ export function LobbyConfigPanel({ room, isHost }: { room: RoomInfo; isHost: boo
   }
 
   return (
-    <section className="room-config" aria-labelledby="rules-heading" data-testid="lobby-config-panel">
+    <section className="room-config" data-flow="" aria-labelledby="rules-heading" data-testid="lobby-config-panel">
       <div className="room-heading">
         <h2 id="rules-heading">Partida</h2>
         <span>{isHost ? "Juego base" : "Configura el anfitrión"}</span>
       </div>
       <fieldset className="rules" disabled={!isHost || !connected}>
         {room.botsEnabled && <>
-          <label className={bots === 0 ? "add-bots" : undefined}>
+          <label>
             Cantidad de bots
             <select value={bots} disabled={limit === 0} onChange={(e) => setBots(Number(e.target.value))}>
               {Array.from({ length: MAX_LOBBY_BOTS + 1 }, (_, n) =>
@@ -46,16 +46,14 @@ export function LobbyConfigPanel({ room, isHost }: { room: RoomInfo; isHost: boo
               )}
             </select>
           </label>
-          {bots > 0 && (
-            <label>
-              Ritmo de los bots
-              <select value={config.botPace} onChange={(e) => update({ botPace: BotPaceSchema.parse(e.target.value) })}>
-                <option value="calm">Pausado</option>
-                <option value="normal">Normal</option>
-                <option value="fast">Rápido</option>
-              </select>
-            </label>
-          )}
+          <label>
+            Ritmo de los bots
+            <select disabled={bots === 0} value={config.botPace} onChange={(e) => update({ botPace: BotPaceSchema.parse(e.target.value) })}>
+              <option value="calm">Pausado</option>
+              <option value="normal">Normal</option>
+              <option value="fast">Rápido</option>
+            </select>
+          </label>
         </>}
         <label>
           Número de jugadores
@@ -99,12 +97,14 @@ export function LobbyConfigPanel({ room, isHost }: { room: RoomInfo; isHost: boo
             update({ friendlyRobber: e.target.checked })}/>
         </label>
       </fieldset>
-      {config.friendlyRobber && (
-        <p className="rule-hint">El ladrón evita a los rivales con 2 PV visibles o menos siempre que haya otra casilla legal.</p>
-      )}
-      {config.maxPlayers >= 5 && (
-        <p className="rule-hint">Tablero ampliado de 30 losetas con los turnos del juego base.</p>
-      )}
+      <div className="rule-hints" aria-live="polite">
+        <p className="rule-hint" aria-hidden={config.maxPlayers < 5}>
+          <span className={config.maxPlayers >= 5 ? "text-in" : undefined}>Tablero ampliado a 30 losetas. Turnos del juego base.</span>
+        </p>
+        <p className="rule-hint" aria-hidden={!config.friendlyRobber}>
+          <span className={config.friendlyRobber ? "text-in" : undefined}>El ladrón evita a quien tenga 2 PV visibles o menos si puede.</span>
+        </p>
+      </div>
     </section>
   );
 }

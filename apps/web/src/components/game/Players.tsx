@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 import type { PlayerViewDto, RoomInfo } from "@catan/protocol";
 import type { AnimationManagerResult } from "../../animations/useAnimationManager.js";
+import type { AnimationMode } from "../../lib/animation-prefs.js";
+import { useLayoutMotion } from "../../lib/use-layout-motion.js";
 import { asPlayerColor, PLAYER_COLOR_META } from "../../lib/player-colors.js";
 import { BoardAwardCards } from "../BoardAwardCards.js";
 import { Dialog } from "../Dialog.js";
@@ -9,19 +11,21 @@ import { LineIcon } from "../icons/LineIcon.js";
 
 type Player = PlayerViewDto["players"][number];
 
-export function Players({ view, room, anim, inspect }: {
+export function Players({ view, room, anim, mode, inspect }: {
+  mode: AnimationMode;
   view: PlayerViewDto;
   room: RoomInfo;
   anim: AnimationManagerResult;
   inspect: (id: string) => void;
 }) {
+  const layout = useLayoutMotion<HTMLDivElement>(`${view.longestRoadHolderId},${view.largestArmyHolderId}`, mode);
   return (
     <section className="game-players" aria-label="Jugadores" data-testid="game-players-panel">
       <div className="crew-heading">
         <h2 className="hud-eyebrow">Jugadores</h2>
         <span>Meta · {view.victoryPointsToWin} PV</span>
       </div>
-      <div className="roster" data-size={view.players.length}>
+      <div ref={layout} className="roster" data-size={view.players.length}>
         {view.players.map((p) => {
           const seat = room.players.find((s) => s.playerId === p.playerId);
           const own = p.playerId === view.viewerPlayerId;
@@ -32,7 +36,7 @@ export function Players({ view, room, anim, inspect }: {
           const pulse = anim.playerCardPulses[p.playerId] ?? 0;
           const offline = seat && !seat.connected && !seat.isBot;
           return (
-            <article key={p.playerId} className="player-strip-card" data-active={active}
+            <article key={p.playerId} data-flow="" className="player-strip-card" data-active={active}
               data-testid={`game-player-${p.name}`} data-player-id={p.playerId}
               data-knights-played={p.knightsPlayed} data-road-length={p.roadLength}
               style={{ "--seat-color": PLAYER_COLOR_META[color].hex } as CSSProperties}>

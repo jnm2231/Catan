@@ -15,42 +15,11 @@ export function RoomPlayers({ room, me, onManage }: {
 
   return (
     <section className="room-players" aria-labelledby="crew-heading">
-      <div className="room-heading">
+      <div className="room-heading" data-flow="">
         <h2 id="crew-heading">Jugadores</h2>
         <span>{room.players.length} de {room.maxPlayers}</span>
       </div>
-      <ul className="crew-list" data-testid="players-list">
-        {room.players.map((p) => {
-          const self = p.playerId === me?.playerId;
-          const status = p.isBot ? "Bot" : p.isHost ? "Anfitrión" : "Jugador";
-          return (
-            <li key={p.playerId} data-testid={`player-row-${p.name}`} className={self ? "is-self" : ""}>
-              <PlayerColorSymbol color={p.color} />
-              <div className="crew-identity">
-                <strong>{p.name}</strong>
-                <span><span>{status}</span>{self && " · Tú"}</span>
-              </div>
-              <span className="crew-presence" data-ready={p.isReady && p.connected}>
-                {p.connected && p.isReady && <LineIcon kind="check" size={16}/>}
-                {p.connected ? p.isReady ? "Listo" : "En línea" : "Desconectado"}
-              </span>
-              {me?.isHost && !self && !p.isBot && (
-                <div className="crew-manage">
-                  <button type="button" className="icon-btn" aria-label="Hacer anfitrión" title="Hacer anfitrión"
-                    disabled={!connected} onClick={() => onManage(p.playerId, "transfer")}>
-                    <LineIcon kind="crown" size={18}/>
-                  </button>
-                  <button type="button" className="icon-btn" aria-label="Expulsar" title="Expulsar de la sala"
-                    disabled={!connected} onClick={() => onManage(p.playerId, "kick")}>
-                    <LineIcon kind="close" size={17}/>
-                  </button>
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <div className="crew-colors">
+      <div className="crew-colors" data-flow="">
         <h3>Tu color</h3>
         <div className="seat-colors" role="radiogroup" aria-label="Tu color">
           {PLAYER_COLORS.map((color) => {
@@ -79,6 +48,37 @@ export function RoomPlayers({ room, me, onManage }: {
           })}
         </div>
       </div>
+      <ul className="crew-list" data-testid="players-list">
+        {room.players.map((p) => {
+          const self = p.playerId === me?.playerId;
+          const status = p.isBot ? "Bot" : p.isHost ? "Anfitrión" : "Jugador";
+          return (
+            <li key={p.playerId} data-flow="" data-testid={`player-row-${p.name}`} className={self ? "is-self" : ""}>
+              <PlayerColorSymbol color={p.color} />
+              <div className="crew-identity">
+                <strong>{p.name}</strong>
+                <span><span>{status}</span>{self && " · Tú"}</span>
+              </div>
+              <span className="crew-presence text-in" key={String(p.isReady) + p.connected} data-ready={p.isReady && p.connected}>
+                {p.connected && p.isReady && <LineIcon kind="check" size={16}/>}
+                {p.connected ? p.isReady ? "Listo" : "En línea" : "Desconectado"}
+              </span>
+              {me?.isHost && !self && !p.isBot && (
+                <div className="crew-manage">
+                  <button type="button" className="icon-btn" aria-label="Hacer anfitrión" title="Hacer anfitrión"
+                    disabled={!connected} onClick={() => onManage(p.playerId, "transfer")}>
+                    <LineIcon kind="crown" size={18}/>
+                  </button>
+                  <button type="button" className="icon-btn" aria-label="Expulsar" title="Expulsar de la sala"
+                    disabled={!connected} onClick={() => onManage(p.playerId, "kick")}>
+                    <LineIcon kind="close" size={17}/>
+                  </button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

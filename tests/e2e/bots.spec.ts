@@ -226,6 +226,48 @@ test.describe("Bots experimentales", () => {
     }
   });
 
+  test("mantiene el selector bajo el dedo al añadir y quitar plazas", async ({ browser }) => {
+    const { context, page, seen } = await makeRoom(browser, "6", true);
+    try {
+      const selector = page.getByLabel("Cantidad de bots");
+      const pace = page.getByLabel("Ritmo de los bots");
+      await expect(pace).toBeDisabled();
+      await selector.scrollIntoViewIfNeeded();
+      await selector.focus();
+      const position = await selector.boundingBox();
+      const movements = await page.evaluateHandle(() => {
+        const snapshots: string[][] = [];
+        const list = document.querySelector(".crew-list")!;
+        new MutationObserver(() => {
+          snapshots.push(Array.from(document.querySelectorAll<HTMLElement>("[data-flow]"))
+            .filter((node) => node.getAnimations().some((a) =>
+              a.effect instanceof KeyframeEffect && a.effect.getKeyframes().some((frame) => frame.transform)))
+            .map((node) => node.className));
+        }).observe(list, { childList: true });
+        return snapshots;
+      });
+      for (const reduced of [false, true]) {
+        await page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" });
+        await expect(page.locator("html")).toHaveAttribute("data-motion", reduced ? "reduced" : "full");
+        for (const count of [5, 0]) {
+          await setBots(page, seen, count);
+          await expect(selector).toHaveValue(String(count));
+          if (count === 0) await expect(pace).toBeDisabled();
+          else await expect(pace).toBeEnabled();
+          await expect(selector).toBeFocused();
+          const shifted = await movements.evaluate((items) => items.at(-1));
+          if (reduced) expect(shifted).toEqual([]);
+          else expect(shifted).toContain("crew-colors");
+          expect(shifted).not.toContain("room-config");
+          await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+          expect(await selector.boundingBox()).toEqual(position);
+        }
+      }
+    } finally {
+      await context.close();
+    }
+  });
+
   test("permite cinco bots con un solo anfitrión y conserva el tablero ampliado", async ({ browser }) => {
     const { context, page, seen } = await makeRoom(browser, "6");
     try {

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLayoutMotion } from "../lib/use-layout-motion.js";
 import { botGameMinimum, type RoomInfo } from "@catan/protocol";
 import type { StoredRoomSession } from "../lib/session-storage.js";
 import { useRoomStore } from "../store/useRoomStore.js";
@@ -29,6 +30,17 @@ export function RoomScreen({ room, session }: { room: RoomInfo; session: StoredR
   const offline = room.players.some((p) => !p.connected);
   const target = intent && "target" in intent ? room.players.find((p) => p.playerId === intent.target) : null;
 
+  const status = needsPlayers
+    ? `Con bots, este tablero necesita al menos ${minimum} jugadores.`
+    : alone ? "Comparte el código o el enlace para invitar a tu grupo."
+    : !isHost ? "El anfitrión iniciará la partida."
+    : offline ? "Hay jugadores sin conexión."
+    : `${room.players.filter((p) => p.isReady).length} de ${room.players.length} listos · Tú decides cuándo empezar.`;
+  const layout = useLayoutMotion<HTMLDivElement>(
+    room.players.map((p) => p.playerId + (p.isHost ? "!" : "") + (p.connected ? "+" : "-")).join(","),
+    preferences.mode,
+  );
+
   function confirm() {
     const store = useRoomStore.getState();
     if (connected) {
@@ -44,12 +56,12 @@ export function RoomScreen({ room, session }: { room: RoomInfo; session: StoredR
 
   return (
     <div className="waiting-room">
-      <div className="room-scroll">
-        <header className="room-bar">
+      <div ref={layout} className="room-scroll">
+        <header data-flow="" className="room-bar">
           <span className="brand-word">Hexia</span>
           <span className="room-connection" role="status" data-testid="ws-status" data-live={connected}>
             <span className="status-dot" aria-hidden="true"/>
-            {connected ? "En vivo" : wsState === "connecting" ? "Conectando…" : "Reconectando…"}
+            <span className="text-in" key={wsState}>{connected ? "En vivo" : wsState === "connecting" ? "Conectando…" : "Reconectando…"}</span>
           </span>
           <button type="button" className="plain-btn" aria-label="Ajustes" onClick={() => setSettings(true)}>
             <LineIcon kind="settings" /><span>Ajustes</span>
@@ -65,17 +77,12 @@ export function RoomScreen({ room, session }: { room: RoomInfo; session: StoredR
         </div>
       </div>
       <footer className="room-foot">
-        <p role="status">{needsPlayers
-          ? `Con bots, este tablero necesita al menos ${minimum} jugadores.`
-          : alone ? "Comparte el código o el enlace para invitar a tu grupo."
-          : !isHost ? "El anfitrión iniciará la partida."
-          : offline ? "Hay jugadores sin conexión."
-          : `${room.players.filter((p) => p.isReady).length} de ${room.players.length} listos · Tú decides cuándo empezar.`}</p>
+        <p role="status"><span key={status} className="text-in">{status}</span></p>
         <div className="room-start">
           <button type="button" className={`btn ${isHost ? "btn-outline" : "btn-primary"}`}
             aria-pressed={Boolean(me?.isReady)} data-testid="ready-toggle-btn" onClick={toggleReady} disabled={!connected}>
             {me?.isReady && <LineIcon kind="check" size={17} />}
-            {me?.isReady ? "Listo" : "Estoy listo"}
+            <span className="text-in" key={String(me?.isReady)}>{me?.isReady ? "Listo" : "Estoy listo"}</span>
           </button>
           {isHost && (
             <button type="button" className="btn btn-primary" data-testid="start-game-btn"

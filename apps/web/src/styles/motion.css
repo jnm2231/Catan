@@ -221,9 +221,6 @@ html[data-motion=full] .vp-popup-badge { animation: vpFloatUp .72s ease-out both
   60% { transform: translate(-1px, 1px) rotate(-8deg); }
 }
 
-@keyframes turnArrives {
-  from { opacity: .5; transform: translateX(-5px); }
-}
 @keyframes victory {
   from { opacity: 0; transform: translateY(6px) scale(.93); }
 }
@@ -232,4 +229,3 @@ html[data-motion=full] .vp-popup-badge { animation: vpFloatUp .72s ease-out both
 }
 .table-status[data-pending=true]::before { animation: sendPulse .75s ease-out infinite; }
 .game-results .victory-heading { animation: victory .34s var(--ease-out); }
-.game-turn-readout .turn-title > strong { animation: turnArrives .22s var(--ease-out); }

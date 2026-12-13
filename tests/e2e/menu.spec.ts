@@ -35,6 +35,49 @@ test("keeps menu actions, code entry and accessible settings usable after rotati
   }
 });
 
+test("holds the lobby controls still while each optional note fades in", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/");
+  await page.getByLabel("Tu nombre en la partida").fill("Alicia");
+  await page.getByRole("button", { name: "Crear nueva partida" }).click();
+  await expect(page.getByTestId("ws-status")).toHaveText("En vivo");
+
+  const controls = page.locator(".room-invite, .room-heading, .crew-colors, .rules select, .rules input, .room-start button");
+  const positions = () => controls.evaluateAll((nodes) => nodes.map((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return [x, y, width, height];
+  }));
+  const baseline = await positions();
+  const limit = page.getByLabel("Número de jugadores");
+  const toggle = page.getByLabel("Ladrón amigable");
+  const map = page.getByText("Tablero ampliado", { exact: false });
+  const robber = page.getByText("El ladrón evita", { exact: false });
+  await toggle.check();
+  await expect(robber).toBeVisible();
+  const location = await robber.boundingBox();
+  await limit.selectOption("6");
+  await expect(map).toBeInViewport({ ratio: 1 });
+  expect(await positions()).toEqual(baseline);
+  expect(await robber.boundingBox()).toEqual(location);
+  expect(await map.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return [style.animationName, style.animationDuration, style.transform];
+  })).toEqual(["textIn", "0.16s", "none"]);
+  await limit.selectOption("4");
+  await expect(map).toBeHidden();
+  expect(await robber.boundingBox()).toEqual(location);
+  await toggle.uncheck();
+  await expect(robber).toBeHidden();
+  expect(await positions()).toEqual(baseline);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
+  await limit.selectOption("6");
+  await expect(map).toBeVisible();
+  await expect(map).toHaveCSS("animation-name", "none");
+  expect(await positions()).toEqual(baseline);
+});
+
 test("keeps lobby controls reachable across rotations and guards a solo start", async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, isMobile: true });
   const page = await context.newPage();

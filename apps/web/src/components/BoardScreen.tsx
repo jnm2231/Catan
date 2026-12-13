@@ -126,7 +126,7 @@ export function BoardScreen({ room, view, leave }: {
       </div>
       <GameHeader roomCode={room.roomCode} preview={preview} offline={offline} pending={pending}
         selected={Boolean(selection)} open={open}/>
-      <Players view={view} room={room} anim={anim} inspect={(id) => open({ kind: "profile", id })}/>
+      <Players view={view} room={room} anim={anim} mode={preferences.mode} inspect={(id) => open({ kind: "profile", id })}/>
       <aside className="board-sidebar" data-testid="board-sidebar">
         <Turn view={view} mode={mode} dice={anim.diceAnim} disabled={disabled} roll={roll} history={() => open("history")}/>
         <DevCardsPanel key={incoming ?? "hand"} hidden={mobile && panel !== "cards"} onClose={mobile ? close : undefined}

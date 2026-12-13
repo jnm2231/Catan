@@ -319,7 +319,10 @@ button.dice-stage:enabled:hover { background-color: var(--sea-raised); }
 .turn-event > span {
   flex: 1;
   min-width: 0;
-  animation: rise .22s var(--ease-out);
+}
+@media (min-width: 941px) and (min-height: 601px) {
+  .board-page:not(.is-mobile-hud) .turn-event { min-height: 4.65em; align-items: flex-start; }
+  .board-page:not(.is-mobile-hud) .turn-event > .game-icon { margin-top: .16em; }
 }
 .turn-event > .game-icon { color: var(--mist); }
 .turn-event:hover { color: var(--honey); }
