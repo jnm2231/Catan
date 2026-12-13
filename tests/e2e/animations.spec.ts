@@ -106,6 +106,11 @@ test.describe("Animaciones y feedback visual en partida", () => {
       const icons = pageA.locator("[data-animation-flight]");
       await expect(icons.first()).toBeAttached();
       await expect.poll(() => icons.first().evaluate((el) => el.getAnimations().length)).toBe(1);
+      const mine = pageA.getByTestId("game-player-Alicia");
+      await expect(icons.first()).toHaveAttribute("data-recipient", (await mine.getAttribute("data-player-id"))!);
+      await expect(icons.first().locator(".color-mark")).toHaveAttribute("data-color",
+        (await mine.locator(".color-mark").getAttribute("data-color"))!);
+      await expect(icons.first()).toHaveCSS("border-top-color", "rgb(230, 83, 50)");
       await pageA.emulateMedia({ reducedMotion: "reduce" });
       await expect(pageA.locator("html")).toHaveAttribute("data-motion", "reduced");
       await expect(icons).toHaveCount(0);

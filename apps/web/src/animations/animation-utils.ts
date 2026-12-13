@@ -50,20 +50,22 @@ export function computeArcControlPoint(
   };
 }
 
-/** Merge repeated awards of the same material for a seat, keeping a real source hex. */
+/** Only merge payouts from the same tile to the same seat. */
 export function buildResourceFlightPlans(
   revision: number,
   production: readonly ProductionRecordDto[],
   viewerPlayerId: string,
   timings: AnimationTimings,
   baseDelayMs = 0,
+  spacing = 48,
 ): readonly PlannedFlightUnit[] {
   if (!timings.flightMs) return [];
   const groups = new Map<string, { playerId: string; record: ProductionRecordDto; quantity: number }>();
   for (const record of production) {
     for (const [playerId, amount] of Object.entries(record.payouts)) {
       if (amount <= 0) continue;
-      const key = record.resource + ":" + playerId;
+      // A city can pay twice, but a second producing hex needs its own origin.
+      const key = record.hexId + ":" + record.resource + ":" + playerId;
       const group = groups.get(key);
       if (group) group.quantity += amount;
       else groups.set(key, { playerId, record, quantity: amount });
@@ -80,12 +82,12 @@ export function buildResourceFlightPlans(
       offsets.set(hexId, row + 1);
       const slot = row - (counts.get(hexId)! - 1) / 2;
       return {
-        id: `flight-${revision}-${resource}-${playerId}`, hexId, resource, playerId, quantity,
+        id: `flight-${revision}-${hexId}-${resource}-${playerId}`, hexId, resource, playerId, quantity,
         isViewer: playerId === viewerPlayerId,
         delayMs: baseDelayMs + Math.min(index, 3) * timings.staggerMs,
         holdMs: timings.resourceHoldMs,
         durationMs: timings.flightMs,
-        hoverOffsetX: slot * 35, hoverOffsetY: -18,
+        hoverOffsetX: slot * spacing, hoverOffsetY: -18,
         curveOffsetPx: slot * 25,
       };
     });

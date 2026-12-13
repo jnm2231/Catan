@@ -2,29 +2,20 @@ import type { PlayerViewDto } from "@catan/protocol";
 import { DiceAnimation } from "../../animations/DiceAnimation.js";
 import type { DiceAnimationState } from "../../animations/animation-types.js";
 import { asPlayerColor, PLAYER_COLOR_META } from "../../lib/player-colors.js";
-import { RESOURCES } from "../../lib/resources.js";
-import { isSetup, productionByPlayer, recentEvent, turnInstruction } from "../../lib/turn-presentation.js";
+import { PayoutSummary, StealSummary } from "./ResourceSummary.js";
+import { isSetup, recentEvent, turnInstruction } from "../../lib/turn-presentation.js";
 import type { BuildMode } from "../../lib/placements.js";
-import { BuildingIcon, ResourceIcon } from "../icons/GameIcons.js";
+import { BuildingIcon } from "../icons/GameIcons.js";
 import { LineIcon } from "../icons/LineIcon.js";
 
 function LatestPlay({ view }: { view: PlayerViewDto }) {
   const event = recentEvent(view.events);
   if (!event) return null;
   if (event.type === "RESOURCES_PRODUCED" && view.lastProduction.length) {
-    const gains = productionByPlayer(view.lastProduction);
-    const mine = gains.get(view.viewerPlayerId);
-    if (mine) {
-      const positive = RESOURCES.filter((r) => mine[r.key] > 0);
-      return <span className="turn-payout" title={event.message}>
-        {positive.map(({ key, label }) => (
-          <span key={key}><ResourceIcon kind={key} size={26}/>
-            <b>+{mine[key]}</b>
-            <span className={positive.length > 1 ? "sr-only" : "gain-label"}> de {label.toLowerCase()}</span>
-          </span>
-        ))}
-      </span>;
-    }
+    return <PayoutSummary view={view} message={event.message}/>;
+  }
+  if (event.type === "RESOURCE_STOLEN" && view.lastSteal?.revision === event.revision) {
+    return <StealSummary view={view} message={event.message}/>;
   }
   if (event.type === "DICE_ROLLED" && view.lastRoll?.total !== 7) return <>Sin reparto</>;
   return <span className="latest-description">{event.message}</span>;

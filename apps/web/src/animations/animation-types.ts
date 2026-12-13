@@ -41,6 +41,7 @@ export interface PlannedFlightUnit {
 }
 
 export interface ActiveResourceFlight extends PlannedFlightUnit {
+  readonly recipientColor: PlayerColor;
   readonly startPoint: ScreenPoint;
   readonly endPoint: ScreenPoint;
 }

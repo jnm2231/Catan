@@ -42,10 +42,13 @@ export function getAnimationTimings(mode: AnimationMode, pace: BotPace = "normal
   const read = (ms: number) => Math.round(ms * scale);
   return {
     mode,
-    diceMs: motion(560),
-    resourceHoldMs: read(300),
-    flightMs: motion(500),
-    staggerMs: motion(55),
+    diceMs: motion(480),
+    resourceHoldMs: read(920),
+    setupHoldMs: read(630),
+    stealHoldMs: read(370),
+    flightMs: motion(530),
+    landingMs: read(320),
+    staggerMs: motion(20),
     robberMs: motion(440),
     cardDrawMs: motion(460),
     pieceMs: motion(380),

@@ -31,7 +31,8 @@ export function resourceMotion(item: ActiveResourceFlight): Motion {
   const duration = holdMs + durationMs;
   const hold = holdMs / duration;
   return { delay: delayMs, duration, frames: [
-    frame(startPoint, 0, .45, 0), frame(hover, hold * .45, 1.06, 1),
+    // Reveal quickly, then stay still at full size for most of the reading interval.
+    frame(startPoint, 0, .62, 0), frame(hover, Math.min(hold / 3, 92 / duration), 1, 1),
     ...arc(hover, endPoint, hold, item.curveOffsetPx, item.arcDownward),
   ] };
 }

@@ -5,7 +5,7 @@ import { historyByTurn, productionByPlayer, recentEvent, turnInstruction } from 
 it("keeps every public payout and every recipient separate from a hand", () => {
   const sums = productionByPlayer([
     { hexId: "H:0,0", resource: "grain", payouts: { a: 1, b: 2 } },
-    { hexId: "H:0,1", resource: "grain", payouts: { a: 2 } },
+    { hexId: "H:0,1", resource: "grain", payouts: { a: 2, c: 0 } },
     { hexId: "H:0,2", resource: "ore", payouts: { b: 1 } },
   ]);
   expect(sums.get("a")).toMatchObject({ grain: 3, ore: 0 });

@@ -24,6 +24,12 @@ function measure(bridge: HexScreenBridge | null): Anchors {
     seat: (id) => center('[data-player-id="' + CSS.escape(id) + '"]'),
     inventory: (key) => control("my-resource-" + key),
     hex: (id) => bridge?.hexToScreen(id) ?? null,
+    boardBounds: () => {
+      const frame = document.querySelector(".board-fit")?.getBoundingClientRect();
+      if (!frame?.width || !frame.height) return null;
+      const diameter = Math.min(40, Math.max(27, Math.min(innerWidth, innerHeight) * .052));
+      return { left: frame.left, top: frame.top, right: frame.right, bottom: frame.bottom, spacing: diameter + 8 };
+    },
     stage: () => center(".board-fit") ?? { x: innerWidth / 2, y: innerHeight / 2 },
   };
 }

@@ -302,6 +302,8 @@ button.dice-stage:enabled:hover { background-color: var(--sea-raised); }
 .dice-equals-unrolled::before { content: "="; }
 .dice-readout.is-unrolled { color: var(--mist); }
 .turn-event {
+  container-type: inline-size;
+  min-width: 0;
   border: 0;
   border-top: 1px solid var(--line);
   background: none;
@@ -333,13 +335,45 @@ button.dice-stage:enabled:hover { background-color: var(--sea-raised); }
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.turn-payout, .turn-payout > span {
+.payout-summary, .steal-summary {
+  display: grid;
+  font-size: .94em;
+  line-height: 1.24;
+  gap: .05em;
+}
+.payout-row, .payout-material, .steal-row, .stolen-card {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: .3em;
+  min-width: 0;
+  gap: .26em;
 }
-.turn-payout b { font-size: 1.08em; }
+.payout-row > strong, .steal-row > strong {
+  font-weight: 500;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.payout-material { flex: none; gap: .1em; }
+.payout-summary .game-icon, .steal-summary .game-icon { width: 1.3em; height: 1.3em; }
+.payout-summary .color-mark, .steal-summary .color-mark { width: 1em; height: 1em; }
+.stolen-card { color: var(--honey); font-weight: 600; }
+.steal-row[data-lost] b { color: var(--coral); }
+.steal-row[data-received] b { color: #b7dda6; }
+.other-recipients, .more-compact { color: var(--mist); }
+.more-compact { display: none; }
+@container (max-width: 150px) {
+  .payout-summary, .steal-summary { font-size: clamp(11px, 12cqi, 1em); }
+  .payout-row, .steal-row { gap: .16em; }
+  .payout-row[data-count="3"] { font-size: .85em; }
+  .payout-row[data-count="3"] strong { display: none; }
+}
+@container (max-width: 100px) {
+  .payout-row:not([data-count="1"]) strong { display: none; }
+  .payout-material { gap: 0; }
+  .payout-row[data-count="3"] .game-icon { width: 1.08em; }
+  .payout-row[data-count="3"] b { font-size: .87em; }
+}
 .bottom-hud-bar {
   position: absolute;
   bottom: var(--mobile-bottom);

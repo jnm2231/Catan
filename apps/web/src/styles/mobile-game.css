@@ -116,9 +116,6 @@
   line-height: 1.18;
 }
 .is-mobile-hud .turn-event > .game-icon { display: none; }
-.is-mobile-hud .turn-payout { gap: 3px; }
-.is-mobile-hud .turn-payout > span { flex-wrap: nowrap; gap: 2px; }
-.is-mobile-hud .turn-payout .game-icon { width: 1.68em; height: auto; }
 .is-mobile-hud .setup-hint { border-block: 0; font-size: .86em; padding: 0; gap: 5px; }
 .is-mobile-hud .setup-hint svg { width: 2.6em; }
 .is-mobile-hud .dice-stage { --die: clamp(24px, 8.6vw, 48px); margin: 0; }
@@ -200,8 +197,6 @@
   }
 }
 @media (max-width: 410px) {
-  .is-mobile-hud .turn-event .gain-label { font-size: .9em; }
-  .is-mobile-hud .turn-payout:has(> span:nth-child(4)) .game-icon { width: 1.25em; }
   .is-mobile-hud .table-tools button { font-size: .9em; }
 }
 @media (max-width: 360px) {
@@ -211,8 +206,6 @@
   .is-mobile-hud .table-tools button { min-width: 43px; }
   .is-mobile-hud .inventory-card { column-gap: .2em; }
   .is-mobile-hud .inventory-card .game-icon { width: 1.58em; }
-  .is-mobile-hud .turn-event .gain-label { display: none; }
-  .is-mobile-hud .turn-payout:has(> span:nth-child(3)) .game-icon { width: 1.15em; }
   .is-mobile-hud .inspect-player { column-gap: 3px; }
   .is-mobile-hud .game-turn-readout { gap: .3em; }
   .is-mobile-hud .dice-stage { --die: 25px; }
@@ -394,7 +387,18 @@
   .is-mobile-hud .turn-title > strong { font-size: 1.18em; }
   .is-mobile-hud .dice-stage { --die: min(2.2em, 8dvh); }
   .is-mobile-hud .latest-description { -webkit-line-clamp: 1; }
-  .is-mobile-hud .turn-event:has(.gain-label) .gain-label { display: inline; }
+  .payout-summary, .steal-summary { display: flex; align-items: center; gap: .42em; }
+  .steal-row, .payout-row { flex: 1; }
+  .payout-summary[data-inline=false] .payout-row ~ .payout-row, .other-recipients { display: none; }
+  .payout-summary[data-inline=true] {
+    font-size: min(1em, 7.2cqi);
+    justify-content: space-between;
+  }
+  .payout-summary[data-inline=true] .payout-row { flex: 0 0 auto; gap: .14em; }
+  .payout-summary[data-inline=true] .payout-material { gap: 0; }
+  .payout-summary[data-inline=true] strong { display: none; }
+  .more-compact { display: block; }
+  .steal-summary .stolen-card { font-size: .88em; }
 }
 /* Six seats need shorter rows on mid-sized landscape phones too. */
 @media (min-aspect-ratio: 6/5) and (max-height: 540px) {

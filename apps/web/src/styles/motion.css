@@ -14,22 +14,37 @@
   box-shadow: 0 3px 7px #06293240;
 }
 .flight-resource-token {
-  width: clamp(29px, 5vmin, 42px);
+  width: clamp(27px, 5.2vmin, 40px);
   aspect-ratio: 1;
   background: var(--paper);
   color: var(--ink);
-  border: 1.5px solid #865f2d;
+  border: 3px solid var(--recipient);
+  box-shadow: 0 0 0 1px var(--ink), 0 3px 6px #06293266;
   border-radius: 50%;
   display: grid;
   place-items: center;
   font: 700 1.18rem/1 var(--font-display);
 }
-.flight-resource-token svg { width: 82%; height: auto; }
+.flight-resource-token > svg { width: 88%; height: auto; }
+.token-owner {
+  position: absolute;
+  left: -6px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 50%;
+  min-width: 13px;
+  aspect-ratio: 1;
+  background: var(--sea-deep);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--paper);
+}
+.token-owner svg { width: 90%; height: auto; }
 .flight-resource-token b {
   position: absolute;
-  right: -9px;
-  top: -4px;
-  padding: 3px 4px;
+  right: -7px;
+  top: -7px;
+  padding: 2px 3px;
   border-radius: 3px;
   background: var(--ink);
   color: var(--paper);
@@ -93,6 +108,9 @@
 }
 .counter-delta-badge.is-spend { background: var(--coral); }
 html[data-motion=full] .counter-delta-badge { animation: deltaFloatUp .68s var(--ease-out) both; }
+html[data-motion=full] .counter-delta-badge.is-gain { animation-duration: .32s; }
+html[data-motion=full] [data-pace=fast] .counter-delta-badge.is-gain { animation-duration: .185s; }
+html[data-motion=full] [data-pace=calm] .counter-delta-badge.is-gain { animation-duration: .46s; }
 @media (max-height: 540px) and (min-aspect-ratio: 6/5) {
   .is-mobile-hud .counter-delta-badge { font-size: .68rem; padding: 1px 3px; }
 }

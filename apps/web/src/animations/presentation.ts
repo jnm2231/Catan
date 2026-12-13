@@ -2,6 +2,7 @@ import type { ResourceType } from "@catan/engine";
 import type { PlayerViewDto } from "@catan/protocol";
 import type { AwardKind } from "../components/BoardAwardCards.js";
 import type { AnimationTimings } from "../lib/animation-prefs.js";
+import { asPlayerColor } from "../lib/player-colors.js";
 import { RESOURCES } from "../lib/resources.js";
 import type {
   ActiveAwardGrantAnimation, ActiveResourceFlight, CardDrawAnimationItem, ScreenPoint,
@@ -9,23 +10,75 @@ import type {
 } from "./animation-types.js";
 import { buildResourceFlightPlans } from "./animation-utils.js";
 
+interface BoardBounds {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  spacing: number;
+}
+
 export interface Anchors {
   hex: (id: string) => ScreenPoint | null;
   seat: (id: string) => ScreenPoint | null;
   inventory: (key: ResourceType) => ScreenPoint | null;
   control: (testId: string) => ScreenPoint | null;
   stage: () => ScreenPoint;
+  boardBounds?: () => BoardBounds | null;
 }
 
-function planFlights(diff: SnapshotDiffResult, me: string, timing: AnimationTimings, at: Anchors) {
+// Prefer the actual tile, keeping simultaneous tokens apart on a shared tile
+// and inside the camera crop. No per-frame measurements or physics loop.
+function findTokenSpace(
+  from: ScreenPoint, offsetX: number,
+  bounds: BoardBounds, taken: readonly ActiveResourceFlight[],
+) {
+  const { spacing, left, right, top, bottom } = bounds;
+  const clamp = (x: number, min: number, max: number) => Math.min(max - spacing / 2, Math.max(min + spacing / 2, x));
+  if (right - left < spacing || bottom - top < spacing) return null;
+  // Anchor the search grid *inside* the crop. Starting outside would collapse
+  // several candidates to the same corner when the camera is zoomed in.
+  const preferredX = clamp(from.x + offsetX, left, right);
+  const preferredY = clamp(from.y - spacing * .96, top, bottom);
+  let best: ScreenPoint | null = null;
+  let bestCost = Infinity;
+  for (const dy of [0, 1, -1, 2, -2, 3, -3]) {
+    for (const dx of [0, 1, -1, 2, -2, 3, -3]) {
+      const x = clamp(preferredX + dx * spacing, left, right);
+      const y = clamp(preferredY + dy * spacing, top, bottom);
+      const cost = Math.hypot(x - preferredX, y - preferredY);
+      if (cost >= bestCost || taken.some((other) =>
+        Math.abs(x - other.startPoint.x - other.hoverOffsetX) < spacing - .01 &&
+        Math.abs(y - other.startPoint.y - other.hoverOffsetY) < spacing - .01)) continue;
+      best = { x, y };
+      bestCost = cost;
+      if (cost === 0) break;
+    }
+    if (bestCost === 0) break;
+  }
+  return best && { hoverOffsetX: best.x - from.x, hoverOffsetY: best.y - from.y };
+}
+
+function planFlights(diff: SnapshotDiffResult, view: PlayerViewDto, timing: AnimationTimings, at: Anchors) {
+  const me = view.viewerPlayerId;
+  const color = (id: string) => asPlayerColor(view.players.find((p) => p.playerId === id)?.color);
   const flights: ActiveResourceFlight[] = [];
   if (!timing.flightMs) return flights;
+  const bounds = diff.productionRecords.length ? at.boardBounds?.() : null;
   const plans = buildResourceFlightPlans(diff.revision, diff.productionRecords, me, timing,
-    diff.roll ? timing.diceMs : timing.staggerMs * 2);
+    diff.roll ? timing.diceMs : 0, bounds?.spacing);
   for (const plan of plans) {
     const startPoint = at.hex(plan.hexId);
     const endPoint = plan.isViewer && plan.resource ? at.inventory(plan.resource) : at.seat(plan.playerId);
-    if (startPoint && endPoint) flights.push({ ...plan, startPoint, endPoint });
+    if (!startPoint || !endPoint) continue;
+    if (bounds && (startPoint.x < bounds.left || startPoint.x > bounds.right ||
+      startPoint.y < bounds.top || startPoint.y > bounds.bottom)) continue;
+    const offsets = bounds ? findTokenSpace(startPoint, plan.hoverOffsetX, bounds, flights) : {};
+    if (!offsets) continue;
+    flights.push({
+      ...plan, ...offsets, startPoint, endPoint, recipientColor: color(plan.playerId),
+      holdMs: diff.roll ? timing.resourceHoldMs : timing.setupHoldMs,
+    });
   }
   const stolen = diff.stolenRecord;
   if (stolen) {
@@ -35,8 +88,9 @@ function planFlights(diff: SnapshotDiffResult, me: string, timing: AnimationTimi
     const endPoint = isViewer && resource ? at.inventory(resource) : at.seat(thiefPlayerId);
     if (startPoint && endPoint) flights.push({
       id: "steal-" + diff.revision, resource, playerId: thiefPlayerId, isViewer, quantity: 1,
-      hexId: "", startPoint, endPoint, delayMs: 0, holdMs: timing.staggerMs * 2, durationMs: timing.flightMs,
-      hoverOffsetX: 0, hoverOffsetY: 22, curveOffsetPx: 0, arcDownward: !isViewer,
+      hexId: "", startPoint, endPoint, delayMs: 0, holdMs: timing.stealHoldMs, durationMs: timing.flightMs,
+      recipientColor: color(thiefPlayerId),
+      hoverOffsetX: 0, hoverOffsetY: 10, curveOffsetPx: 0, arcDownward: !isViewer,
     });
   }
   return flights;
@@ -78,7 +132,7 @@ function planAwards(diff: SnapshotDiffResult, timing: AnimationTimings, at: Anch
 export function planPresentation(view: PlayerViewDto, diff: SnapshotDiffResult, timing: AnimationTimings, at: Anchors) {
   if (timing.mode === "off" || view.phase === "FINISHED") return null;
   const { viewerPlayerId: me, revision } = view;
-  const flights = planFlights(diff, me, timing, at);
+  const flights = planFlights(diff, view, timing, at);
   const cards = planDraws(diff, me, timing, at);
   const awards = planAwards(diff, timing, at);
   const dice = diff.roll && timing.diceMs ? { ...diff.roll, key: revision, durationMs: timing.diceMs } : null;
@@ -136,7 +190,7 @@ export function planPresentation(view: PlayerViewDto, diff: SnapshotDiffResult, 
   const end = Math.max(
     reveal + (dice ? timing.staggerMs * 3 : 0), placedPieces?.durationMs ?? 0, robberAnim?.durationMs ?? 0,
     cards.length ? timing.cardDrawMs : 0, awarded ? awarded + timing.pieceMs : 0,
-    delivered + (badges.length || vpPopups.length || delivered ? timing.feedbackMs : 0),
+    delivered ? delivered + timing.landingMs : badges.length || vpPopups.length ? timing.feedbackMs : 0,
   );
   if (!end) return null;
   return { revision, flights, cards, awards, dice, placedPieces, robberAnim, badges, vpPopups,

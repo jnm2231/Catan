@@ -29,6 +29,7 @@ const view = makePlayerView({
 });
 const diff = diffGameSnapshots(before, view)!;
 const full = getAnimationTimings("full");
+const tempoFloor = { fast: 435, normal: 820, calm: 1_230 };
 
 describe("a single authoritative revision drives the complete presentation", () => {
   it.each([["fast", 1363], ["normal", 2350], ["calm", 3408]] as const)(
@@ -44,10 +45,17 @@ describe("a single authoritative revision drives the complete presentation", () 
       const roll = currentFrame(view, plan, plan.reveal);
       expect(roll.diceAnim).toBeNull();
       expect(roll.highlightedNumber).toBe(5);
-      expect(roll.flights).toHaveLength(4);
+      expect(roll.flights).toHaveLength(5);
       for (const flight of roll.flights) {
         const { frames, duration, delay } = resourceMotion(flight);
         expect(delay).toBeGreaterThanOrEqual(plan.reveal);
+        expect(flight.recipientColor).toBe(flight.isViewer ? "terracotta" : "navy");
+        const visible = frames[1]!;
+        const still = frames[2]!;
+        expect(visible.opacity).toBe(1);
+        expect(visible.transform).toBe(still.transform);
+        expect((Number(still.offset) - Number(visible.offset)) * duration)
+          .toBeGreaterThanOrEqual(tempoFloor[pace]);
         expect(delay + duration).toBeLessThanOrEqual(plan.delivered);
         expect(frames.at(-1)).toMatchObject({ opacity: 0, offset: 1 });
         expect(frames.map((f) => f.offset)).toEqual([...frames].map((f) => f.offset).sort((a, b) => Number(a) - Number(b)));
@@ -59,6 +67,52 @@ describe("a single authoritative revision drives the complete presentation", () 
       expect(arrival.flights).toEqual([]);
       expect(currentFrame(view, plan, plan.end).spendBadges).toEqual([]);
       expect(view.myResources.wool).toBe(3);
+    },
+  );
+
+  it.each([[36, 55], [311, 54], [38, 245], [317, 244], [140, 123]])(
+    "fans out shared rewards near (%i,%i) inside a small zoomed area", (x, y) => {
+      const plan = planPresentation(view, diff, full, {
+        ...at,
+        hex: (id) => id === "H:1,-1" ? { x: 520, y: 170 } : { x, y },
+        boardBounds: () => ({ top: 50, left: 30, right: 320, bottom: 250, spacing: 35 }),
+      })!;
+      const slots = plan.flights.map((f) => ({
+        x: f.startPoint.x + f.hoverOffsetX, y: f.startPoint.y + f.hoverOffsetY,
+      }));
+      expect(slots).toHaveLength(3);
+      for (const [i, point] of slots.entries()) {
+        expect(point.x).toBeGreaterThanOrEqual(47);
+        expect(point.y).toBeGreaterThanOrEqual(67);
+        expect(point.x).toBeLessThanOrEqual(303);
+        expect(point.y).toBeLessThanOrEqual(233);
+        for (const other of slots.slice(i + 1)) {
+          expect(Math.hypot(point.x - other.x, point.y - other.y)).toBeGreaterThanOrEqual(34);
+        }
+      }
+      expect(currentFrame(view, plan, 0).displayedResources.ore).toBe(2);
+    });
+
+  it("never holds back counters when a token would not fit in the viewport", () => {
+    const plan = planPresentation(view, diff, full, {
+      ...at,
+      boardBounds: () => ({ top: 160, left: 250, right: 270, bottom: 180, spacing: 35 }),
+    })!;
+    expect(plan.flights).toHaveLength(0);
+    expect(currentFrame(view, plan, 0).displayedResources).toEqual(view.myResources);
+  });
+
+  it.each([["fast", 928, 725], ["normal", 1_600, 1_250], ["calm", 2_320, 1_813]] as const)(
+    "finishes starting and stolen resources inside their own %s windows", (pace, setup, steal) => {
+      const timing = getAnimationTimings("full", pace);
+      const initial = planPresentation(view, { ...diff, roll: null, rolledNewDice: false }, timing, at)!;
+      expect(initial.end).toBeLessThan(setup);
+      const theft = planPresentation(view, {
+        ...diff, roll: null, rolledNewDice: false, productionRecords: [],
+        stolenRecord: { thiefPlayerId: "p2", victimPlayerId: "p1", resource: "grain", revision: 2 },
+      }, timing, at)!;
+      expect(theft.end).toBeLessThan(steal);
+      expect(theft.flights[0]).toMatchObject({ recipientColor: "navy", resource: "grain", isViewer: false });
     },
   );
 

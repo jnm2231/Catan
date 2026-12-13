@@ -43,13 +43,14 @@ describe("evalQuadraticBezier & easeInOutCubic", () => {
 });
 
 describe("buildResourceFlightPlans", () => {
-  it("groups city and settlement payouts by recipient and material, ignoring empty hexes", () => {
+  it("keeps each producing tile distinct and groups duplicate payouts on the same tile", () => {
     const timings = getAnimationTimings("full");
     const plans = buildResourceFlightPlans(
       5,
       [
         { hexId: "H:0,0", resource: "lumber", payouts: {} },
         { hexId: "H:1,0", resource: "brick", payouts: { p2: 1, p1: 2 } },
+        { hexId: "H:1,0", resource: "brick", payouts: { p1: 1 } },
         { hexId: "H:1,1", resource: "brick", payouts: { p1: 1 } },
       ],
       "p1",
@@ -57,10 +58,12 @@ describe("buildResourceFlightPlans", () => {
       100,
     );
 
-    expect(plans).toHaveLength(2);
+    expect(plans).toHaveLength(3);
+    expect(new Set(plans.map((f) => f.id)).size).toBe(3);
     expect(plans[0]).toMatchObject({ playerId: "p1", quantity: 3, isViewer: true, delayMs: 100, holdMs: timings.resourceHoldMs });
-    expect(plans[1]).toMatchObject({ playerId: "p2", quantity: 1, isViewer: false, delayMs: 100 + timings.staggerMs });
-    expect(plans[0]?.hoverOffsetX).not.toBe(plans[1]?.hoverOffsetX);
+    expect(plans[1]).toMatchObject({ playerId: "p1", hexId: "H:1,1", quantity: 1, delayMs: 100 + timings.staggerMs });
+    expect(plans[2]).toMatchObject({ playerId: "p2", quantity: 1, isViewer: false });
+    expect(plans[0]?.hoverOffsetX).not.toBe(plans[2]?.hoverOffsetX);
   });
 });
 

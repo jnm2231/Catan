@@ -39,6 +39,7 @@ export function productionByPlayer(records: PlayerViewDto["lastProduction"]) {
   const byPlayer = new Map<string, Hand>();
   for (const { resource, payouts } of records) {
     for (const [playerId, amount] of Object.entries(payouts)) {
+      if (amount <= 0) continue;
       const gains = byPlayer.get(playerId) ?? emptyHand();
       gains[resource] += amount;
       byPlayer.set(playerId, gains);

@@ -265,10 +265,11 @@ test("keeps the live mobile game usable across touch, rotation and desktop", asy
     await host.page.getByTestId("settings-popover").getByRole("button", { name: "Cerrar" }).tap();
 
     let sampledTwoDigitRoll = false;
-    for (let turn = 0; turn < 54 && !sampledTwoDigitRoll; turn += 1) {
+    let sampledPayout = false;
+    for (let turn = 0; turn < 54 && (!sampledTwoDigitRoll || !sampledPayout); turn += 1) {
       const active = players.find((player) => player.view().viewerPlayerId === host.view().activePlayerId)!;
       await roll(active);
-      if ((active.view().lastRoll?.total ?? 0) >= 10) {
+      if (!sampledTwoDigitRoll && (active.view().lastRoll?.total ?? 0) >= 10) {
         const readout = host.page.getByTestId("dice-readout");
         await expect(readout).toHaveAttribute("data-dice-animating", "true");
         await checkDiceFrame(host.page);
@@ -278,14 +279,45 @@ test("keeps the live mobile game usable across touch, rotation and desktop", asy
         await capture(host.page, "03-dados-total-dos-digitos");
         sampledTwoDigitRoll = true;
       }
+      if (!sampledPayout && active.view().lastProduction.some((record) => Object.keys(record.payouts).length)) {
+        const { lastProduction, revision } = active.view();
+        for (const player of players) {
+          await expect.poll(() => player.view().revision).toBe(revision);
+          const summary = player.page.locator(".payout-summary");
+          await expect(summary).toBeInViewport({ ratio: 1 });
+          const ids = await summary.locator("[data-payout]").evaluateAll((nodes) =>
+            nodes.map((node) => node.getAttribute("data-payout")!));
+          const recipients = [...new Set(lastProduction.flatMap(({ payouts }) => Object.keys(payouts)))];
+          expect(ids.sort()).toEqual(recipients.sort());
+          if (await summary.getAttribute("data-inline") === "true") {
+            await expect(summary.locator("[data-payout]:visible")).toHaveCount(recipients.length);
+          }
+          expect(await summary.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+          for (const id of ids) {
+            const row = summary.locator(`[data-payout="${id}"]`);
+            const seat = player.view().players.find((p) => p.playerId === id)!;
+            await expect(row.locator(".color-mark")).toHaveAttribute("data-color", seat.color);
+            for (const kind of RESOURCES) {
+              const amount = lastProduction.reduce((sum, record) =>
+                sum + (record.resource === kind ? record.payouts[id] ?? 0 : 0), 0);
+              if (amount > 0) {
+                await expect(row.locator(`[data-resource="${kind}"]`).locator("..")).toHaveText("+" + amount);
+              }
+            }
+          }
+          await capture(player.page, "payout-" + player.page.viewportSize()!.width);
+        }
+        sampledPayout = true;
+      }
       await resolveRobber(active, players);
-      if (!sampledTwoDigitRoll) {
+      if (!sampledTwoDigitRoll || !sampledPayout) {
         const nextTurn = host.view().turnNumber + 1;
         await active.page.getByTestId("end-turn-btn").click();
         await expect.poll(() => host.view().turnNumber).toBe(nextTurn);
       }
     }
     expect(sampledTwoDigitRoll).toBe(true);
+    expect(sampledPayout).toBe(true);
   } finally {
     await close();
   }
@@ -446,6 +478,7 @@ test("uses existing preview tools to verify transactions, discard and public awa
 
     let sawDiscard = false;
     const startedTurn = host.view().turnNumber;
+    let checkedTheft = false;
     for (let index = 0; index < 48; index += 1) {
       const active = players.find((player) => player.view().viewerPlayerId === host.view().activePlayerId)!;
       const hand = host.view().myResources;
@@ -493,9 +526,54 @@ test("uses existing preview tools to verify transactions, discard and public awa
         await expect.poll(() => host.view().phase).toBe("MOVE_ROBBER");
         await expect(page.getByTestId("robber-panel")).toContainText("Ladrón activo");
         if (knightsPlayed() === 1) await capture(page, "portrait-robber");
-        await tapBoard(page, "[data-legal-robber-hex]");
+        const state = host.view();
+        const guestId = guest.view().viewerPlayerId;
+        const topology = buildBoardTopology(state.board.hexes
+          .filter((hex) => hex.terrain !== "sea").map((hex) => hex.coord));
+        const adjacent = topology.vertexIds.filter((id) => state.vertexPieces[id]?.playerId === guestId)
+          .flatMap((vertex) => topology.vertexToHexes[vertex] ?? [])
+          .find((id) => state.legalRobberHexes.includes(id));
+        if (!checkedTheft) {
+          expect(adjacent).toBeDefined();
+          await desktop.page.emulateMedia({ reducedMotion: "no-preference" });
+          await expect(desktop.page.locator("html")).toHaveAttribute("data-motion", "full");
+        }
+        await tapBoard(page, adjacent ? `[data-legal-robber-hex="${adjacent}"]` : "[data-legal-robber-hex]");
         await expect.poll(() => host.view().phase).not.toBe("MOVE_ROBBER");
-        if (host.view().phase === "STEAL_ROBBER") {
+        if (!checkedTheft) {
+          await page.getByTestId("steal-victim-Bruno").click();
+          const hidden = desktop.page.locator('[data-origin="steal"]');
+          await expect(hidden).toHaveAttribute("data-animation-flight", "mystery");
+          await expect(hidden).toHaveAttribute("data-recipient", state.viewerPlayerId);
+          // Frames for three independent sockets can arrive in any order.
+          await expect.poll(() => host.view().lastSteal?.revision ?? -1).toBeGreaterThan(state.revision);
+          const revision = host.view().lastSteal!.revision;
+          await expect.poll(() => players.map((player) => player.view().lastSteal?.revision))
+            .toEqual(players.map(() => revision));
+          const resource = host.view().lastSteal?.resource;
+          expect(resource).toBeTruthy();
+          for (const player of players) {
+            const receipt = player.page.getByTestId("steal-summary");
+            await expect(receipt).toBeInViewport({ ratio: 1 });
+            await expect(receipt.locator(`[data-lost="${guestId}"]`)).toContainText("−1");
+            await expect(receipt.locator(`[data-received="${state.viewerPlayerId}"]`)).toContainText("+1");
+            if (player === desktop) {
+              expect(player.view().lastSteal?.resource).toBeNull();
+              await expect(receipt.locator("[data-resource]")).toHaveCount(0);
+              await expect(receipt).not.toHaveAttribute("aria-label", /Carta robada/);
+            } else {
+              await expect(player.page.locator("html")).toHaveAttribute("data-motion", "reduced");
+              await expect(player.page.locator('[data-origin="steal"]')).toHaveCount(0);
+              await expect(receipt.locator("..")).toHaveCSS("animation-name", "none");
+              expect(player.view().lastSteal?.resource).toBe(resource);
+              await expect(receipt.locator("[data-resource]")).toHaveAttribute("data-resource", resource!);
+            }
+          }
+          await Promise.all([capture(page, "steal-host"), capture(guest.page, "steal-guest"),
+            capture(desktop.page, "steal-observer")]);
+          await desktop.page.emulateMedia({ reducedMotion: "reduce" });
+          checkedTheft = true;
+        } else if (host.view().phase === "STEAL_ROBBER") {
           await page.locator('[data-testid^="steal-victim-"]').first().click();
         }
         await expect(page.getByTestId("roll-dice-btn")).toBeEnabled();
@@ -526,6 +604,7 @@ test("uses existing preview tools to verify transactions, discard and public awa
     }
     expect(sawDiscard).toBe(true);
     expect(knightsPlayed()).toBe(3);
+    expect(checkedTheft).toBe(true);
     for (const { page: viewer } of [host, guest]) {
       const owner = viewer.getByTestId("game-player-Alicia");
       await expect(owner.getByTestId("seat-knights")).toBeInViewport({ ratio: 1 });
