@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adjustExchange, covers, emptyExchange, emptyHand, handSize, suggestedBankPair } from "./exchange.js";
+import { adjustExchange, adjustSelection, covers, emptyExchange, emptyHand, handSize, suggestedBankPair } from "./exchange.js";
 
 describe("trade composer", () => {
   it("keeps the two sides exclusive and bounded without changing earlier drafts", () => {
@@ -24,4 +24,17 @@ describe("trade composer", () => {
     expect(suggestedBankPair({ ...view, bank: { ...emptyHand(), brick: 1 } }))
       .toEqual({ give: "lumber", receive: "brick" });
   });
+});
+
+it("caps discard and plenty choices by supply and total even during repeated input", () => {
+  const available = { ...emptyHand(), grain: 3, brick: 1 };
+  const draft = adjustSelection(emptyHand(), available, 2, "brick", 2);
+  expect(draft.brick).toBe(1);
+  const full = adjustSelection(draft, available, 2, "grain", 2);
+  expect(full.grain).toBe(1);
+  expect(adjustSelection(full, available, 2, "grain", 1)).toEqual(full);
+  const less = adjustSelection(full, available, 2, "brick", -2);
+  expect(adjustSelection(less, available, 2, "grain", 1).grain).toBe(2);
+  expect(available.grain).toBe(3);
+  expect(full.brick).toBe(1);
 });

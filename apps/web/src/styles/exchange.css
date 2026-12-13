@@ -23,6 +23,7 @@
 }
 .quantity[data-empty=true] { color: var(--mist); background-color: var(--sea); }
 .quantity output { font-weight: 700; }
+.quantity button:focus-visible { outline-offset: -3px; }
 .quantity button:disabled { color: #769895; }
 .quantity button:enabled:hover { background-color: var(--sea-line); }
 .quantity button:enabled:active { transform: scale(.92); background-color: var(--sea-raised); }

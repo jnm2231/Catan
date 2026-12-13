@@ -1,0 +1,54 @@
+.discard-dialog .dialog-footer {
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.discard-dialog .dialog-footer span { font-weight: 600; color: var(--honey); }
+.dialog-content [role="alert"] { color: var(--coral); }
+.resource-selection { margin-top: 12px; }
+.selection-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) clamp(112px, 30vw, 154px);
+  gap: clamp(10px, 6vw, 40px);
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.selection-row + .selection-row { margin-top: 6px; }
+.selection-pile, .victim-options {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.selection-pile b { margin-left: auto; }
+.selection-row[data-picked=true] .selection-pile b { color: var(--honey); }
+.victim-options {
+  margin-top: 16px;
+  flex-direction: column;
+  align-items: stretch;
+}
+.victim-options .btn { min-height: 54px; text-align: left; }
+.victim-options .btn b { flex: 1; overflow-wrap: anywhere; }
+.victim-options .btn span { color: var(--mist); font-size: .9rem; }
+@media (max-width: 380px) {
+  .selection-row { gap: 12px; }
+  .selection-pile { font-size: .91rem; gap: 5px; }
+  .discard-dialog .dialog-footer { font-size: .86rem; }
+  .discard-dialog .dialog-footer .btn { padding-inline: 8px; }
+}
+@media (min-width: 600px) and (max-height: 520px) {
+  .discard-dialog { width: min(96vw, 740px); }
+  .resource-selection { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  .selection-row { display: flex; flex-direction: column; gap: 8px; padding-top: 0; border-top: 0; }
+  .selection-row + .selection-row { margin-top: 0; }
+  .selection-pile { gap: 4px; font-size: .83rem; }
+  .selection-pile svg { width: 22px; }
+  .selection-row .quantity { grid-template-columns: 1fr 18px 1fr; }
+  .victim-options { display: grid; grid-template-columns: 1fr 1fr; }
+}
+@media (max-height: 300px) {
+  .discard-dialog .dialog-head, .discard-dialog .dialog-footer { padding-block: 0; min-height: 45px; }
+  .discard-dialog .dialog-footer { padding-block: 4px; }
+  .discard-dialog .dialog-content { padding-block: 5px; }
+  .discard-dialog .dialog-content p { font-size: .9rem; }
+  .discard-dialog .resource-selection, .selection-row { margin-block: 0; gap: 4px; }
+}

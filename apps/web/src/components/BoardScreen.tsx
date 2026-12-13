@@ -1,3 +1,4 @@
+import { ROLL_GUARD_MS, useRollGuard } from "../lib/roll-guard.js";
 import { RESOURCES } from "../lib/resources.js";
 import {
   type CSSProperties,
@@ -14,7 +15,6 @@ import { PLACEMENT_NAMES } from "../lib/placements.js";
 import { usePlacement } from "./board/usePlacement.js";
 import type {
   BoardStateDto,
-  PlayerColor,
   PlayerViewDto,
   RoomInfo,
 } from "@catan/protocol";
@@ -46,7 +46,8 @@ import {
 } from "./DevCardsPanel.js";
 import { HexiaEmblem } from "./HexiaEmblem.js";
 import { PlayerColorSymbol } from "./PlayerColorSymbol.js";
-import { DiscardDrawer, RobberTopBanner } from "./RobberPanel.js";
+import { asPlayerColor } from "../lib/player-colors.js";
+import { RobberPanel } from "./RobberPanel.js";
 import { TradeOffer } from "./TradeOffer.js";
 import {
   TradeDrawer,
@@ -75,8 +76,6 @@ const MODE_LABELS = {
   balanced_random: "Aleatorio equilibrado",
 } as const;
 
-const MOBILE_END_TURN_DELAY_MS = 400;
-
 const MOBILE_HUD_QUERY =
   "(max-width: 700px), (max-width: 1023px) and (max-height: 520px), (max-width: 1180px) and (pointer: coarse)";
 
@@ -88,20 +87,6 @@ function subscribeToMobileHud(onChange: () => void) {
 
 function isMobileHud() {
   return window.matchMedia(MOBILE_HUD_QUERY).matches;
-}
-
-function asPlayerColor(value: string | undefined): PlayerColor {
-  switch (value) {
-    case "terracotta":
-    case "navy":
-    case "gold":
-    case "forest":
-    case "plum":
-    case "teal":
-      return value;
-    default:
-      return "terracotta";
-  }
 }
 
 export function BoardScreen({
@@ -116,7 +101,7 @@ export function BoardScreen({
   const [showCards, setShowCards] = useState(false);
   const [rollPending, setRollPending] = useState(false);
   const rollPendingRef = useRef(false);
-  const [mobileEndTurnReady, setMobileEndTurnReady] = useState(false);
+  const [endTurnReady, setEndTurnReady] = useState(false);
   const tradeTriggerRef = useRef<HTMLButtonElement | null>(null);
   const cardsButtonRef = useRef<HTMLButtonElement | null>(null);
   const boardPageRef = useRef<HTMLDivElement | null>(null);
@@ -446,6 +431,7 @@ export function BoardScreen({
     }
   }, [actionError]);
 
+  const guardRoll = useRollGuard();
   const handleRollDice = () => {
     if (!rollAllowed || rollPendingRef.current) return;
     rollPendingRef.current = true;
@@ -454,20 +440,20 @@ export function BoardScreen({
   };
 
   const canEndTurn = Boolean(isMyTurn && gameView?.phase === "MAIN");
-  const mobileCanEndTurn =
-    canEndTurn && wsState === "connected" && mobileEndTurnReady;
+  const endTurnEnabled =
+    canEndTurn && wsState === "connected" && endTurnReady;
 
   useLayoutEffect(() => {
     // The same button changes action on the server response. Give a second tap
     // from the roll gesture time to finish before arming the end-turn action.
-    setMobileEndTurnReady(false);
-    if (!mobileHud || !canEndTurn) return;
+    setEndTurnReady(false);
+    if (!canEndTurn) return;
     const timeout = window.setTimeout(
-      () => setMobileEndTurnReady(true),
-      MOBILE_END_TURN_DELAY_MS,
+      () => setEndTurnReady(true),
+      ROLL_GUARD_MS,
     );
     return () => window.clearTimeout(timeout);
-  }, [mobileHud, canEndTurn, turnNumber]);
+  }, [canEndTurn, turnNumber]);
 
   const canBuildRoad = Boolean(
     isMyTurn &&
@@ -561,6 +547,7 @@ export function BoardScreen({
       className={mobileHud ? "board-page is-mobile-hud" : "board-page"}
       ref={boardPageRef}
       data-testid="board-screen"
+      onClickCapture={guardRoll}
       data-hud-scale={hudScale}
       style={{ "--hud-scale": HUD_SCALE_VALUES[hudScale] } as CSSProperties}
     >
@@ -1102,9 +1089,12 @@ export function BoardScreen({
         </section>
       </div>
 
-      {/* 4b. Top-center contextual robber alert */}
+      {/* Required actions take priority over other panels. */}
       {gameView && (
-        <RobberTopBanner
+        <RobberPanel
+          offline={wsState !== "connected"}
+          pending={Boolean(pendingAction)}
+          error={actionError}
           gameView={gameView}
           isMyTurn={isMyTurn}
           onSendAction={sendGameAction}
@@ -1151,6 +1141,7 @@ export function BoardScreen({
                   data-testid="roll-dice-readout-btn"
                   aria-label="Tirar dados desde el marcador"
                   disabled={!rollAllowed || rollPending}
+                  data-roll-trigger=""
                   onClick={handleRollDice}
                 >
                   <DiceAnimation
@@ -1177,7 +1168,8 @@ export function BoardScreen({
                 data-testid={gameView.phase === "PRE_ROLL" ? "roll-dice-btn" : "end-turn-btn"}
                 disabled={gameView.phase === "PRE_ROLL"
                   ? !rollAllowed || rollPending
-                  : !mobileCanEndTurn}
+                  : !endTurnEnabled}
+                data-roll-trigger={gameView.phase === "PRE_ROLL" ? "" : undefined}
                 onClick={gameView.phase === "PRE_ROLL" ? handleRollDice : handleEndTurn}
               >
                 {gameView.phase === "PRE_ROLL" ? "Tirar dados" : "Terminar turno"}
@@ -1188,6 +1180,7 @@ export function BoardScreen({
                 className="btn btn-primary btn-sm dice-cta-btn"
                 data-testid="roll-dice-btn"
                 disabled={!rollAllowed || rollPending}
+                data-roll-trigger=""
                 onClick={handleRollDice}
               >
                 Tirar dados
@@ -1197,7 +1190,7 @@ export function BoardScreen({
                 type="button"
                 className="btn btn-secondary btn-sm dice-cta-btn"
                 data-testid="end-turn-btn"
-                disabled={!canEndTurn}
+                disabled={!endTurnEnabled}
                 onClick={handleEndTurn}
               >
                 Terminar turno
@@ -1264,10 +1257,6 @@ export function BoardScreen({
         </div>
       )}
       <footer className="bottom-hud-bar" data-testid="bottom-hud-bar">
-        {gameView && (
-          <DiscardDrawer gameView={gameView} onSendAction={sendGameAction} />
-        )}
-
         {gameView && tradeDrawer && gameView.phase !== "DISCARD" && (
           <TradeDrawer
             gameView={gameView}

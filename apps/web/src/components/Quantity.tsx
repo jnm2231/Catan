@@ -10,10 +10,10 @@ export function Quantity({ value, label, plusId, minusId, limit, change }: {
 }) {
   return (
     <div className="quantity" data-empty={!value} role="group" aria-label={label}>
-      <button type="button" onClick={() => change(-1)} disabled={value === 0} aria-label="Quitar uno"
+      <button type="button" onClick={() => change(-1)} disabled={value === 0} aria-label={label + " · Quitar uno"}
         data-testid={minusId}><LineIcon kind="minus" size={16}/></button>
       <output>{value}</output>
-      <button type="button" onClick={() => change(1)} disabled={value >= limit} aria-label="Añadir uno"
+      <button type="button" onClick={() => change(1)} disabled={value >= limit} aria-label={label + " · Añadir uno"}
         data-testid={plusId}><LineIcon kind="plus" size={16}/></button>
     </div>
   );

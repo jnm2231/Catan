@@ -123,9 +123,10 @@ async function resolveRobber(active: Player, players: Player[], onDiscard?: (pla
     for (const player of players) {
       const required = active.view().pendingDiscards[player.view().viewerPlayerId];
       if (required === undefined) continue;
-      const panel = player.page.getByRole("region", { name: "Descartar recursos" });
+      const panel = player.page.getByRole("dialog", { name: "Descartar recursos" });
       await expect(panel).toBeVisible();
       await onDiscard?.(player);
+      await expect(panel.getByTestId("discard-count")).toHaveText(`0 de ${required}`);
       let remaining = required;
       for (const resource of RESOURCES) {
         const count = Math.min(player.view().myResources[resource], remaining);
@@ -134,6 +135,8 @@ async function resolveRobber(active: Player, players: Player[], onDiscard?: (pla
         }
         remaining -= count;
       }
+      await expect(panel.getByTestId("discard-count")).toHaveText(`${required} de ${required}`);
+      await expect(panel.locator('[data-testid^="discard-plus-"]:enabled')).toHaveCount(0);
       await panel.getByTestId("confirm-discard-btn").click();
     }
     await expect.poll(() => active.view().phase).toBe("MOVE_ROBBER");
@@ -160,7 +163,7 @@ async function roll(player: Player, input: "button" | "readout" = "button") {
     const faces = page.getByTestId("roll-dice-readout-btn");
     await expect(faces).toBeEnabled();
     await expect(main).toHaveClass(/btn-primary/);
-    const mainRect = (await main.boundingBox())!;
+    const mainRect = (await (input === "readout" ? faces.locator("svg").first() : main).boundingBox())!;
     const x = Math.round(mainRect.x + mainRect.width / 2);
     const y = Math.round(mainRect.y + mainRect.height / 2);
     if (input === "readout") await faces.locator("svg").first().tap();
@@ -540,11 +543,15 @@ test("uses existing preview tools to verify transactions, discard and public awa
       await page.getByTestId("close-trade-drawer-btn").tap();
     }
 
+    // Keep a wood card for the public offer and ensure both players must discard
+    // on the next seven, even if the knights first steal three cards from Bruno.
+    const shortfall = 12 - host.view().myResources.lumber;
+    if (shortfall > 0) await grant("lumber", shortfall);
     const request = RESOURCES.find((res) => res !== "lumber" && guest.view().myResources[res] > 0)!;
     expect(request).toBeTruthy();
     await page.getByTestId("trade-player-Bruno").tap();
     await checkTradePanel(page, "Comercio · Bruno", "propose-trade-btn");
-    await page.getByTestId("trade-offer-plus-lumber").tap();
+    for (let i = 0; i < 11; i++) await page.getByTestId("trade-offer-plus-lumber").tap();
     await page.getByTestId("trade-request-plus-" + request).tap();
     await capture(page, "02-comercio-directo-800x260");
     await page.getByTestId("propose-trade-btn").tap();
@@ -552,7 +559,7 @@ test("uses existing preview tools to verify transactions, discard and public awa
     await capture(guest.page, "landscape-direct-offer");
     const beforeGuest = guest.view().myResources;
     await guest.page.getByTestId("accept-trade-btn").tap();
-    await expect.poll(() => guest.view().myResources.lumber).toBe(beforeGuest.lumber + 1);
+    await expect.poll(() => guest.view().myResources.lumber).toBe(beforeGuest.lumber + 11);
     expect(guest.view().myResources[request]).toBe(beforeGuest[request] - 1);
     if (await page.getByTestId("close-trade-drawer-btn").isVisible()) {
       await page.getByTestId("close-trade-drawer-btn").tap();
@@ -615,7 +622,11 @@ test("uses existing preview tools to verify transactions, discard and public awa
     const startedTurn = host.view().turnNumber;
     for (let index = 0; index < 48; index += 1) {
       const active = players.find((player) => player.view().viewerPlayerId === host.view().activePlayerId)!;
-      if (!sawDiscard && host.view().myResources.lumber < 8) await grant("lumber", 8);
+      const hand = host.view().myResources;
+      if (!sawDiscard && Object.values(hand).reduce((n, count) => n + count, 0) < 9) {
+        const pile = RESOURCES.find((resource) => host.view().bank[resource] >= 8)!;
+        await grant(pile, 8);
+      }
       if (active.view().phase === "MAIN") {
         const after = host.view().turnNumber + 1;
         await active.page.getByTestId("end-turn-btn").click();
@@ -641,10 +652,25 @@ test("uses existing preview tools to verify transactions, discard and public awa
         await expect(page.getByTestId("roll-dice-btn")).toBeEnabled();
       }
       await roll(active);
-      await resolveRobber(active, players, async (player) => {
-        if (player === host) {
-          sawDiscard = true;
+      const together = !sawDiscard && active.view().phase === "DISCARD";
+      const chosen = RESOURCES.find((key) => host.view().myResources[key] > 0)!;
+      if (together) {
+        expect(active.view().pendingDiscards[guest.view().viewerPlayerId]).toBeGreaterThan(0);
+        await page.getByTestId("discard-plus-" + chosen).tap();
+        await page.keyboard.press("Escape");
+        await expect(page.getByTestId("confirm-discard-btn")).toBeDisabled();
+      }
+      await resolveRobber(active, [guest, host, desktop], async (player) => {
+        if (player === host && together) {
+          await expect.poll(() => host.view().pendingDiscards[guest.view().viewerPlayerId]).toBeUndefined();
+          await expect(page.getByTestId("discard-count")).toHaveText(/^1 de /);
           await capture(page, "portrait-discard");
+          await page.setViewportSize(SHORT_LANDSCAPE);
+          await expect(page.getByTestId("discard-plus-ore")).toBeInViewport();
+          await capture(page, "landscape-discard");
+          await page.getByTestId("discard-minus-" + chosen).tap();
+          await page.setViewportSize(PORTRAIT);
+          sawDiscard = true;
         }
       });
       if (sawDiscard && knightsPlayed() === 3) break;

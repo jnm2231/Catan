@@ -1,4 +1,4 @@
-import type { PlayerColor } from "@catan/protocol";
+import { PLAYER_COLORS, type PlayerColor } from "@catan/protocol";
 
 export interface PlayerColorMeta {
   readonly id: PlayerColor;
@@ -52,3 +52,7 @@ export const PLAYER_COLOR_META: Record<PlayerColor, PlayerColorMeta> = {
     shape: "star",
   },
 };
+
+export function asPlayerColor(value: string | undefined): PlayerColor {
+  return PLAYER_COLORS.find((color) => color === value) ?? "terracotta";
+}

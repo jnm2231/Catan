@@ -33,3 +33,11 @@ export function suggestedBankPair(view: Pick<PlayerViewDto, "myResources" | "ban
   const give = available.sort((a, b) => view.tradeRates[a.key] - view.tradeRates[b.key])[0]?.key ?? "lumber";
   return { give, receive: alternativeResource(give, view.bank) };
 }
+
+/** A bounded draft for discarding from the hand or taking resources from the bank. */
+export function adjustSelection(
+  draft: Hand, available: Hand, required: number, kind: ResourceType, delta: number,
+): Hand {
+  const capacity = Math.min(available[kind], required - handSize(draft) + draft[kind]);
+  return { ...draft, [kind]: Math.max(0, Math.min(capacity, draft[kind] + delta)) };
+}
