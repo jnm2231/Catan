@@ -1,7 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { buildBoardTopology } from "../../packages/geometry/src/index.js";
-import type { PlayerViewDto } from "../../packages/protocol/src/game.js";
-import type { ClientWsMessage } from "../../packages/protocol/src/lobby.js";
+import { watchRoom, type ObservedRoom } from "./watch-room.js";
 import type { RoomInfo } from "../../packages/protocol/src/rooms.js";
 
 const PREVIEW = process.env.HEXIA_E2E_PREVIEW === "1";
@@ -9,56 +8,6 @@ const RESOURCES = ["lumber", "brick", "wool", "grain", "ore"] as const;
 const LAND_TO_RESOURCE = {
   forest: "lumber", hills: "brick", pasture: "wool", fields: "grain", mountains: "ore",
 } as const;
-
-async function watchRoom(page: Page) {
-  let room: RoomInfo | undefined;
-  const views: PlayerViewDto[] = [];
-  const snapshots: PlayerViewDto[] = [];
-  page.on("websocket", (socket) => {
-    socket.on("framereceived", ({ payload }) => {
-      if (typeof payload !== "string" || payload === "pong") return;
-      const packet = JSON.parse(payload) as { room?: RoomInfo; gameView?: PlayerViewDto };
-      if (packet.room) room = packet.room;
-      if (packet.gameView) {
-        views.push(packet.gameView);
-        if (packet.gameView.phase === "SETUP_REVERSE") snapshots.push(packet.gameView);
-      }
-    });
-  });
-  await page.addInitScript(() => {
-    const send = WebSocket.prototype.send;
-    WebSocket.prototype.send = function (data: Parameters<WebSocket["send"]>[0]) {
-      if (this.url.includes("/ws/rooms/")) {
-        (window as unknown as { hexiaTestSocket: WebSocket }).hexiaTestSocket = this;
-      }
-      return send.call(this, data);
-    };
-  });
-
-  return {
-    get room() {
-      if (!room) throw new Error("Room snapshot missing");
-      return room;
-    },
-    get view() {
-      const value = views.at(-1);
-      if (!value) throw new Error("Game snapshot missing");
-      return value;
-    },
-    get initialReverse() {
-      const value = snapshots[0];
-      if (!value) throw new Error("Missing second placement round");
-      return value;
-    },
-    async send(message: ClientWsMessage) {
-      await page.evaluate((data) => {
-        (window as unknown as { hexiaTestSocket: WebSocket }).hexiaTestSocket.send(JSON.stringify(data));
-      }, message);
-    },
-  };
-}
-
-type ObservedRoom = Awaited<ReturnType<typeof watchRoom>>;
 
 async function makeRoom(browser: Browser, capacity: string, isMobile = false) {
   const context = await browser.newContext({
