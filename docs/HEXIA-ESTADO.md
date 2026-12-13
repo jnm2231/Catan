@@ -1,11 +1,11 @@
 # Hexia · Continuidad de Astra
 
-Actualizado el 13 de diciembre de 2026. **En curso, fases 5 y 6.** Último bloque verificado, inspección y cámara.
+Actualizado el 13 de diciembre de 2026. **En curso, fases 5 y 6.** Último bloque verificado, quinta plaza de bot.
 
 ## Identificar el punto de partida
 
 - Rama de trabajo exclusiva `experimental-astra`, local y sin publicar. Base comprobada `6359cb09c9a72782a3ee1b9a643260cb1826779c`. Se mantienen intactas `main` y `experimental`.
-- Último cambio de código validado **`38eb63f846b5b2c6115885d2085e407a046f2c9b`**, inspección y cámara. El registro de continuidad se guarda en un commit de documentación independiente. Para identificarlo exactamente se usa `git log -1 --format=%H -- docs/HEXIA-ESTADO.md`.
+- Último cambio de código validado **`dc64366313a736cc4544d11bb1b2f266decf9228`**, quinta plaza de bot. El registro de continuidad se guarda en un commit de documentación independiente. Para identificarlo exactamente se usa `git log -1 --format=%H -- docs/HEXIA-ESTADO.md`.
 - Revisar siempre `git status -sb`, `git log -5 --oneline` y `git diff` antes de editar. Si hay trabajo posterior o cambios locales, conservarlos y comprobar su alcance. Sin reescritura, integración, push ni despliegue. La instrucción más reciente de Juan es mantener los puntos de control locales.
 - Acuerdo de Juan en la conversación, tras dos rondas de propuestas y la orden de empezar, **Costa Serena** con los detalles de fondo de **Atlas de marea** y **Piedra** en la interfaz. Ver [selección y principios](hexia-astra-costas.md). La dirección elegida es clásica y contenida. La ciudad y el camino se han refinado a partir del estudio. Los bocetos no constituyen una aprobación individual de cada pieza final.
 - No hay una decisión de Juan pendiente para continuar Astra. Se requeriría su intervención para cambiar sustancialmente la dirección elegida, publicar o empezar un hito de producto posterior. Sin nuevas mecánicas, expansiones, chat ni estrategia adicional de bots. Conservar las restricciones de [AGENTS.md](../AGENTS.md).
@@ -67,6 +67,7 @@ Abrir [127.0.0.1:8787](http://127.0.0.1:8787). El Worker sirve la compilación l
 | Hecho · animaciones y ritmo | `f8a64a6`. En `apps/web/src/animations/{presentation,travel,useAnimationManager}.ts`, `lib/animation-prefs.ts` y `styles/motion.css`. Reparto agrupado por persona y material, dados, dorsos, premios y cancelación ante cambios de partida o de preferencias. |
 | Hecho · partida completa | `d2d41b1`. `tests/e2e/full-match.spec.ts`, `watch-room.ts` y `bots.spec.ts`. Una plaza automatizada desde su propia vista y tres bots del servidor hasta la victoria. Los dados y el mazo los decide el Worker local. Sin conceder recursos ni forzar resultados. |
 | Hecho · inspección y cámara | `38eb63f`. `BoardTargets.tsx` separa la colocación de la selección. Se borra el aro al cerrar la consulta. `HexBoard.tsx`, `useBoardCamera.ts` y `styles/game.css` recortan solo la isla al hacer zoom y mantienen el mar sin bandas. Se conserva la superficie de gestos y la cámara sigue el foco del teclado cuando sale del encuadre. |
+| Hecho · quinta plaza de bot | `dc64366`. `packages/protocol/src/lobby-config.ts` permite de cero a cinco bots en preview. El cliente y el Worker comparten el límite por plazas libres. Un segundo humano reduce el máximo a cuatro en la sala de seis. |
 | En curso · fases 5 y 6 | Incorporar el feedback recibido el 13 de diciembre y revalidar el flujo ampliado. |
 | Pendiente · resto de fases 5 a 8 | Inspección visual integral con rotación y zonas seguras. Probar partida ampliada, reconexión en juego, privacidad y movimiento reducido. Repetir pruebas completas en ambas configuraciones. Medir de nuevo carga, red, memoria y tiempos de fotograma, comparar y corregir. |
 | Pendiente · fase 9 | Completar el informe en español con pruebas, licencias, capturas comparativas y mediciones. Actualizar README, arquitectura, protocolo, pruebas, hoja de ruta, registro de cambios y este archivo. Entregar el paquete actualizado fuera del repositorio. |
@@ -96,6 +97,8 @@ Abrir [127.0.0.1:8787](http://127.0.0.1:8787). El Worker sirve la compilación l
 
 - **Inspección y cámara**. Pasaron `pnpm exec eslint apps/web/src tests/e2e`, TypeScript estricto de E2E, `pnpm --filter @catan/web typecheck`, `pnpm test apps/web/src` (55), build web y `pnpm exec playwright test hito4 hito5 menu mobile-hud hud-layout` (8 en producción local, 1 adicional en preview). Se repitieron 5 escenarios tras añadir seguimiento del foco. Comprobados segundo camino, inspección, zoom, arrastre, rotación, pantalla completa, márgenes simulados y capturas sin franjas en 1366 × 768 y 800 × 260.
 
+- **Quinta plaza de bot**. `pnpm lint`, `pnpm typecheck`, `pnpm test` (133) y `pnpm build` correctos. En preview `pnpm exec playwright test bots.spec -g "cinco bots|permisos" --repeat-each=3` pasó 6 de 6 tras sustituir el clic forzado de la prueba inicial por una pulsación con el control disponible y esperar a que el servidor confirme el orden. En producción local pasó `pnpm exec playwright test bots.spec -g "el lobby sin bots"`.
+
 ## Siguiente paso ejecutable
 
-Ajustar `MAX_LOBBY_BOTS` en `packages/protocol/src/lobby-config.ts` para una sala con un anfitrión y cinco bots en preview. Validar el límite de plazas, la partida ampliada y una reconexión en el turno del jugador. Después, cuentas públicas de desarrollo y caballeros, reparto, robo y estabilidad al cambiar la capacidad.
+Comprobar el resultado de las dos partidas largas en marcha con `tests/e2e/full-match.spec.ts` y `watch-room.ts`. Los cambios de esa prueba incluyen la reconexión tras el turno 10. Pendientes del feedback los contadores públicos de desarrollo y caballeros, el reparto por jugador, el robo y la estabilidad del contenido.
