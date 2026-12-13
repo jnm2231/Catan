@@ -14,6 +14,8 @@ const strokes = {
   anchor: "M12 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm0 0v13m-4-10h8M3 14q2 7 9 7t9-7M2 17l1-3 3 1m12 0 3-1 1 3",
   trade: "M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4",
   settings: "M4 6h9m4 0h3M4 12h3m4 0h9M4 18h9m4 0h3M13 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+  info: "M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18ZM12 8h.1M11 11h1v5m-1 0h2",
+  tools: "M8 3h8m-6 0v7l-6 9q-.6 2 2 2h12q2.6 0 2-2l-6-9V3M7 15h10",
   history: "M3 4v6h6M3 10a9 9 0 1 1 1 7m8-10v5l3 2",
   expand: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
   shrink: "M9 3v6H3m12-6v6h6m0 6h-6v6m-6 0v-6H3",

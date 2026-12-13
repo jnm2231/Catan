@@ -1,835 +1,429 @@
-.resource-cards,
-.game-turn-readout {
-  display: contents;
+.is-mobile-hud {
+  --edge: clamp(8px, 2.5vw, 22px);
+  --mobile-top: max(2px, env(safe-area-inset-top));
+  --mobile-bottom: max(8px, env(safe-area-inset-bottom));
+  --unit: clamp(14px, calc(3.9vw * var(--hud-scale)), 20px);
+  --header: clamp(44px, 6.45dvh, 68px);
+  --roster: clamp(54px, 8dvh, 92px);
+  --action: clamp(44px, 6.3dvh, 70px);
+  --piles: clamp(53px, 9.2dvh, 96px);
+  --commands: calc(var(--action) * 2 + 6px);
+  --dock: calc(var(--piles) + var(--commands) + 10px);
+  --turn: clamp(62px, 9.6dvh, 96px);
+  --frame-side: max(var(--mobile-left), var(--mobile-right));
 }
-
-.dev-hand-panel[hidden] {
-  display: none;
+.is-mobile-hud .board-fit {
+  inset: calc(var(--mobile-top) + var(--header) + var(--roster) + 3px)
+    max(0px, calc(var(--mobile-right) - var(--edge)))
+    calc(var(--mobile-bottom) + var(--dock) + var(--turn))
+    max(0px, calc(var(--mobile-left) - var(--edge)));
 }
-
-.app-shell.is-in-game:has(.is-mobile-hud) {
-  min-height: 0;
-  height: 100dvh;
-  max-height: 100dvh;
-  overflow: hidden;
+.is-mobile-hud .game-wordmark { font-size: 1.5em; }
+.is-mobile-hud .table-status { min-width: 0; }
+.is-mobile-hud .table-status span { display: none; }
+.is-mobile-hud .table-tools { gap: .45em; }
+.is-mobile-hud .table-tools button {
+  min-height: 44px;
+  min-width: 40px;
+  padding-inline: .25em;
+}
+.is-mobile-hud .table-code { margin-left: .4em; }
+.is-mobile-hud .seat-name:has(.self-name) strong,
+.is-mobile-hud .table-tools .plain-btn .game-icon,
+.is-mobile-hud .self-name::before,
+.is-mobile-hud .seat-name small,
+.is-mobile-hud .crew-heading { display: none; }
+.is-mobile-hud .game-players {
+  top: calc(var(--mobile-top) + var(--header));
+  width: auto;
+  bottom: auto;
+  right: var(--mobile-right);
+  height: var(--roster);
+}
+.is-mobile-hud .roster {
+  display: grid;
+  gap: 4px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: stretch;
+  height: 100%;
+}
+.is-mobile-hud .player-strip-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  border: none;
   padding: 0;
 }
-
-.is-mobile-hud {
-  --mobile-left: max(6px, env(safe-area-inset-left));
-  --mobile-right: max(6px, env(safe-area-inset-right));
-  --mobile-top: env(safe-area-inset-top, 0px);
-  --mobile-bottom: max(6px, env(safe-area-inset-bottom));
-  --mobile-gap: 5px;
-  --mobile-side: clamp(116px, 20vw, 174px);
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-  gap: var(--mobile-gap);
-  padding: var(--mobile-top) var(--mobile-right) var(--mobile-bottom) var(--mobile-left);
-  background: #0b293d;
+.is-mobile-hud .player-strip-card[data-active=true] {
+  background: transparent;
+  box-shadow: inset 0 -3px var(--seat-color);
 }
-
-.is-mobile-hud .game-topbar {
-  grid-area: header;
-  position: relative;
-  order: initial;
-  height: 36px;
-  min-width: 0;
-  margin-inline: calc(-1 * var(--mobile-left)) calc(-1 * var(--mobile-right));
-  padding-inline: calc(var(--mobile-left) + 2px) calc(var(--mobile-right) + 2px);
-  flex-wrap: nowrap;
-  border-radius: 0;
+.is-mobile-hud .inspect-player {
+  font-size: .92em;
+  grid-template-areas: "symbol name" "blank score";
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .15em .42em;
+  padding: .3em .25em;
 }
-
-.is-mobile-hud .game-topbar-left,
-.is-mobile-hud .game-topbar-right {
-  gap: 4px;
-}
-
-.is-mobile-hud .game-topbar .game-top-btn {
-  min-height: 30px;
-  padding-inline: 6px;
-  font-size: 0.68rem;
-  white-space: nowrap;
-}
-
-.is-mobile-hud .game-brand-title {
-  font-size: 0.82rem;
-}
-
-.is-mobile-hud .utility-room-pill,
-.is-mobile-hud .ws-pill {
-  padding: 2px 4px;
-  gap: 3px;
-  font-size: 0.65rem;
-  white-space: nowrap;
-}
-
-.is-mobile-hud .ws-pill .status-dot {
-  width: 6px;
-  height: 6px;
-}
-
-.is-mobile-hud .game-brand-emblem,
-.is-mobile-hud .desktop-sound-toggle,
-.is-mobile-hud .desktop-hud-scale,
-.is-mobile-hud .dice-card .panel-heading-row,
-.is-mobile-hud .cost-card-icon,
-.is-mobile-hud .cost-action-supply,
-.is-mobile-hud .cost-plus {
-  display: none;
-}
-
-.is-mobile-hud .settings-popover-wrap {
-  position: static;
-}
-
-.is-mobile-hud .settings-popover {
-  right: var(--mobile-right);
-  width: min(340px, calc(100% - var(--mobile-left) - var(--mobile-right)));
-  max-height: calc(100dvh - 50px - var(--mobile-top) - var(--mobile-bottom));
-  overflow: auto;
-}
-
-.mobile-settings-actions {
-  display: flex;
+.is-mobile-hud .inspect-player .color-mark { width: .84em; }
+.is-mobile-hud .seat-score { flex-direction: row; align-items: center; gap: .24em; font-size: .92em; }
+.is-mobile-hud .seat-name strong { font-size: 1em; }
+.is-mobile-hud .seat-count { display: none; }
+.is-mobile-hud .player-award-slot {
+  padding: 0 0 5px;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 1px 5px;
+  justify-content: center;
 }
-
-.mobile-settings-actions .game-top-btn {
-  color: var(--ink-primary);
-  border-color: var(--surface-border);
-  background: var(--surface-parchment-alt);
-}
-
-.mobile-settings-actions .btn-danger-outline {
-  color: #8f2d1c;
-}
-
-.is-mobile-hud .board-left-column,
-.is-mobile-hud .board-sidebar,
-.is-mobile-hud .bottom-hud-bar {
-  position: static;
-  order: initial;
-  width: auto;
-  min-width: 0;
-  min-height: 0;
-  max-height: none;
-  transform: none;
-  contain: none;
-}
-
-.is-mobile-hud .board-left-column {
-  grid-area: players;
-}
-
-.is-mobile-hud .players-strip-grid {
-  display: flex;
-  gap: 5px;
-  min-height: 0;
-  scrollbar-width: thin;
-  overscroll-behavior: contain;
-  padding: 2px;
-}
-
-.is-mobile-hud .player-strip-card {
-  flex-direction: column-reverse;
-  min-width: 0;
-  gap: 3px;
-  padding: 3px 5px;
-  box-shadow: none;
-}
-
-.is-mobile-hud .player-strip-main {
-  min-width: 0;
-  gap: 2px;
-}
-
-.is-mobile-hud .player-strip-identity {
-  gap: 3px;
-}
-
-.is-mobile-hud .player-strip-identity > svg,
-.is-mobile-hud .sidebar-turn-status > svg {
-  width: 12px;
-  height: 12px;
-  flex: none;
-}
-
-.is-mobile-hud .player-strip-name,
-.is-mobile-hud .player-strip-stats {
-  font-size: 0.7rem;
-}
-
-.is-mobile-hud .player-strip-identity .badge {
-  font-size: 0.57rem;
-  padding: 0 3px;
-}
-
-.is-mobile-hud .player-strip-bottom {
-  align-items: stretch;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.is-mobile-hud .player-trade-btn {
-  min-height: 26px;
-  padding: 1px 3px;
-}
-
 .is-mobile-hud .player-award-mini-card {
-  width: 43px;
-  height: 40px;
+  margin-left: 0;
+  font-size: max(.66em, 10px);
+  line-height: 1.18;
 }
-
-.is-mobile-hud .player-award-mini-title {
-  white-space: normal;
+.is-mobile-hud .player-award-mini-card svg, .is-mobile-hud .player-award-mini-points { display: none; }
+.is-mobile-hud .board-sidebar {
+  top: auto;
+  left: var(--mobile-left);
+  right: var(--mobile-right);
+  width: auto;
+  height: var(--turn);
+  bottom: calc(var(--mobile-bottom) + var(--dock));
+  justify-content: center;
 }
-
-.is-mobile-hud .animation-overlay-layer {
-  z-index: 27;
+.is-mobile-hud .game-turn-readout {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.05fr auto 1fr;
+  gap: .55em;
+  width: 100%;
 }
-
-.is-mobile-hud .board-stage-wrapper {
-  position: relative;
-  grid-area: board;
-  order: initial;
-  height: auto;
+.is-mobile-hud .game-turn-readout[data-setup=true] { grid-template-columns: 1.1fr 1fr; }
+.is-mobile-hud .turn-title > strong { margin: 0 0 2px; font-size: min(1.28em, 5.2vw); }
+.is-mobile-hud .turn-title .hud-eyebrow { font-size: .68em; letter-spacing: .1em; }
+.is-mobile-hud .turn-instruction { display: block; font-size: .81em; line-height: 1.12; }
+.is-mobile-hud .turn-event {
+  border-top: 0;
+  padding: 0;
+  font-size: .84em;
+  line-height: 1.18;
+}
+.is-mobile-hud .turn-event > .game-icon { display: none; }
+.is-mobile-hud .turn-payout { gap: 3px; }
+.is-mobile-hud .turn-payout > span { flex-wrap: nowrap; gap: 2px; }
+.is-mobile-hud .turn-payout .game-icon { width: 1.68em; height: auto; }
+.is-mobile-hud .setup-hint { border-block: 0; font-size: .86em; padding: 0; gap: 5px; }
+.is-mobile-hud .setup-hint svg { width: 2.6em; }
+.is-mobile-hud .dice-stage { --die: clamp(24px, 8.6vw, 48px); margin: 0; }
+.is-mobile-hud .bottom-hud-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--piles) var(--commands);
+  gap: 10px;
+  border: 0;
+}
+.is-mobile-hud .inventory { height: 100%; gap: clamp(3px, 1.2vw, 10px); }
+.is-mobile-hud .inventory-card {
+  background: #0e393e;
+  height: 100%;
+  gap: .11em .38em;
+}
+.is-mobile-hud .inventory-card .game-icon { width: min(1.85em, 7.6vw); }
+.is-mobile-hud .inventory-card[data-double=true] { column-gap: .16em; }
+.is-mobile-hud .resource-qty { font-size: min(1.27em, 6vw); }
+.is-mobile-hud .material-name { font-size: .82em; }
+.is-mobile-hud .commands {
+  height: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  grid-auto-rows: var(--action);
+}
+.is-mobile-hud .cmd, .is-mobile-hud .cmd-status { height: 100%; font-size: .97em; padding: .25em; }
+.is-mobile-hud .cmd-main { grid-column: 1/-1; font-size: 1.11em; }
+.is-mobile-hud .cmd-status {
   min-height: 0;
+  font: 600 .96em/1.15 var(--font-sans);
+  background: var(--sea-deep);
+}
+.is-mobile-hud .placement-confirm {
+  bottom: var(--mobile-bottom);
+  height: var(--action);
+  left: var(--mobile-left);
+  right: var(--mobile-right);
+  transform: none;
+  border: none;
+  width: auto;
+  padding: 0;
   border-radius: 0;
 }
-
-.board-fit {
-  position: absolute;
-  pointer-events: none;
-}
-
 .mobile-recenter-button {
   position: absolute;
+  z-index: 2;
+  bottom: calc(var(--mobile-bottom) + var(--dock) + var(--turn));
   left: var(--mobile-left);
-  bottom: var(--mobile-bottom);
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   display: grid;
   place-items: center;
-  border-radius: 9px;
-  border: 1px solid #81a6ba;
-  background: #163e56;
-  color: #f4f1ea;
-  cursor: pointer;
-  touch-action: manipulation;
-  font-size: 1.35rem;
-  line-height: 1;
+  color: var(--paper);
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  opacity: .8;
 }
-
-.is-mobile-hud .board-sidebar {
-  grid-area: right;
-  padding: 0;
-  gap: var(--mobile-gap);
-  overflow: visible;
-  pointer-events: none;
+.board-stage[data-panned] .mobile-recenter-button {
+  opacity: 1;
+  background: var(--sea-deep);
+  color: var(--honey);
+  border: 1px solid var(--sea-line);
 }
-
-.is-mobile-hud .dice-card {
-  height: auto;
-  gap: 4px;
-  padding: 5px;
-  border-width: 1px;
-}
-
-.is-mobile-hud .game-turn-readout {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.is-mobile-hud .sidebar-turn-status {
-  min-height: 0;
-  padding: 2px 3px;
-  gap: 3px;
-  font-size: 0.67rem;
-}
-
-.is-mobile-hud .dice-stage {
-  min-width: 0;
-  min-height: 44px;
-  padding: 5px 7px;
-}
-
-.mobile-dice-button,
-.mobile-turn-action {
-  touch-action: manipulation;
-}
-
-.mobile-dice-button:not(:disabled) {
-  cursor: pointer;
-  border-color: var(--accent-forest);
-  box-shadow: inset 0 0 0 1px var(--accent-forest);
-}
-
-.is-mobile-hud .dice-readout {
-  flex: none;
-  gap: 3px;
-}
-
-.is-mobile-hud .dice-equals {
-  font-size: 1rem;
-  line-height: 1;
-}
-
-.is-mobile-hud .die-pip-tile svg {
-  width: 30px;
-  height: 30px;
-}
-
-.is-mobile-hud .dice-total-box {
-  width: 30px;
-  min-width: 30px;
-  height: 30px;
-  padding-inline: 0;
-  font-size: 1.05rem;
-  font-variant-numeric: tabular-nums;
-  border-radius: 6px;
-}
-
-@keyframes mobileDiceTumble {
-  0%, 100% { transform: translateY(0) rotate(0); }
-  35% { transform: translateY(-2px) rotate(-6deg); }
-  70% { transform: translateY(2px) rotate(5deg); }
-}
-
-.is-mobile-hud .dice-readout.is-rolling .die-slot-a,
-.is-mobile-hud .dice-readout.is-rolling .die-slot-b {
-  animation-name: mobileDiceTumble;
-}
-
-.is-mobile-hud .roll-pill {
-  font-size: 0.65rem;
-}
-
-.is-mobile-hud .bottom-hud-bar {
-  grid-area: dock;
-  gap: 4px;
-  padding: 5px;
-}
-
-.is-mobile-hud .hud-resources-row,
-.is-mobile-hud .resource-bar-card {
-  gap: 2px;
-}
-
-.is-mobile-hud .resource-bank-grid,
-.is-mobile-hud .costs-action-grid {
-  gap: 3px;
-}
-
-.is-mobile-hud .resource-bank-grid {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-
-.is-mobile-hud .costs-action-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.is-mobile-hud .resource-bar-card,
-.is-mobile-hud .cost-action-card {
-  padding: 3px 1px;
-  min-width: 0;
-  border-radius: 6px;
-}
-
-.is-mobile-hud .resource-bar-card svg,
-.is-mobile-hud .bank-trade-tile svg {
-  width: 16px;
-  height: 16px;
-}
-
-.is-mobile-hud .cost-action-card {
-  min-height: 36px;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-}
-
-.is-mobile-hud .cost-action-title {
-  font-size: clamp(0.6rem, 2.6vw, 0.75rem);
-}
-
-.is-mobile-hud .cost-formula {
-  justify-content: center;
-  flex-wrap: nowrap;
-  gap: 1px;
-  padding: 0;
-}
-
-.is-mobile-hud .cost-icon-cluster {
-  gap: 0;
-}
-
-.is-mobile-hud .cost-icon-cluster svg {
-  width: clamp(8px, 2.7vw, 13px);
-  height: clamp(8px, 2.7vw, 13px);
-}
-
-.is-mobile-hud .mobile-cards-button,
-.is-mobile-hud .mobile-trade-button,
-.is-mobile-hud .bank-trade-tile {
-  min-height: 34px;
-  padding: 3px;
-  font-size: 0.72rem;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.is-mobile-hud .mobile-cards-button,
-.is-mobile-hud .mobile-trade-button {
-  color: var(--ink-primary);
-  background: var(--surface-parchment-alt);
-  border: 1px solid var(--surface-border);
-}
-
-.is-mobile-hud .mobile-cards-button[aria-expanded="true"],
-.is-mobile-hud .mobile-trade-button[aria-expanded="true"] {
-  border-color: var(--accent-terracotta);
-}
-
-.is-mobile-hud .discard-drawer,
-.is-mobile-hud .dev-hand-panel {
-  position: absolute;
-  z-index: 28;
-  inset-inline: var(--mobile-left) var(--mobile-right);
-  bottom: var(--mobile-bottom);
-  width: auto;
-  max-width: 620px;
-  max-height: calc(100% - 50px - var(--mobile-top) - var(--mobile-bottom));
-  margin-inline: auto;
-  box-shadow: 0 0 0 2px rgba(11, 34, 51, 0.35), 0 8px 24px rgba(8, 22, 34, 0.6);
-  overscroll-behavior: contain;
-}
-
-.is-mobile-hud .trade-drawer {
-  position: absolute;
-  z-index: 28;
-  inset-inline: var(--mobile-left) var(--mobile-right);
-  bottom: var(--mobile-bottom);
-  width: auto;
-  max-width: 480px;
-  container-type: inline-size;
-  max-height: calc(100% - var(--mobile-top) - var(--mobile-bottom) - 36px - var(--mobile-gap));
-  min-width: 0;
-  margin-inline: auto;
-  gap: 4px;
-  padding: 6px;
-  overflow: hidden;
-  background: var(--surface-parchment);
-  border: 1.5px solid var(--surface-border);
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(8, 22, 34, 0.6);
-}
-
-.is-mobile-hud .trade-drawer-head,
-.is-mobile-hud .trade-drawer-footer {
-  flex: none;
-}
-
-.is-mobile-hud .trade-drawer-close {
-  flex: 0 0 34px;
-  width: 34px;
-  height: 34px;
-}
-
-.is-mobile-hud .trade-target-pills .trade-tab-btn {
-  max-width: 10ch;
-  min-height: 26px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.is-mobile-hud .trade-drawer-body,
-.is-mobile-hud .trade-drawer-fields {
-  min-height: 0;
-  gap: 4px;
-}
-
-.is-mobile-hud .trade-drawer-fields {
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  touch-action: pan-y;
-  padding: 3px;
-}
-
-.is-mobile-hud .trade-cards-row {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-}
-
-.is-mobile-hud .trade-res-card {
-  min-width: 0;
-  min-height: 43px;
-  padding: 2px;
-}
-
-.is-mobile-hud .trade-res-card svg {
-  width: 15px;
-  height: 15px;
-}
-
-.is-mobile-hud .trade-res-qty {
-  font-size: 0.82rem;
-}
-
-.is-mobile-hud .trade-stepper {
-  gap: 2px;
-}
-
-.is-mobile-hud .trade-stepper button {
-  width: 30px;
-  height: 30px;
-}
-
-.is-mobile-hud .trade-swap-btn {
-  width: 32px;
-  height: 30px;
-}
-
-.is-mobile-hud .trade-drawer-footer {
-  gap: 4px 8px;
-  padding-top: 4px;
-  border-top: 1px solid var(--surface-border);
-}
-
-.is-mobile-hud .trade-summary-equation {
-  gap: 2px 4px;
-  font-size: 0.7rem;
-}
-
-.is-mobile-hud .trade-eq-item svg {
-  width: 13px;
-  height: 13px;
-}
-
-.is-mobile-hud .trade-submit-btn {
-  min-height: 34px;
-  padding: 3px 8px;
-  font-size: 0.72rem;
-}
-
-@container (max-width: 430px) {
-  .is-mobile-hud .trade-drawer-fields:has(.trade-stepper-card) .trade-cards-row {
+.is-mobile-hud .compass-rose { bottom: 32%; left: 3%; opacity: .33; }
+@media (max-width: 610px) {
+  .is-mobile-hud .table-code { display: none; }
+  .is-mobile-hud .game-identity { gap: .4em; }
+  .is-mobile-hud .table-tools { gap: 0; }
+  .is-mobile-hud .table-tools button { padding: .25em; min-width: 39px; }
+  .is-mobile-hud[data-many=true] { --roster: clamp(90px, 13dvh, 125px); }
+  .is-mobile-hud[data-many=true] .roster {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-flow: row;
+    gap: 0 4px;
   }
+  .is-mobile-hud[data-awards=true] { --roster: clamp(78px, 11dvh, 116px); }
+  .is-mobile-hud[data-many=true][data-awards=true] { --roster: clamp(118px, 16dvh, 145px); }
 }
-
-.is-mobile-hud .discard-drawer {
-  overflow: auto;
-  z-index: 29;
+@media (max-width: 410px) {
+  .is-mobile-hud .turn-event .gain-label { font-size: .9em; }
+  .is-mobile-hud .turn-payout:has(> span:nth-child(4)) .game-icon { width: 1.25em; }
+  .is-mobile-hud .table-tools button { font-size: .9em; }
 }
-
-.is-mobile-hud .dev-physical-card.is-playable {
-  touch-action: pan-y;
-  cursor: pointer;
+@media (max-width: 360px) {
+  .is-mobile-hud { --unit: clamp(13.5px, calc(3.9vw * var(--hud-scale)), 14.8px); }
+  .is-mobile-hud .table-tools .plain-btn .game-icon { display: block; }
+  .is-mobile-hud .table-tools .plain-btn span { display: none; }
+  .is-mobile-hud .table-tools button { min-width: 43px; }
+  .is-mobile-hud .inventory-card { column-gap: .2em; }
+  .is-mobile-hud .inventory-card .game-icon { width: 1.58em; }
+  .is-mobile-hud .turn-event .gain-label { display: none; }
+  .is-mobile-hud .turn-payout:has(> span:nth-child(3)) .game-icon { width: 1.15em; }
+  .is-mobile-hud .inspect-player { column-gap: 3px; }
+  .is-mobile-hud .game-turn-readout { gap: .3em; }
+  .is-mobile-hud .dice-stage { --die: 25px; }
 }
-
-.is-mobile-hud .dev-card-modal {
-  max-height: calc(100dvh - var(--mobile-top) - var(--mobile-bottom) - 20px);
-  overflow: auto;
-}
-
-.is-mobile-hud .dev-card-modal-art {
-  min-height: 52px;
-}
-
-.is-mobile-hud .robber-top-banner {
-  grid-area: board;
-  position: relative;
-  order: initial;
-  align-self: start;
-  justify-self: center;
-  inset: auto;
-  transform: none;
-  width: min(100%, 390px);
-  min-width: 0;
-  max-width: none;
-  gap: 4px;
-  padding: 3px 5px;
-  z-index: 26;
-}
-
-.is-mobile-hud .robber-banner-icon {
-  width: 26px;
-  height: 26px;
-}
-
-.is-mobile-hud .robber-banner-title,
-.is-mobile-hud .robber-banner-sub {
-  font-size: 0.7rem;
-}
-
-@media (orientation: portrait) {
+@media (max-height: 649px) and (max-aspect-ratio: 6/5) {
   .is-mobile-hud {
-    grid-template:
-      "header header header" auto
-      "players players players" auto
-      "board board board" minmax(0, 1fr)
-      "meta meta meta" auto
-      "hand hand hand" auto
-      "build build build" auto
-      "bank trade cards" auto
-      "end end end" auto;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    --turn: 57px;
+    --header: 44px;
+    --piles: 50px;
+    --action: 44px;
   }
-
-  .is-mobile-hud .players-strip-grid {
-    flex-direction: row;
-    overflow-x: auto;
+  .is-mobile-hud .turn-title .hud-eyebrow { display: none; }
+  .is-mobile-hud .turn-title > strong { font-size: 1.15em; }
+  .is-mobile-hud .turn-instruction { font-size: .78em; }
+}
+/* A short, wide screen has two rails and the full height of the coast in between. */
+@media (min-aspect-ratio: 6/5) and (max-height: 780px) {
+  .is-mobile-hud {
+    --edge: clamp(6px, 1.65vw, 18px);
+    --unit: clamp(13px, calc(1.86vw * var(--hud-scale)), min(4.5dvh, 18px));
+    --header: clamp(36px, 12.5dvh, 56px);
+    --mobile-bottom: max(5px, env(safe-area-inset-bottom));
+    --side: clamp(132px, 23.8vw, 256px);
+    --piles: clamp(52px, 22dvh, 106px);
+    --commands: clamp(154px, 52dvh, 252px);
+    --turn: calc(100dvh - var(--header) - var(--commands) - var(--mobile-top) - var(--mobile-bottom));
   }
-
-  .is-mobile-hud .player-strip-card {
-    flex: 1 0 120px;
-  }
-
-  .is-mobile-hud .player-strip-card.is-self .player-trade-btn {
-    display: none;
-  }
-
-  .is-mobile-hud .board-stage-wrapper {
-    margin-inline: calc(-1 * var(--mobile-left)) calc(-1 * var(--mobile-right));
-  }
-
   .is-mobile-hud .board-fit {
-    inset: 0 var(--mobile-right) 59px var(--mobile-left);
+    inset: var(--mobile-top) calc(var(--mobile-right) + var(--side) + 2px)
+      var(--mobile-bottom) calc(var(--mobile-left) + var(--side) + 2px);
   }
-
-  .is-mobile-hud .board-sidebar,
-  .is-mobile-hud .dice-card,
-  .is-mobile-hud .bottom-hud-bar,
-  .is-mobile-hud .hud-resources-row,
-  .is-mobile-hud .resource-bank-grid {
-    display: contents;
-  }
-
-  .is-mobile-hud .dice-card.is-my-turn-glow::after {
-    display: none;
-  }
-
-  .is-mobile-hud .game-turn-readout {
-    grid-area: board;
-    display: grid;
-    grid-template:
-      "status status"
-      "dice turn"
-      / minmax(0, 1fr) auto;
-    place-self: end;
-    width: min(180px, 66%);
-    padding: 3px;
-    border-radius: 8px;
-    background: var(--surface-parchment);
-    border: 1px solid var(--surface-border);
-    z-index: 2;
-  }
-
-  .is-mobile-hud .game-turn-readout .hud-side-head {
-    grid-area: turn;
-  }
-
-  .is-mobile-hud .game-turn-readout .sidebar-turn-status {
-    grid-area: status;
-  }
-
-  .is-mobile-hud .game-turn-readout .dice-stage {
-    grid-area: dice;
-    min-height: 34px;
-    padding: 4px 6px;
-  }
-
-  .is-mobile-hud .game-turn-readout .die-pip-tile svg {
-    width: 23px;
-    height: 23px;
-  }
-
-  .is-mobile-hud .game-turn-readout .dice-equals {
-    font-size: 0.8rem;
-  }
-
-  .is-mobile-hud .game-turn-readout .dice-total-box {
-    width: 27px;
-    min-width: 27px;
-    height: 24px;
-    font-size: 0.9rem;
-  }
-
-  .is-mobile-hud .bottom-hud-bar::before {
-    content: "";
-    grid-area: meta / meta / end / end;
-    background: var(--surface-parchment);
-    border-radius: 9px;
-  }
-
-  .is-mobile-hud .hud-zone-header,
-  .is-mobile-hud .resource-cards,
-  .is-mobile-hud .hud-build-row,
-  .is-mobile-hud .bank-trade-tile,
-  .is-mobile-hud .mobile-trade-button,
-  .is-mobile-hud .mobile-cards-button,
-  .is-mobile-hud .dice-cta-btn {
-    position: relative;
-    z-index: 2;
-  }
-
-  .is-mobile-hud .hud-zone-header {
-    grid-area: meta;
-    margin: 4px 6px 0;
-  }
-
-  .is-mobile-hud .resource-cards {
-    grid-area: hand;
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 3px;
-    margin-inline: 6px;
-  }
-
-  .is-mobile-hud .hud-build-row {
-    grid-area: build;
-    margin-inline: 6px;
-  }
-
-  .is-mobile-hud .bank-trade-tile {
-    grid-area: bank;
-    margin-left: 6px;
-    flex-direction: row;
-  }
-
-  .is-mobile-hud .mobile-trade-button {
-    grid-area: trade;
-  }
-
-  .is-mobile-hud .mobile-cards-button {
-    grid-area: cards;
-    margin-right: 6px;
-  }
-
-  .is-mobile-hud .dice-cta-btn {
-    grid-area: end;
-    width: auto;
-    min-height: 36px;
-    margin: 0 6px 6px;
-  }
-
-  .is-mobile-hud .board-sidebar > .active-offer-card {
-    grid-area: board;
-    align-self: start;
-    z-index: 5;
-    max-height: 100%;
-    overflow: auto;
-  }
-}
-
-@media (orientation: landscape) {
-  .is-mobile-hud {
-    grid-template:
-      "header header header" auto
-      "players board right" minmax(0, 1fr)
-      "players dock right" auto
-      / var(--mobile-side) minmax(0, 1fr) var(--mobile-side);
-  }
-
-  .is-mobile-hud .board-stage-wrapper {
+  .is-mobile-hud .game-topbar, .is-mobile-hud .bottom-hud-bar { display: contents; }
+  .is-mobile-hud .game-identity, .is-mobile-hud .table-tools {
     position: absolute;
-    grid-area: auto;
+    top: var(--mobile-top);
+    height: var(--header);
+    width: var(--side);
+    border-bottom: 1px solid var(--line);
   }
-
-  .is-mobile-hud .board-fit {
-    inset: calc(var(--mobile-top) + 39px)
-      calc(var(--mobile-right) + var(--mobile-side))
-      calc(var(--mobile-bottom) + 101px)
-      calc(var(--mobile-left) + var(--mobile-side));
-  }
-
-  .is-mobile-hud .players-strip-grid {
-    flex-direction: column;
-    overflow-y: auto;
+  .is-mobile-hud .game-identity {
+    left: var(--mobile-left);
+    padding-left: 42px;
+    justify-content: flex-start;
+    gap: .45em;
     pointer-events: none;
   }
-
-  .is-mobile-hud .player-strip-card {
-    flex: none;
-    pointer-events: auto;
-  }
-
-  .is-mobile-hud .board-left-column {
-    margin-bottom: 45px;
-  }
-
-  .is-mobile-hud .board-sidebar {
-    align-self: stretch;
-  }
-
-  .is-mobile-hud .board-sidebar > .active-offer-card {
+  .is-mobile-hud .game-wordmark { font-size: 1.35em; }
+  .is-mobile-hud .table-code, .is-mobile-hud .table-tools .plain-btn span { display: none; }
+  .is-mobile-hud .table-tools .plain-btn .game-icon { display: block; }
+  .is-mobile-hud .table-tools { right: var(--mobile-right); gap: 0; }
+  .is-mobile-hud .table-tools button {
+    min-width: 0;
+    height: 100%;
     min-height: 0;
-    overflow: auto;
+    padding: 0;
+    flex: 1;
   }
-
-  .is-mobile-hud .hud-zone-header,
-  .is-mobile-hud .mobile-trade-button {
-    display: none;
+  .is-mobile-hud .mobile-recenter-button {
+    top: var(--mobile-top);
+    bottom: auto;
+    height: var(--header);
+    width: 40px;
   }
-
-  .is-mobile-hud .bank-trade-tile {
-    min-height: 30px;
+  .is-mobile-hud .board-stage[data-panned] .mobile-recenter-button {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
   }
-
-  .is-mobile-hud .dice-cta-btn {
-    min-height: 34px;
-    padding: 3px;
-    font-size: 0.73rem;
+  .is-mobile-hud .game-players {
+    bottom: calc(var(--mobile-bottom) + var(--piles));
+    right: auto;
+    width: var(--side);
+    height: auto;
+    justify-content: flex-start;
+    padding-block: 4px;
   }
+  .is-mobile-hud .roster {
+    display: flex;
+    gap: 3px;
+    height: auto;
+    max-height: 100%;
+  }
+  .is-mobile-hud .player-strip-card {
+    flex: 0 1 4.15em;
+    min-height: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .is-mobile-hud .player-strip-card[data-active=true] {
+    background: #29575b;
+    box-shadow: inset 3px 0 var(--seat-color);
+  }
+  .is-mobile-hud .inspect-player {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "symbol name score" "symbol cards score";
+    gap: 1px .55em;
+    padding: .3em .45em .3em .6em;
+    min-height: 0;
+    font-size: 1em;
+  }
+  .is-mobile-hud .seat-count { display: block; font-size: .88em; }
+  .is-mobile-hud .seat-score { flex-direction: column; align-items: flex-end; gap: 0; }
+  .is-mobile-hud .player-award-slot { padding: .12em 0; gap: 3px; }
+  .is-mobile-hud .inventory {
+    position: absolute;
+    bottom: var(--mobile-bottom);
+    left: var(--mobile-left);
+    width: var(--side);
+    height: var(--piles);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: 1fr 1fr;
+    gap: 0;
+    border-top: 1px solid var(--line);
+  }
+  .is-mobile-hud .inventory-card {
+    border: none;
+    background: none;
+    column-gap: .27em;
+  }
+  .is-mobile-hud .inventory-card svg.game-icon { width: min(1.82em, 9.5dvh); }
+  .is-mobile-hud .inventory-card .resource-qty { font: 700 1.15em/1 var(--font-sans); }
+  .is-mobile-hud .material-name { display: none; }
+  .is-mobile-hud .board-sidebar {
+    top: calc(var(--mobile-top) + var(--header));
+    bottom: auto;
+    left: auto;
+    width: var(--side);
+    height: var(--turn);
+  }
+  .is-mobile-hud .game-turn-readout, .is-mobile-hud .game-turn-readout[data-setup=true] {
+    grid-template-columns: 1fr;
+    justify-items: start;
+    gap: .35em;
+  }
+  .is-mobile-hud .turn-title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: .25em;
+  }
+  .is-mobile-hud .turn-title .hud-eyebrow { grid-column: 2; grid-row: 1; letter-spacing: .05em; }
+  .is-mobile-hud .turn-title > strong { grid-column: 1; grid-row: 1; font-size: 1.3em; }
+  .is-mobile-hud .turn-instruction { grid-column: 1/-1; font-size: .87em; }
+  .is-mobile-hud .turn-event { min-height: 18px; font-size: .85em; }
+  .is-mobile-hud .latest-description { -webkit-line-clamp: 2; }
+  .is-mobile-hud .dice-stage { --die: min(2.2em, 8.8dvh); min-height: 0; padding: 4px; }
+  .is-mobile-hud .commands {
+    position: absolute;
+    bottom: var(--mobile-bottom);
+    right: var(--mobile-right);
+    width: var(--side);
+    height: var(--commands);
+    grid-template-columns: 100%;
+    grid-auto-rows: 1fr;
+    gap: clamp(4px, 1.35dvh, 9px);
+  }
+  .is-mobile-hud .cmd, .is-mobile-hud .cmd-status {
+    min-height: 0;
+    font-size: 1.05em;
+  }
+  .is-mobile-hud .cmd-status { font-family: var(--font-sans); font-size: .92em; }
+  .is-mobile-hud .placement-confirm {
+    left: auto;
+    width: var(--side);
+    height: calc(var(--commands) * .55);
+    padding-top: 4px;
+    flex-direction: column;
+    background: var(--sea);
+    gap: 4px;
+  }
+  .is-mobile-hud .placement-confirm .btn {
+    font-size: .94em;
+    padding-block: 2px;
+    min-height: 0;
+    flex: 1;
+  }
+  .is-mobile-hud .compass-rose { bottom: 3%; left: 18%; }
 }
-
-@media (orientation: landscape) and (max-width: 620px) {
+@media (min-aspect-ratio: 6/5) and (max-height: 405px) {
+  .is-mobile-hud .game-turn-readout { gap: 0; }
+  .is-mobile-hud .turn-title > strong { font-size: 1.18em; }
+  .is-mobile-hud .dice-stage { --die: min(2.2em, 8dvh); }
+  .is-mobile-hud .latest-description { -webkit-line-clamp: 1; }
+  .is-mobile-hud .turn-event:has(.gain-label) .gain-label { display: inline; }
+}
+/* Six seats need shorter rows on mid-sized landscape phones too. */
+@media (min-aspect-ratio: 6/5) and (max-height: 540px) {
+  .is-mobile-hud[data-many=true] .roster {
+    display: grid;
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: minmax(0, 1fr);
+    height: 100%;
+  }
+  .is-mobile-hud[data-many=true] .inspect-player {
+    grid-template-areas: "symbol name" "blank score";
+    grid-template-columns: auto minmax(0,1fr);
+    column-gap: 3px;
+    font-size: .87em;
+    padding-inline: .5em .1em;
+  }
+  .is-mobile-hud[data-many=true] .seat-count { display: none; }
+  .is-mobile-hud[data-many=true] .seat-score { flex-direction: row; gap: 2px; }
+}
+@media (min-aspect-ratio: 6/5) and (max-height: 310px) {
   .is-mobile-hud {
-    --mobile-side: 106px;
+    --commands: 98px;
+    --piles: 54px;
+    --side: clamp(158px, 25vw, 215px);
   }
-
-  .is-mobile-hud .cost-icon-cluster svg {
-    width: 9px;
-    height: 9px;
-  }
-
-  .is-mobile-hud .dice-stage {
-    padding-inline: 4px;
-  }
-
-  .is-mobile-hud .dice-readout {
-    gap: 2px;
-  }
-
-  .is-mobile-hud .die-pip-tile svg {
-    width: 23px;
-    height: 23px;
-  }
-
-  .is-mobile-hud .dice-total-box {
-    width: 25px;
-    min-width: 25px;
-    height: 24px;
-    font-size: 0.9rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .is-mobile-hud .dice-card.is-my-turn-glow::after,
-  .is-mobile-hud .player-award-mini-card,
-  .is-mobile-hud .dice-readout.is-rolling .die-slot-a,
-  .is-mobile-hud .dice-readout.is-rolling .die-slot-b {
-    animation: none;
-  }
+  .is-mobile-hud .commands { grid-template-columns: 1fr 1fr; gap: 4px; }
+  .is-mobile-hud .cmd-main { grid-column: 2; }
+  .is-mobile-hud .cmd { font-size: .94em; }
+  .is-mobile-hud .cmd-status { font-size: .86em; }
+  .is-mobile-hud .cmd-status svg { display: none; }
+  .is-mobile-hud .placement-confirm { height: var(--commands); }
+  .is-mobile-hud .placement-confirm .btn { font-size: 1em; }
+  .is-mobile-hud .inspect-player { font-size: .9em; }
+  .is-mobile-hud .dice-stage { --die: 23px; }
 }

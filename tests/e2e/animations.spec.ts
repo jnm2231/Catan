@@ -55,9 +55,7 @@ test.describe("Animaciones y feedback visual en partida", () => {
       await pageA.getByTestId("settings-toggle-btn").click();
       await expect(pageA.getByTestId("settings-popover")).toBeVisible();
       await pageA.getByTestId("anim-mode-reduced").click();
-      await expect(pageA.getByTestId("anim-mode-reduced")).toHaveClass(
-        /is-active/,
-      );
+      await expect(pageA.getByTestId("anim-mode-reduced")).toHaveAttribute("aria-pressed", "true");
       await pageA.getByTestId("hud-scale-large").click();
       await expect(pageA.getByTestId("board-screen")).toHaveAttribute(
         "data-hud-scale",
@@ -78,9 +76,7 @@ test.describe("Animaciones y feedback visual en partida", () => {
       await pageA.reload();
       await expect(pageA.getByTestId("board-screen")).toBeVisible();
       await pageA.getByTestId("settings-toggle-btn").click();
-      await expect(pageA.getByTestId("anim-mode-reduced")).toHaveClass(
-        /is-active/,
-      );
+      await expect(pageA.getByTestId("anim-mode-reduced")).toHaveAttribute("aria-pressed", "true");
       await pageA.getByTestId("anim-mode-full").click();
       await pageA.keyboard.press("Escape");
       await expect(pageA.getByTestId("settings-popover")).toBeHidden();
@@ -110,7 +106,7 @@ test.describe("Animaciones y feedback visual en partida", () => {
         { timeout: 6000 },
       );
       await expect(pageA.getByTestId("my-total-cards")).toContainText(
-        /cartas/i,
+        /cartas?/i,
       );
 
       // 4. Tirar dados -> ambos jugadores ven el resultado real y los nodos temporales se limpian

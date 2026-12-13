@@ -175,9 +175,10 @@ async function offerToBot(page: Page, seen: ObservedRoom) {
       await preview.getByLabel("Cantidad").fill("7");
       await preview.getByRole("button", { name: "Añadir a mi mano" }).click();
       await expect.poll(() => seen.view.myResources[give]).toBe(before + 7);
-      await page.getByTestId("devtools-toggle-btn").click();
+      await preview.getByRole("button", { name: "Cerrar" }).click();
     }
 
+    await page.getByTestId("game-player-" + player.name).getByRole("button").click();
     await page.getByTestId("trade-player-" + player.name).click();
     for (let index = 0; index < 7; index += 1) await page.getByTestId("trade-offer-plus-" + give).click();
     await page.getByTestId("trade-request-plus-" + resource).click();

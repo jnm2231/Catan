@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { RESOURCE_LABELS_ES, type ResourceType } from "@catan/engine";
+import { createInitialBank, RESOURCE_LABELS_ES, type ResourceType } from "@catan/engine";
 import type { GameActionDto, PlayerViewDto } from "@catan/protocol";
 import { adjustExchange, alternativeResource, covers, emptyExchange, handSize, suggestedBankPair } from "../lib/exchange.js";
 import { RESOURCES } from "../lib/resources.js";
@@ -10,7 +10,7 @@ import { LineIcon } from "./icons/LineIcon.js";
 
 export type TradeDrawerState =
   | null
-  | { readonly kind: "bank" }
+  | { readonly kind: "bank"; readonly give?: ResourceType }
   | { readonly kind: "player"; readonly targetPlayerId: string };
 
 interface TradeDrawerProps {
@@ -24,8 +24,12 @@ interface TradeDrawerProps {
 }
 
 export function TradeDrawer({ gameView: view, isMyTurn, mode, onChangeMode, onClose, onSendAction, disabled }: TradeDrawerProps) {
-  const [{ give, receive }, setPair] = useState(() => suggestedBankPair(view));
+  const [{ give, receive }, setPair] = useState(() =>
+    mode.kind === "bank" && mode.give
+      ? { give: mode.give, receive: alternativeResource(mode.give, view.bank) }
+      : suggestedBankPair(view));
   const [draft, setDraft] = useState(emptyExchange);
+  const supply = createInitialBank(view.board.layoutId);
   const opponents = view.players.filter((p) => p.playerId !== view.viewerPlayerId);
   const recipient = mode.kind === "player" && mode.targetPlayerId !== "all"
     ? opponents.find((p) => p.playerId === mode.targetPlayerId) : undefined;
@@ -137,9 +141,9 @@ export function TradeDrawer({ gameView: view, isMyTurn, mode, onChangeMode, onCl
                 <Quantity value={draft.offering[key]} limit={view.myResources[key]} label={"Entregas " + label}
                   plusId={`trade-offer-plus-${key}`} minusId={`trade-offer-minus-${key}`}
                   change={(delta) => setDraft((d) => adjustExchange(d, "offering", key, delta, view.myResources[key]))}/>
-                <Quantity value={draft.requesting[key]} limit={8} label={"Pides " + label}
+                <Quantity value={draft.requesting[key]} limit={supply[key]} label={"Pides " + label}
                   plusId={`trade-request-plus-${key}`} minusId={`trade-request-minus-${key}`}
-                  change={(delta) => setDraft((d) => adjustExchange(d, "requesting", key, delta, 8))}/>
+                  change={(delta) => setDraft((d) => adjustExchange(d, "requesting", key, delta, supply[key]))}/>
               </div>
             ))}
           </div>

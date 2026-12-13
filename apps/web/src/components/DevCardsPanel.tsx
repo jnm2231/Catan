@@ -52,7 +52,7 @@ export function DevCardsPanel({
   const drag = useCardDrag(boardDropZoneRef, onDragStateChange, drop);
   if (hidden) return null;
 
-  const deck = <span className="deck-count">Mazo · {gameView.devCardDeckCount}</span>;
+  const deck = <span className="deck-count" data-testid="dev-deck-count">Mazo · {gameView.devCardDeckCount}</span>;
   const hand = (
     <div className="card-list" data-testid="dev-hand" id="development-hand">
       {count === 0 && <p>Sin cartas en la mano.</p>}

@@ -1,0 +1,370 @@
+.animation-overlay-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+
+.flight-resource-token {
+  position: fixed;
+  top: 0;
+  left: 0;
+  will-change: transform, opacity;
+}
+
+.flight-resource-medallion {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--surface-border);
+  background: #fffdf8;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 2px 5px rgba(8, 22, 34, 0.26);
+}
+
+.flight-resource-medallion.res-lumber {
+  background: #e1edd9;
+  border-color: #6b9963;
+}
+
+.flight-resource-medallion.res-brick {
+  background: #f5dcd6;
+  border-color: #c25b43;
+}
+
+.flight-resource-medallion.res-wool {
+  background: #eaf3db;
+  border-color: #7ca34b;
+}
+
+.flight-resource-medallion.res-grain {
+  background: #faeed0;
+  border-color: #c99724;
+}
+
+.flight-resource-medallion.res-ore {
+  background: #e4e8ec;
+  border-color: #6c7783;
+}
+
+.flight-resource-medallion.res-mystery {
+  background: linear-gradient(155deg, #f9f0d8 0%, #dfc999 100%);
+  border-color: #7c5c26;
+}
+
+.mystery-card-glyph {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #5c4014;
+}
+
+.flight-dev-card {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 38px;
+  height: 54px;
+  border-radius: 7px;
+  border: 2px solid #8e6c34;
+  background: linear-gradient(160deg, #fcf5e3 0%, #e7d4ab 100%);
+  box-shadow: 0 10px 20px rgba(8, 22, 34, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform, opacity;
+}
+
+.flight-dev-card-crest {
+  color: #b4781f;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+@keyframes counterPop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.28);
+    color: var(--honey);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes deltaFloatUp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.8);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -18px) scale(0.95);
+  }
+}
+
+.counter-anim-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.resource-qty.is-counter-pop,
+.seat-count .is-counter-pop {
+  display: inline-block;
+  animation: counterPop 0.34s ease-out;
+}
+
+.counter-delta-badge {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.05rem 0.32rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  pointer-events: none;
+  animation: deltaFloatUp 0.72s ease-out forwards;
+}
+
+.counter-delta-badge.is-gain {
+  background: var(--accent-forest);
+  color: #ffffff;
+}
+
+.counter-delta-badge.is-spend {
+  background: var(--accent-terracotta);
+  color: #ffffff;
+}
+
+@keyframes piecePlacePop {
+  0% {
+    opacity: 0;
+    transform: translateY(-9px) scale(0.6);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(1px) scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes roadPlacePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pieceRippleOut {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+.piece-place-pop {
+  transform-box: fill-box;
+  transform-origin: 50% 80%;
+  animation: piecePlacePop 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.road-place-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: roadPlacePop 0.28s ease-out forwards;
+}
+
+.piece-place-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pieceRippleOut 0.42s ease-out forwards;
+}
+
+@keyframes vpFloatUp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.75);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -26px) scale(1);
+  }
+}
+
+.vp-popup-badge {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #cf8e24, #eab349);
+  border: 1px solid #8a5607;
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 4px 10px rgba(138, 86, 7, 0.35);
+  pointer-events: none;
+  animation: vpFloatUp 1.05s ease-out forwards;
+}
+
+@keyframes board-award-arrival {
+  from { opacity: 0; transform: translateY(-0.45rem) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes board-award-dock-pop {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.72);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.board-award-card.is-pending-flight,
+.player-award-mini-card.is-pending-flight {
+  opacity: 0;
+  animation: none;
+}
+
+.board-award-card.is-award-landed,
+.player-award-mini-card.is-award-landed {
+  animation: board-award-dock-pop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.award-flight-root {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.award-flight-card {
+  width: 138px;
+  height: 152px;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  justify-items: center;
+  padding: 0.5rem 0.52rem;
+  border: 2.5px solid #e8b972;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #fff5d6, #ebc587);
+  color: #382917;
+  box-shadow:
+    inset 0 0 0 1px #8c6237,
+    0 14px 28px rgba(7, 24, 35, 0.48);
+  text-align: center;
+  line-height: 1.08;
+}
+
+.award-flight-card--army {
+  background: linear-gradient(145deg, #fff0d6, #dfa77d);
+  border-color: #dc9760;
+}
+
+.award-flight-card--army .board-award-art {
+  background: #d78c59;
+}
+
+.award-flight-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  margin-bottom: 0.2rem;
+}
+
+.award-flight-detail {
+  font-size: 0.76rem;
+  font-weight: 700;
+  margin-top: 0.24rem;
+}
+
+.award-flight-points {
+  color: #633b22;
+  font-size: 0.8rem;
+  font-weight: 900;
+  margin-top: 0.12rem;
+}
+
+.award-flight-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.34rem 0.78rem;
+  border-radius: 999px;
+  background: rgba(14, 42, 63, 0.95);
+  border: 1.5px solid #eab349;
+  color: #fffaf0;
+  font-size: 0.84rem;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 8px 18px rgba(4, 15, 24, 0.4);
+  will-change: transform, opacity;
+}
+
+.award-flight-banner.is-self {
+  background: linear-gradient(135deg, #1b4d38, #143b2a);
+  border-color: #f3c462;
+  color: #ffffff;
+}
+
+.dice-readout.is-rolling .die-slot-a { animation: diceFirst .4s ease-in-out infinite; }
+.dice-readout.is-rolling .die-slot-b { animation: diceSecond .4s ease-in-out infinite; }
+.dice-total-box.is-pop { animation: diceReveal .2s ease-out; }
+@keyframes diceFirst {
+  30% { transform: translate(-2px, -4px) rotate(-13deg); }
+  60% { transform: translate(1px, 1px) rotate(9deg); }
+}
+@keyframes diceSecond {
+  30% { transform: translate(2px, -5px) rotate(14deg); }
+  60% { transform: translate(-1px, 1px) rotate(-8deg); }
+}
+@keyframes diceReveal { from { opacity: 0; transform: scale(.84); } }

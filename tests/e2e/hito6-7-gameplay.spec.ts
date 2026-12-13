@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expectEvent } from "./match.js";
 
 async function placeNextSetupTurn(page: Page) {
   await page.locator('[data-legal-vertex="true"]').first().click({ force: true });
@@ -166,13 +167,15 @@ test.describe("Hitos 6 y 7 — Turnos, dados, economía y construcción", () => 
       // 4. Alicia tira los dados -> transición a MAIN, lectura sincronizada y prohibida doble tirada
       await rollToMain(pageA, [pageA, pageB, pageC]);
       await expect(pageA.getByTestId("end-turn-btn")).toBeEnabled();
+      await pageA.getByTestId("open-build-btn").click();
       await expect(pageA.getByTestId("build-panel")).toBeVisible();
-      await expect(pageA.getByTestId("open-bank-trade-btn")).toBeVisible();
+      await pageA.keyboard.press("Escape");
+      await expect(pageA.getByTestId("my-resource-lumber")).toBeEnabled();
 
       for (const page of [pageA, pageB, pageC]) {
         await expect(page.getByTestId("dice-readout")).toContainText("=");
         await expect(page.getByTestId("turn-controls")).toContainText("Turno 1");
-        await expect(page.getByTestId("turn-banner")).toContainText("Principal");
+        await expect(page.getByTestId("turn-banner")).toContainText("Fase principal");
       }
 
       // Verificar privacidad de mano de Bruno vs su contador público
@@ -186,7 +189,7 @@ test.describe("Hitos 6 y 7 — Turnos, dados, economía y construcción", () => 
         }, 0);
       });
       await expect(pageA.getByTestId("game-player-Bruno")).toContainText(
-        `${brunoHandSum} cartas`,
+        `${brunoHandSum} ${brunoHandSum === 1 ? "carta" : "cartas"}`,
       );
 
       // 5. Rotar varios turnos y aprovechar construcción real cuando haya recursos disponibles
@@ -200,6 +203,7 @@ test.describe("Hitos 6 y 7 — Turnos, dados, economía y construcción", () => 
         await expect(activePage.getByTestId("end-turn-btn")).toBeEnabled();
 
         if (!roadBuilt) {
+          await activePage.getByTestId("open-build-btn").click();
           const roadBtn = activePage.getByTestId("build-road-btn");
           if (await roadBtn.isEnabled()) {
             const beforeRoads = await activePage
@@ -216,10 +220,10 @@ test.describe("Hitos 6 y 7 — Turnos, dados, economía y construcción", () => 
             await expect(activePage.locator("[data-piece-road]")).toHaveCount(
               beforeRoads + 1,
             );
-            await expect(activePage.getByTestId("action-log")).toContainText(
-              "construyó un camino",
-            );
+            await expectEvent(activePage, "construyó un camino");
             roadBuilt = true;
+          } else {
+            await activePage.keyboard.press("Escape");
           }
         }
 
@@ -227,6 +231,7 @@ test.describe("Hitos 6 y 7 — Turnos, dados, economía y construcción", () => 
       }
 
       // 6. Verificar persistencia completa tras recarga en medio de la partida
+      await expect(pageB.getByTestId("turn-controls")).toContainText("Turno 7");
       const diceTextBefore =
         (await pageB.getByTestId("dice-readout").textContent()) ?? "";
       await pageB.reload();

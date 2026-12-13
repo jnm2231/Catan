@@ -5,7 +5,6 @@ import { asPlayerColor } from "../lib/player-colors.js";
 import { Dialog } from "./Dialog.js";
 import { PlayerColorSymbol } from "./PlayerColorSymbol.js";
 import { ResourceSelection } from "./ResourceSelection.js";
-import { RobberMark } from "./icons/PieceMarks.js";
 
 interface RobberPanelProps {
   gameView: PlayerViewDto;
@@ -67,20 +66,5 @@ export function RobberPanel(props: RobberPanelProps) {
       </Dialog>
     );
   }
-  if (view.phase !== "DISCARD" && view.phase !== "MOVE_ROBBER" && view.phase !== "STEAL_ROBBER") return null;
-  const waiting = Object.keys(view.pendingDiscards).length;
-  const active = view.players.find((p) => p.playerId === view.activePlayerId);
-  const instruction = view.phase === "DISCARD"
-    ? (waiting === 1 ? "Falta un descarte" : `Faltan ${waiting} descartes`)
-    : view.phase === "STEAL_ROBBER" ? `${active?.name} elige a quién robar`
-      : isMyTurn ? "Mueve el ladrón" : `${active?.name} mueve el ladrón`;
-  return (
-    <section className="robber-top-banner" data-testid="robber-panel" aria-live="polite">
-      <svg width="22" height="28" viewBox="-16 -23 32 46" aria-hidden="true"><RobberMark/></svg>
-      <div className="robber-banner-body">
-        <strong className="robber-banner-title">Ladrón activo</strong>
-        <p className="robber-banner-sub">{instruction}</p>
-      </div>
-    </section>
-  );
+  return null;
 }

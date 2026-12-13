@@ -7,7 +7,7 @@ export const SHORT_LANDSCAPE = { width: 800, height: 260 };
 export const DESKTOP = { width: 1366, height: 768 };
 export const RESOURCES = ["lumber", "brick", "wool", "grain", "ore"] as const;
 
-function observeGame(page: Page) {
+export function observeGame(page: Page) {
   let latest: PlayerViewDto | undefined;
   const actions: string[] = [];
 
@@ -110,7 +110,9 @@ export async function startGame(browser: Browser) {
 export async function setup(host: Player, guest: Player, desktop: Player) {
   for (const player of [host, guest, desktop, desktop, guest, host]) {
     await expect(player.page.getByTestId("turn-banner")).toContainText("Tu turno");
+    const before = player.actions.length;
     await tapBoard(player.page, '[data-legal-vertex="true"]');
+    await expect.poll(() => player.actions.slice(before)).toEqual(["PLACE_INITIAL_SETTLEMENT"]);
     await expect.poll(() => player.view().setupSubStep, {
       message: "The settlement tap sends an action for the active player",
     }).toBe("PLACE_ROAD");
@@ -173,8 +175,12 @@ export async function roll(player: Player, input: "button" | "readout" = "button
 
     // A real second touch, even if the Worker has already changed the label.
     await expect(main).toBeHidden();
-    const end = page.getByTestId("end-turn-btn");
-    await expect(end).toBeDisabled();
+    if (player.view().phase === "MAIN") {
+      await expect(page.getByTestId("end-turn-btn")).toBeDisabled();
+    } else {
+      await expect(page.getByTestId("phase-status")).toBeVisible();
+      await expect(page.getByTestId("end-turn-btn")).toHaveCount(0);
+    }
     await page.touchscreen.tap(x, y);
     expect(actions.filter((action) => action === "END_TURN")).toHaveLength(beforeEnds);
   } else {
@@ -182,6 +188,7 @@ export async function roll(player: Player, input: "button" | "readout" = "button
     await expect(main).toBeHidden();
   }
   expect(actions.filter((action) => action === "ROLL_DICE")).toHaveLength(beforeRolls + 1);
+  expect(player.view().lastRoll?.turnNumber).toBe(player.view().turnNumber);
 }
 
 export async function capture(page: Page, name: string) {
@@ -203,5 +210,14 @@ export async function grant(host: Player, resource: (typeof RESOURCES)[number], 
   await tools.getByLabel("Cantidad").fill(String(amount));
   await tools.getByRole("button", { name: "Añadir a mi mano" }).tap();
   await expect.poll(() => host.view().myResources[resource]).toBe(before + amount);
-  await page.getByTestId("devtools-toggle-btn").tap();
+  await tools.getByRole("button", { name: "Cerrar" }).tap();
+}
+
+export async function expectEvent(page: Page, description: string | RegExp) {
+  await page.getByTestId("history-btn").click();
+  const log = page.getByTestId("action-log");
+  await expect(log).toBeVisible();
+  await expect(log).toContainText(description);
+  await log.getByRole("button", { name: "Cerrar" }).click();
+  await expect(log).toBeHidden();
 }

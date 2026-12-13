@@ -1,0 +1,162 @@
+.settings-room-actions {
+  grid-column: 1/-1;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  display: flex;
+  gap: 5px 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.settings-room-actions .plain-btn { color: var(--coral); font-size: .94rem; }
+.board-details h3, .journal h3 { margin-bottom: 8px; }
+.board-details .dialog-content > h3 { margin-top: 22px; }
+.board-details p + p { margin-top: .65em; }
+.board-details [data-testid=board-stats], .journal .dialog-content > p,
+.preview-tools .dialog-content p { font-size: .9em; color: var(--mist); }
+.detail-score, .inspection {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+}
+.detail-score {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.detail-score strong { margin-left: auto; font-size: 1.08rem; color: var(--honey); }
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: .6em 1em;
+  margin: 0 0 1em;
+}
+.facts:last-child { margin-bottom: 0; }
+.facts dt { font-size: .9em; color: var(--mist); }
+.facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-weight: 600; }
+.facts code { font-size: .88em; font-weight: 400; }
+.player-details .dialog-head h2, .game-results h3, .standings strong { overflow-wrap: anywhere; }
+.player-details .dialog-content > p { font-size: .9em; color: var(--honey); margin-bottom: 14px; }
+.preview-tools form {
+  display: grid;
+  grid-template-columns: 1fr 6em;
+  gap: 12px;
+}
+.preview-tools form label { display: grid; gap: 5px; }
+.preview-tools form input, .preview-tools form select {
+  min-height: 44px;
+  width: 100%;
+  color-scheme: dark;
+  color: var(--paper);
+  background: var(--sea);
+  border: 1px solid var(--sea-line);
+  border-radius: 4px;
+  padding-inline: 8px;
+}
+.preview-tools form button { grid-column: 1/-1; }
+.preview-tools .dialog-content p { margin: 7px 0; }
+.journal { width: min(94vw, 545px); }
+.journal section + section { margin-top: 18px; }
+.journal ol, .standings { list-style: none; padding: 0; margin: 0; }
+.journal li {
+  border-top: 1px solid var(--line);
+  padding: .67em 0;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: .94em;
+  line-height: 1.36;
+  overflow-wrap: anywhere;
+}
+.journal li svg { align-self: flex-start; margin-top: 2px; }
+.journal li:is([data-event=LONGEST_ROAD_CHANGED], [data-event=LARGEST_ARMY_CHANGED], [data-event=GAME_WON]) {
+  color: var(--honey);
+  font-weight: 600;
+}
+.game-results { width: min(94vw, 540px); }
+.victory-heading {
+  text-align: center;
+  margin-bottom: 1.15em;
+}
+.victory-heading svg { display: inline-block; color: var(--honey); animation: winner .5s var(--ease-out); }
+.victory-heading h3 { font: 600 clamp(1.44rem, 3.8vw, 2rem)/1.15 var(--font-display); margin: .25em 0; }
+.victory-heading p { color: var(--mist); font-size: .9rem; }
+@keyframes winner {
+  from { opacity: 0; transform: translateY(8px) rotate(-8deg) scale(.8); }
+}
+.standings li { border-top: 1px solid var(--line); }
+.standings summary {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto 18px;
+  gap: 10px;
+  align-items: center;
+  min-height: 48px;
+  padding: 4px;
+  cursor: pointer;
+}
+.standings summary::-webkit-details-marker { display: none; }
+.standings summary b { color: var(--honey); }
+.standings [open] summary svg:last-child { transform: rotate(90deg); }
+.standings .facts {
+  padding: 0 32px 16px 34px;
+  gap: .32em 1em;
+  font-size: .94rem;
+}
+.building-menu { width: min(94vw, 585px); }
+.projects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.project-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: .4em;
+  text-align: left;
+  border: 1px solid var(--sea-line);
+  background: var(--sea);
+  color: var(--paper);
+  padding: 12px 15px;
+  border-radius: 5px;
+  transition: background-color .15s, transform .15s, border-color .15s;
+}
+.project-option:not(:disabled) { border-color: var(--honey); }
+.project-option:enabled:hover { background-color: var(--sea-raised); }
+.project-option:enabled:active { transform: translateY(2px); }
+.project-option:disabled { background-color: var(--sea-deep); }
+.project-option:disabled .project-piece { opacity: .7; }
+.project-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.project-info > strong { font: 600 1.1em/1.2 var(--font-display); }
+.project-info small { color: var(--honey); font-size: .84em; font-weight: 600; }
+.project-option:disabled small { color: var(--mist); font-weight: 400; }
+.project-cost, .project-cost > span { display: flex; gap: 3px; align-items: center; }
+.project-cost { gap: .65em; flex-wrap: wrap; min-height: 24px; font-size: .93rem; }
+.project-cost [data-missing=true] b { color: var(--coral); }
+.cost-action-supply { position: absolute; top: 10px; right: 12px; color: var(--mist); font-size: .9rem; }
+@media (max-width: 515px) {
+  .projects { grid-template-columns: 100%; gap: 6px; }
+  .project-option { flex-direction: row; align-items: center; padding: 10px; gap: 10px; }
+  .project-info { gap: 3px; }
+  .project-info > strong { font-size: 1em; }
+  .project-cost { gap: 7px; }
+  .project-cost svg { width: 20px; }
+  .project-info small { font-size: .8em; }
+  .game-results .dialog-footer .btn { font-size: .85rem; padding-inline: .5em; }
+}
+@media (min-width: 516px) and (max-height: 525px) {
+  .building-menu { width: min(96vw, 720px); }
+  .building-menu .dialog-content { padding-block: 6px; }
+  .projects { gap: 5px; }
+  .project-option { flex-direction: row; align-items: center; gap: 10px; padding: 6px; }
+  .project-info { gap: 2px; }
+  .project-info > strong { font-size: .95em; }
+  .project-cost { gap: 5px; font-size: .8em; }
+  .project-cost svg { width: 18px; }
+  .project-info small { font-size: .79em; }
+  .cost-action-supply { top: 4px; right: 6px; font-size: .8em; }
+  .settings-room-actions { padding-top: 6px; }
+}

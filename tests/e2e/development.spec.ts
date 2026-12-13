@@ -37,6 +37,7 @@ test("plays development cards with real bank supply and keeps the deck private",
       for (const resource of ["wool", "grain", "ore"] as const) {
         if (!host.view().myResources[resource]) await grant(host, resource, 6);
       }
+      await page.getByTestId("open-build-btn").tap();
       await page.getByTestId("buy-dev-card-btn").tap();
       await expect.poll(() => host.view().myDevCards.length).toBe(count + 1);
     }

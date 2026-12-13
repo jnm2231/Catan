@@ -97,8 +97,7 @@ export function App() {
   }, [leaveLocalView]);
 
   const entered = routeCode && room?.roomCode === routeCode.toUpperCase() && session && room;
-  const board = gameView?.board ?? room?.board;
-  const inGame = entered && entered.status !== "LOBBY" && board;
+  const inGame = entered && entered.status !== "LOBBY";
   const menu = !entered;
   const shell = inGame ? "is-in-game" : menu ? "is-menu" : "is-lobby";
 
@@ -116,8 +115,12 @@ export function App() {
         )}
         {entered && session ? (
           inGame ? (
-            <BoardScreen room={entered} board={inGame} gameView={gameView} session={session}
-              onLeaveRoom={navigateHome} onNavigateHome={navigateHome} />
+            gameView ? <BoardScreen key={entered.roomCode} room={entered} view={gameView} leave={navigateHome}/>
+              : <div className="game-loading">
+                <Sea compass/>
+                <p role="status">Conectando con la partida…</p>
+                <button type="button" className="plain-btn" onClick={navigateHome}>Volver al inicio</button>
+              </div>
           ) : <RoomScreen room={entered} session={session} />
         ) : (
           <MenuShell>

@@ -3,10 +3,10 @@
   flex-direction: column;
   gap: 10px;
   min-height: 0;
-  height: 224px;
+  flex: 1;
   color: var(--paper);
   pointer-events: auto;
-  font-size: calc(var(--hud-scale, 1) * 1rem);
+  font-size: inherit;
 }
 .shelf-heading {
   display: flex;

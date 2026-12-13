@@ -52,6 +52,3 @@
   .discard-dialog .dialog-content p { font-size: .9rem; }
   .discard-dialog .resource-selection, .selection-row { margin-block: 0; gap: 4px; }
 }
-
-/* A status notice must never consume a gesture intended for a legal tile underneath. */
-.robber-top-banner, .robber-top-banner * { pointer-events: none; }

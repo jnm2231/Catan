@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expectEvent } from "./match.js";
 
 async function placeNextSetupTurn(page: Page) {
   await page.locator('[data-legal-vertex="true"]').first().click({ force: true });
@@ -196,16 +197,17 @@ test.describe("Hitos 9, 10 y 11 — Ladrón, cartas de desarrollo y bonificacion
         await resolveTurnRollToMain(active, pagesByTurn);
 
         if (!boughtDev) {
+          await active.getByTestId("open-build-btn").click();
           const buyBtn = active.getByTestId("buy-dev-card-btn");
           if (await buyBtn.isEnabled()) {
             await buyBtn.click();
             await expect(active.getByTestId("dev-deck-count")).toContainText(
               "24",
             );
-            await expect(active.getByTestId("action-log")).toContainText(
-              "compró una carta de desarrollo",
-            );
+            await expectEvent(active, "compró una carta de desarrollo");
             boughtDev = true;
+          } else {
+            await active.keyboard.press("Escape");
           }
         }
         await active.getByTestId("end-turn-btn").click();

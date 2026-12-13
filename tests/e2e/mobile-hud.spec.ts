@@ -62,6 +62,7 @@ async function checkLeftPan(page: Page) {
   });
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect.poll(async () => Number(await stage.getAttribute("data-zoom-percent"))).toBeGreaterThan(zoomBefore);
+  await expect(page.locator(".board-fit")).not.toHaveCSS("box-shadow", "none");
   const afterPinch = await world.getAttribute("transform");
   await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 270, y: 128 }] });
   await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 135, y: 128 }] });
@@ -93,6 +94,7 @@ async function checkLeftPan(page: Page) {
   await expect(world).toHaveAttribute("transform", camera!);
   await page.getByTestId("recenter-board-btn").tap();
   await expect(world).toHaveAttribute("transform", before!);
+  await expect(page.locator(".board-fit")).toHaveCSS("box-shadow", "none");
 }
 
 async function simulateSafeInsets(page: Page, left: number, right: number) {
@@ -111,33 +113,40 @@ async function simulateSafeInsets(page: Page, left: number, right: number) {
 async function checkMobileHud(page: Page, landscape: boolean) {
   const screen = page.getByTestId("board-screen");
   for (const id of [
-    "game-topbar", "game-players-panel", "hex-board-stage", "recenter-board-btn",
-    "dice-readout", "open-dev-cards-btn", "open-bank-trade-btn",
-    "build-road-btn", "build-settlement-btn", "build-city-btn", "buy-dev-card-btn",
+    "game-players-panel", "hex-board-stage", "recenter-board-btn", "turn-controls",
+    "open-dev-cards-btn", "open-general-trade-btn", "open-build-btn",
+    "history-btn", "info-toggle-btn", "settings-toggle-btn",
     ...RESOURCES.map((res) => "my-resource-" + res),
   ]) {
     const item = screen.getByTestId(id);
     await expect(item).toHaveCount(1);
     await expect(item).toBeInViewport({ ratio: 0.95 });
   }
-  await expect(screen.locator(".mobile-turn-action")).toHaveCount(1);
-  await expect(screen.locator(".mobile-turn-action")).toBeInViewport();
-  await checkDiceFrame(page);
-  await expect(screen.getByTestId("dev-cards-panel")).toBeHidden();
-  await expect(screen.getByTestId("open-general-trade-btn")).toHaveCount(1);
-  if (landscape) {
-    await expect(screen.getByTestId("mobile-trade-btn")).toBeHidden();
-    await expect(screen.getByTestId("open-general-trade-btn")).toBeVisible();
-    await expect(screen.getByTestId("board-sidebar").getByText("Oferta general")).toHaveCount(0);
-    const board = await screen.getByTestId("hex-board-stage").boundingBox();
-    expect(board?.width).toBe(LANDSCAPE.width);
-    expect(board?.height).toBe(LANDSCAPE.height);
+  await expect(screen.locator(".cmd-main")).toHaveCount(1);
+  await expect(screen.locator(".cmd-main")).toBeInViewport({ ratio: 1 });
+  if (await screen.locator(".setup-hint").count()) {
+    await expect(screen.locator(".setup-hint")).toBeInViewport();
   } else {
-    await expect(screen.getByTestId("mobile-trade-btn")).toBeInViewport();
-    await expect(screen.getByTestId("open-general-trade-btn")).toBeHidden();
-    const players = screen.getByTestId("game-players-panel");
-    expect(await players.evaluate((el) => el.scrollWidth)).toBeGreaterThan(PORTRAIT.width - 12);
+    await checkDiceFrame(page);
   }
+  await expect(screen.getByTestId("dev-cards-panel")).toBeHidden();
+  const players = screen.getByTestId("game-players-panel");
+  await expect(players.locator(".player-strip-card")).toHaveCount(3);
+  for (const seat of await players.getByRole("button").all()) {
+    await expect(seat).toBeInViewport({ ratio: 1 });
+  }
+  expect(await players.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  const board = await screen.getByTestId("hex-board-stage").boundingBox();
+  expect(board?.width).toBe(landscape ? LANDSCAPE.width : PORTRAIT.width);
+  expect(board?.height).toBe(landscape ? LANDSCAPE.height : PORTRAIT.height);
+  await screen.getByTestId("open-build-btn").tap();
+  const build = page.getByRole("dialog", { name: "Construir" });
+  await expect(build).toBeInViewport({ ratio: .99 });
+  for (const id of ["build-road-btn", "build-settlement-btn", "build-city-btn", "buy-dev-card-btn"]) {
+    await expect(build.getByTestId(id)).toBeVisible();
+  }
+  await capture(page, landscape ? "landscape-projects" : "portrait-projects");
+  await build.getByRole("button", { name: "Cerrar" }).tap();
   expect(await page.evaluate(() => ({
     x: document.documentElement.scrollWidth - innerWidth,
     y: document.documentElement.scrollHeight - innerHeight,
@@ -205,7 +214,7 @@ test("keeps the live mobile game usable across touch, rotation and desktop", asy
     await capture(guest.page, "landscape-667x320");
     await capture(desktop.page, "desktop-1366x768");
 
-    await host.page.getByTestId("mobile-trade-btn").tap();
+    await host.page.getByTestId("open-general-trade-btn").tap();
     await checkTradePanel(host.page, "Oferta general", "propose-trade-btn");
     await host.page.getByTestId("close-trade-drawer-btn").tap();
     await host.page.getByTestId("open-dev-cards-btn").tap();
@@ -226,10 +235,11 @@ test("keeps the live mobile game usable across touch, rotation and desktop", asy
     await host.page.getByTestId("open-general-trade-btn").tap();
     await expect(host.page.getByTestId("trade-panel")).toContainText("Oferta general");
     await host.page.getByTestId("close-trade-drawer-btn").tap();
-    await host.page.getByTestId("open-bank-trade-btn").tap();
+    await host.page.getByTestId("my-resource-lumber").tap();
     await checkTradePanel(host.page, "Banco y puertos", "trade-bank-btn");
     await expect(host.page.getByTestId("trade-rate-lumber")).toBeVisible();
     await host.page.getByTestId("close-trade-drawer-btn").tap();
+    await host.page.getByTestId("game-player-Bruno").getByRole("button").tap();
     await host.page.getByTestId("trade-player-Bruno").tap();
     await expect(host.page.getByTestId("trade-panel")).toContainText("Comercio · Bruno");
     await host.page.getByTestId("close-trade-drawer-btn").tap();
@@ -251,7 +261,7 @@ test("keeps the live mobile game usable across touch, rotation and desktop", asy
     await host.page.emulateMedia({ reducedMotion: "no-preference" });
     await host.page.getByTestId("settings-toggle-btn").tap();
     await host.page.getByTestId("anim-mode-full").tap();
-    await host.page.getByTestId("settings-toggle-btn").tap();
+    await host.page.getByTestId("settings-popover").getByRole("button", { name: "Cerrar" }).tap();
 
     let sampledTwoDigitRoll = false;
     for (let turn = 0; turn < 54 && !sampledTwoDigitRoll; turn += 1) {
@@ -317,7 +327,7 @@ test("uses existing preview tools to verify transactions, discard and public awa
     await roll(host);
     await resolveRobber(host, players);
     await grant(host, "lumber", 10);
-    await page.getByTestId("open-bank-trade-btn").tap();
+    await page.getByTestId("my-resource-lumber").tap();
     await checkTradePanel(page, "Banco y puertos", "trade-bank-btn");
     await capture(page, "portrait-bank");
     await page.setViewportSize(SHORT_LANDSCAPE);
@@ -347,6 +357,7 @@ test("uses existing preview tools to verify transactions, discard and public awa
     if (shortfall > 0) await grant(host, "lumber", shortfall);
     const request = RESOURCES.find((res) => res !== "lumber" && guest.view().myResources[res] > 0)!;
     expect(request).toBeTruthy();
+    await page.getByTestId("game-player-Bruno").getByRole("button").tap();
     await page.getByTestId("trade-player-Bruno").tap();
     await checkTradePanel(page, "Comercio · Bruno", "propose-trade-btn");
     for (let i = 0; i < 11; i++) await page.getByTestId("trade-offer-plus-lumber").tap();
@@ -364,7 +375,7 @@ test("uses existing preview tools to verify transactions, discard and public awa
     }
 
     await page.setViewportSize(PORTRAIT);
-    await page.getByTestId("mobile-trade-btn").tap();
+    await page.getByTestId("open-general-trade-btn").tap();
     await checkTradePanel(page, "Oferta general", "propose-trade-btn");
     await page.getByTestId("trade-offer-plus-lumber").tap();
     await page.getByTestId("trade-request-plus-" + request).tap();
@@ -379,9 +390,10 @@ test("uses existing preview tools to verify transactions, discard and public awa
     await freeBuild.tap();
     await expect(freeBuild).toBeChecked();
     await expect.poll(() => host.view().legalRoadEdges.length).toBeGreaterThan(0);
-    await page.getByTestId("devtools-toggle-btn").tap();
+    await page.getByTestId("preview-tools").getByRole("button", { name: "Cerrar" }).tap();
     for (const edge of findRoadPath(host.view())) {
       if (host.view().edgePieces[edge]) continue;
+      await page.getByTestId("open-build-btn").tap();
       await page.getByTestId("build-road-btn").tap();
       await tapBoard(page, '[data-legal-edge="true"][data-edge-id="' + edge + '"]');
       await expect(page.locator('[data-piece-road="' + edge + '"]')).toBeAttached();
@@ -401,6 +413,7 @@ test("uses existing preview tools to verify transactions, discard and public awa
     )!.knightsPlayed;
     while (knightCards() < 3) {
       const count = host.view().myDevCards.length;
+      await page.getByTestId("open-build-btn").tap();
       await page.getByTestId("buy-dev-card-btn").tap();
       await expect.poll(() => host.view().myDevCards.length).toBe(count + 1);
       if (!host.view().canBuyDevCard && knightCards() < 3) {
@@ -420,7 +433,7 @@ test("uses existing preview tools to verify transactions, discard and public awa
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Caballero" })).toHaveCount(0);
     await expect(page.getByTestId("dev-cards-panel")).toBeVisible();
-    await expect(guest.page.getByTestId("open-dev-cards-btn")).toHaveText("Mis cartas (0)");
+    await expect(guest.page.getByTestId("open-dev-cards-btn")).toHaveAccessibleName("Mis cartas (0)");
     await guest.page.getByTestId("open-dev-cards-btn").tap();
     await expect(guest.page.getByTestId("dev-card-knight")).toHaveCount(0);
     await guest.page.getByTestId("dev-cards-panel").getByRole("button", { name: "Cerrar" }).tap();
