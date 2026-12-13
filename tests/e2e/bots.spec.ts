@@ -43,9 +43,9 @@ async function joinLobby(page: Page, url: string) {
 }
 
 async function placeHumanSetup(page: Page) {
-  await page.locator('[data-legal-vertex="true"]').first().click({ force: true });
+  await page.locator('[data-legal-vertex="true"]').first().click();
   await expect(page.locator('[data-legal-edge="true"]').first()).toBeAttached();
-  await page.locator('[data-legal-edge="true"]').first().click({ force: true });
+  await page.locator('[data-legal-edge="true"]').first().click();
 }
 
 async function discardAsHuman(page: Page, seen: ObservedRoom) {
@@ -226,6 +226,31 @@ test.describe("Bots experimentales", () => {
     }
   });
 
+  test("permite cinco bots con un solo anfitrión y conserva el tablero ampliado", async ({ browser }) => {
+    const { context, page, seen } = await makeRoom(browser, "6");
+    try {
+      const fifth = page.getByLabel("Cantidad de bots").locator('option[value="5"]');
+      await expect(fifth).toBeEnabled();
+      await setBots(page, seen, 5);
+      await expect(page.getByLabel("Número de jugadores").locator('option[value="5"]')).toBeDisabled();
+      expect(new Set(seen.room.players.map((p) => p.name)).size).toBe(6);
+      expect(new Set(seen.room.players.map((p) => p.color)).size).toBe(6);
+      await page.reload();
+      await expect(page.getByTestId("ws-status")).toHaveText("En vivo");
+      await expect(page.getByLabel("Cantidad de bots")).toHaveValue("5");
+      await page.getByLabel("Orden inicial aleatorio").uncheck();
+      await expect.poll(() => seen.room.config.randomTurnOrder).toBe(false);
+      await page.getByTestId("start-game-btn").click();
+      await expect(page.getByTestId("board-screen")).toBeVisible();
+      expect(seen.view.board.layoutId).toBe("extended_5_6");
+      expect(seen.view.players).toHaveLength(6);
+      await placeHumanSetup(page);
+      await expect.poll(() => Object.keys(seen.view.vertexPieces).length).toBeGreaterThan(1);
+    } finally {
+      await context.close();
+    }
+  });
+
   test("rechaza permisos, conserva plazas concurrentes y admite juego mixto ampliado", async ({ browser, request }) => {
     const { context, page, seen } = await makeRoom(browser, "6");
     const guestContext = await browser.newContext();
@@ -236,6 +261,9 @@ test.describe("Bots experimentales", () => {
       await expect(guest.getByLabel("Cantidad de bots")).toBeDisabled();
       await guestSeen.send({ type: "LOBBY_SET_BOTS", count: 1 });
       await expect(guest.getByTestId("error-banner")).toContainText("Solo el anfitrión");
+      await expect(page.getByLabel("Cantidad de bots").locator('option[value="5"]')).toBeDisabled();
+      await seen.send({ type: "LOBBY_SET_BOTS", count: 5 });
+      await expect(page.getByTestId("error-banner")).toContainText("hasta 4 bots");
       await setBots(page, seen, 4);
       await page.getByLabel("Ritmo de los bots").selectOption("calm");
       await expect(guest.getByLabel("Ritmo de los bots")).toHaveValue("calm");

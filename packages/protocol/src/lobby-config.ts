@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-export const MAX_LOBBY_BOTS = 4;
+// One seat always belongs to a human host, even on the extended board.
+export const MAX_LOBBY_BOTS = 5;
 
 export const BotPaceSchema = z.enum(["calm", "normal", "fast"]);
 export type BotPace = z.infer<typeof BotPaceSchema>;

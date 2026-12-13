@@ -4,6 +4,7 @@ import {
   ClientWsMessageSchema,
   DEFAULT_LOBBY_CONFIG,
   LobbyConfigSchema,
+  lobbyBotLimit,
   PLAYER_COLORS,
   ServerWsMessageSchema,
 } from "./lobby.js";
@@ -26,6 +27,17 @@ describe("@catan/protocol lobby schemas", () => {
     expect(
       LobbyConfigSchema.safeParse({ victoryPointsToWin: 5 }).success,
     ).toBe(false);
+  });
+
+  it("allows a human host to fill a six-seat room without displacing other players", () => {
+    expect(lobbyBotLimit(6, 1)).toBe(5);
+    expect(lobbyBotLimit(6, 2)).toBe(4);
+    expect(lobbyBotLimit(4, 1)).toBe(3);
+    expect(lobbyBotLimit(4, 4)).toBe(0);
+    for (const count of [0, 5, 6, 1.5, -1]) {
+      const result = ClientWsMessageSchema.safeParse({ type: "LOBBY_SET_BOTS", count });
+      expect(result.success).toBe(count === 0 || count === 5);
+    }
   });
 
   it("parses client and server WebSocket messages", () => {
