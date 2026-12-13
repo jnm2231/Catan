@@ -1,0 +1,162 @@
+.card-shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  height: 224px;
+  color: var(--paper);
+  pointer-events: auto;
+  font-size: calc(var(--hud-scale, 1) * 1rem);
+}
+.shelf-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: 6px;
+  padding: 0 2px;
+}
+.shelf-heading h3 {
+  margin: 0;
+  font: 700 .77em/1.4 var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  color: var(--honey);
+}
+.deck-count {
+  color: var(--mist);
+  font-size: .82em;
+  white-space: nowrap;
+}
+.card-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--sea-line) transparent;
+  scrollbar-width: thin;
+}
+.card-list > p {
+  margin: 0;
+  font-size: .9em;
+  color: var(--mist);
+  padding: 4px 2px;
+}
+.card-print { display: block; flex: none; }
+.hand-entry {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  border: none;
+  background: none;
+  width: 100%;
+  gap: .68em;
+  padding: .5em .24em;
+  border-radius: 3px;
+  user-select: none;
+  transition: background-color .14s;
+}
+.hand-entry[data-draggable=true] { cursor: grab; }
+.hand-entry[data-draggable=true]:active { cursor: grabbing; }
+.hand-entry:hover, .hand-entry:focus-visible { background: var(--sea-raised); }
+.hand-entry:focus-visible { outline-offset: -2px; }
+.hand-entry .card-print { width: 2.45em; height: auto; }
+.hand-entry > span { flex: 1; min-width: 0; }
+.hand-entry strong {
+  display: block;
+  line-height: 1.15;
+  font-family: var(--font-display);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.hand-entry small {
+  display: block;
+  margin-top: 4px;
+  color: var(--mist);
+  font-size: .82em;
+  line-height: 1.22;
+}
+.hand-entry[data-stack-bucket=playable] small { color: var(--honey); }
+.hand-entry[data-stack-bucket=played] .card-print { opacity: .63; }
+.card-ghost {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 80;
+  pointer-events: none;
+  color: var(--ink);
+  box-shadow: 0 6px 12px #0520235c;
+}
+.card-collection .card-list { overflow: visible; margin-top: 6px; }
+.card-collection .hand-entry { border-top: 1px solid var(--line); }
+.card-collection .hand-entry .card-print { width: 3em; }
+.card-summary {
+  display: flex;
+  gap: clamp(12px, 3vw, 22px);
+  align-items: center;
+}
+.card-summary strong { color: var(--honey); font-size: .92em; }
+.card-summary p { margin: .55em 0 0; }
+.card-summary p + p { color: var(--mist); font-size: .92em; }
+.card-detail .dialog-footer > span { color: var(--honey); margin-right: auto; font-weight: 600; }
+.monopoly-options {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 18px;
+}
+.monopoly-options button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  background: var(--sea);
+  padding: 10px 0;
+  border-radius: 4px;
+  color: var(--paper);
+  border: 1px solid var(--sea-line);
+  font-size: .85em;
+  font-weight: 500;
+}
+.monopoly-options button:hover { border-color: var(--paper); }
+.monopoly-options button[aria-pressed=true] {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--honey);
+  box-shadow: inset 0 0 0 2px var(--honey);
+}
+@media (max-width: 430px), (max-height: 620px) {
+  .card-summary { font-size: .91rem; }
+  .card-summary .card-print { width: 62px; height: auto; }
+  .card-detail .dialog-footer .btn { font-size: .9rem; }
+  .card-detail .dialog-content { padding-block: 10px; }
+  .card-detail .dialog-head h2 { font-size: 1.08rem; }
+  .card-summary p { margin-top: 3px; }
+  .monopoly-options { gap: 3px; }
+  .monopoly-options button { font-size: .72em; }
+}
+@media (max-height: 620px) {
+  .card-detail .dialog-footer, .card-detail .dialog-head { padding-block: 3px; }
+  .card-detail .selection-row { padding-top: 3px; }
+  .card-detail .selection-row + .selection-row { margin-top: 3px; }
+}
+@media (min-width: 600px) and (max-height: 520px) {
+  .card-detail, .card-collection { width: min(94vw, 720px); }
+  .card-collection .card-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+  .card-detail .dialog-content { padding-block: 6px; }
+  .card-detail .selection-row + .selection-row { margin-top: 0; }
+  .card-detail .card-summary .card-print { width: 46px; }
+  .monopoly-options { margin-top: 8px; }
+  .monopoly-options button { display: flex; align-items: center; justify-content: center; padding: 6px 0; font-size: .83em; }
+}
+@media (min-width: 600px) and (max-height: 305px) {
+  .card-detail .dialog-content { padding-block: 4px; }
+  .card-detail .card-summary .card-print { display: none; }
+  .card-detail .dialog-head { padding-block: 0; min-height: 45px; }
+  .card-detail .dialog-footer { padding-block: 4px; }
+  .card-detail .card-summary p, .card-detail .card-summary strong { display: inline; }
+  .card-detail .card-summary strong { margin-right: 10px; }
+}
+
+/* A detailed card sits in front of the hand. Keep the hand's focus and scroll position. */
+.card-collection:has(~ .card-detail[open]),
+.card-collection:has(~ .card-detail[open])::backdrop {
+  visibility: hidden;
+}

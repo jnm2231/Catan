@@ -1,6 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
+import { DEV_CARD_KIND_ORDER } from "../../lib/dev-card-stacks.js";
+import { DevCardArt } from "./DevCardArt.js";
 import { RESOURCES } from "../../lib/resources.js";
 import { BuildingIcon, PipDieFace, ResourceIcon, type BuildingIconKind } from "./GameIcons.js";
 
@@ -28,5 +30,16 @@ it("paints the correct number of pips and announces each final die once", () => 
     expect(die.match(/<circle/g)).toHaveLength(value);
     expect(die).toContain(`class="sr-only">${value}<`);
     expect(renderToStaticMarkup(createElement(PipDieFace, { value, hideSrText: true }))).not.toContain("sr-only");
+  }
+});
+
+it("gives each development card a distinct inline print", () => {
+  const prints = DEV_CARD_KIND_ORDER.map((kind) =>
+    renderToStaticMarkup(createElement(DevCardArt, { kind })));
+  expect(new Set(prints).size).toBe(5);
+  for (const print of prints) {
+    expect(print).not.toContain("<image");
+    expect(print).toContain("#fff6df");
+    expect(print).toContain("aria-hidden");
   }
 });

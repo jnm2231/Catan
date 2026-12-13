@@ -294,7 +294,7 @@ export function BoardScreen({
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
         setShowSettings(false);
         setShowInfoHelp(false);
         setShowDevTools(false);
@@ -583,7 +583,7 @@ export function BoardScreen({
           >
             <span className="board-drop-pill">
               {draggedDevCard.isOverBoard
-                ? `Suelta: ${draggedDevCard.title}`
+                ? `Suelta para jugar · ${draggedDevCard.title}`
                 : draggedDevCard.title}
             </span>
           </div>
@@ -1226,7 +1226,9 @@ export function BoardScreen({
             Mis cartas{gameView ? ` (${gameView.myDevCards.length})` : ""}
           </button>
         )}
-        <DevCardsPanel
+        {gameView && <DevCardsPanel
+          disabled={Boolean(pendingAction) || wsState !== "connected"}
+          dragged={draggedDevCard}
           hidden={mobileHud && !showCards}
           onClose={mobileHud ? closeCards : undefined}
           gameView={gameView}
@@ -1234,7 +1236,7 @@ export function BoardScreen({
           onSendAction={sendGameAction}
           boardDropZoneRef={boardDropZoneRef}
           onDragStateChange={setDraggedDevCard}
-        />
+        />}
 
 
         {gameView && (

@@ -1,3 +1,4 @@
+import { handSize } from "./exchange.js";
 import type {
   DevCardTypeDto,
   PlayerDevCardDto,
@@ -20,35 +21,35 @@ export const DEV_CARD_CATALOG: Readonly<Record<DevCardTypeDto, CardMeta>> = {
     shortTitle: "Caballero",
     categoryLabel: "Desarrollo · Acción",
     description:
-      "Mueve al ladrón a otra loseta terrestre y roba 1 carta al azar a un jugador adyacente. Suma +1 a tu ejército.",
+      "Mueve el ladrón. Si hay un rival con cartas junto a la nueva loseta, róbale una al azar. Suma un caballero a tu ejército.",
   },
   victory_point: {
     title: "Punto de Victoria",
     shortTitle: "Punto de victoria",
     categoryLabel: "Desarrollo · Pasiva",
     description:
-      "Otorga +1 PV oculto de inmediato. Se contabiliza automáticamente para alcanzar la victoria reglamentaria.",
+      "Suma un punto de victoria en cuanto la compras. Solo tú lo ves hasta que termine la partida.",
   },
   road_building: {
     title: "Construcción de Carreteras",
     shortTitle: "Carreteras",
     categoryLabel: "Desarrollo · Acción",
     description:
-      "Coloca hasta 2 caminos gratis en cualquier arista legal conectada a tu red.",
+      "Construye hasta dos caminos gratis conectados a tu red.",
   },
   year_of_plenty: {
     title: "Año de la Abundancia",
     shortTitle: "Año de abundancia",
     categoryLabel: "Desarrollo · Acción",
     description:
-      "Toma inmediatamente 2 cartas de recurso cualesquiera del banco (iguales o distintas).",
+      "Elige dos cartas del banco. Pueden ser iguales o distintas.",
   },
   monopoly: {
     title: "Monopolio",
     shortTitle: "Monopolio",
     categoryLabel: "Desarrollo · Acción",
     description:
-      "Elige un recurso: todos los demás jugadores deben entregarte todas las cartas de ese tipo que posean.",
+      "Elige un recurso. Tus rivales te darán todas sus cartas de ese tipo.",
   },
 };
 
@@ -79,13 +80,6 @@ export function getCardPlayStatus(
         "No puedes jugar una carta de desarrollo en el mismo turno en que la compras.",
     };
   }
-  if (gameView.playedDevCardThisTurn) {
-    return {
-      playable: false,
-      pillLabel: "1 carta / turno",
-      reason: "Ya has jugado una carta de desarrollo durante este turno.",
-    };
-  }
   if (gameView.phase === "FINISHED") {
     return {
       playable: false,
@@ -98,6 +92,13 @@ export function getCardPlayStatus(
       playable: false,
       pillLabel: "En tu turno",
       reason: "Solo puedes jugar cartas de desarrollo durante tu propio turno.",
+    };
+  }
+  if (gameView.playedDevCardThisTurn) {
+    return {
+      playable: false,
+      pillLabel: "Una por turno",
+      reason: "Ya has jugado una carta de desarrollo este turno.",
     };
   }
   if (card.kind === "knight") {
@@ -130,6 +131,13 @@ export function getCardPlayStatus(
       pillLabel: "No disponible",
       reason: "Solo puede jugarse durante la fase principal de tu turno.",
     };
+  }
+  if (card.kind === "road_building" &&
+    gameView.players.find((p) => p.playerId === gameView.viewerPlayerId)?.pieceSupply.roads === 0) {
+    return { playable: false, pillLabel: "Sin caminos", reason: "No te quedan caminos para colocar." };
+  }
+  if (card.kind === "year_of_plenty" && handSize(gameView.bank) < 2) {
+    return { playable: false, pillLabel: "Banco sin existencias", reason: "Quedan menos de dos cartas en el banco." };
   }
   return {
     playable: true,

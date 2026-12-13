@@ -183,3 +183,19 @@ describe("buildDevCardStacks", () => {
     expect(stacks.map((s) => s.kind)).toEqual([...DEV_CARD_KIND_ORDER]);
   });
 });
+
+it("does not describe someone else's played card as mine and checks remaining supply", () => {
+  const view = makePlayerView({
+    myDevCards: [
+      { id: "c1", kind: "road_building", boughtTurn: 2 },
+      { id: "c2", kind: "year_of_plenty", boughtTurn: 1 },
+    ],
+    bank: { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 1 },
+  });
+  const own = view.players[0]!;
+  own.pieceSupply.roads = 0;
+  expect(buildDevCardStacks(view, true).map((stack) => stack.status.pillLabel))
+    .toEqual(["Sin caminos", "Banco sin existencias"]);
+  expect(buildDevCardStacks({ ...view, playedDevCardThisTurn: true }, false)[0]?.status.pillLabel)
+    .toBe("En tu turno");
+});
