@@ -180,7 +180,7 @@ async function roll(player: Player, input: "button" | "readout" = "button") {
 }
 
 async function checkTradePanel(page: Page, title: string, submitId: string) {
-  const panel = page.getByRole("region", { name: title, exact: true });
+  const panel = page.getByRole("dialog", { name: title, exact: true });
   await expect(panel).toBeVisible();
   await expect(panel).toBeInViewport({ ratio: 0.99 });
   await expect(panel).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -196,8 +196,9 @@ async function checkTradePanel(page: Page, title: string, submitId: string) {
       safeBottom: innerHeight - Number.parseFloat(style.paddingBottom),
     };
   });
-  expect(areas.width).toBeLessThanOrEqual(480);
-  expect(areas.top).toBeGreaterThanOrEqual(areas.safeTop + 36);
+  expect(areas.width).toBeLessThanOrEqual(Math.min(760, page.viewportSize()!.width));
+  expect(areas.top).toBeGreaterThanOrEqual(areas.safeTop);
+  await expect(panel).toHaveJSProperty("open", true);
   expect(areas.bottom).toBeLessThanOrEqual(areas.safeBottom + 1);
   for (const id of ["close-trade-drawer-btn", submitId]) {
     const control = panel.getByTestId(id);
@@ -327,6 +328,8 @@ async function capture(page: Page, name: string) {
   if (!directory) return;
   await expect(page.getByTestId("animation-overlay")).toHaveCount(0);
   await expect(page.locator(".dice-total-box.is-concealed")).toHaveCount(0);
+  await page.evaluate(() => new Promise<void>((done) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   await page.screenshot({ path: directory + "/" + name + ".png" });
 }
 
@@ -520,13 +523,15 @@ test("uses existing preview tools to verify transactions, discard and public awa
     await checkTradePanel(page, "Banco y puertos", "trade-bank-btn");
     await capture(page, "02-banco-800x260-inicio");
     const fields = page.getByTestId("trade-drawer-fields");
-    expect(await fields.evaluate((element) => element.scrollHeight)).toBeGreaterThan(
-      await fields.evaluate((element) => element.clientHeight),
-    );
+    expect(await fields.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
+    expect(await fields.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     const rate = host.view().tradeRates.lumber;
     const beforeBank = host.view().myResources;
     await page.getByTestId("trade-rate-lumber").tap();
     await page.getByTestId("trade-receive-ore").tap();
+    await expect(page.getByTestId("trade-receive-ore")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("trade-receive-brick")).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByTestId("trade-receive-ore")).toHaveCSS("background-color", "rgb(255, 246, 223)");
     await capture(page, "02-banco-800x260");
     await page.getByTestId("trade-bank-btn").tap();
     await expect.poll(() => host.view().myResources.lumber).toBe(beforeBank.lumber - rate);

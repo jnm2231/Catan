@@ -335,7 +335,7 @@ test.describe("HUD estratégico en partida — Validación multi-resolución", (
             path: `${SCREENSHOT_DIR}/hud-3p-bank-${vp.name}.png`,
           });
         }
-        await p1!.getByTestId("open-general-trade-btn").click();
+        await p1!.getByTestId("trade-tab-players").click();
         await expect(p1!.getByTestId("trade-panel")).toBeVisible();
         await assertHudLayoutAtViewport(p1!, vp, 3);
         if (captureScreenshots && vp.name === "1366x768") {
@@ -343,7 +343,7 @@ test.describe("HUD estratégico en partida — Validación multi-resolución", (
             path: `${SCREENSHOT_DIR}/hud-3p-offer-${vp.name}.png`,
           });
         }
-        await p1!.getByTestId("open-general-trade-btn").click();
+        await p1!.getByTestId("close-trade-drawer-btn").click();
         await expect(p1!.getByTestId("trade-panel")).toBeHidden();
       }
     } finally {

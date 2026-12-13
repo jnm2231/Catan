@@ -47,8 +47,8 @@ import {
 import { HexiaEmblem } from "./HexiaEmblem.js";
 import { PlayerColorSymbol } from "./PlayerColorSymbol.js";
 import { DiscardDrawer, RobberTopBanner } from "./RobberPanel.js";
+import { TradeOffer } from "./TradeOffer.js";
 import {
-  ActiveTradeOfferCard,
   TradeDrawer,
   type TradeDrawerState,
 } from "./TradePanel.js";
@@ -1243,12 +1243,6 @@ export function BoardScreen({
           onDragStateChange={setDraggedDevCard}
         />
 
-        {gameView && (
-          <ActiveTradeOfferCard
-            gameView={gameView}
-            onSendAction={sendGameAction}
-          />
-        )}
 
         {gameView && (
           <ActionLogDrawer events={gameView.events} visuallyHidden />
@@ -1256,6 +1250,11 @@ export function BoardScreen({
       </aside>
 
       {/* 6. Centered floating bottom dock (~55% width): Expandable Trade/Discard + Resources/Bank + Build */}
+      {gameView?.activeTradeOffer && (
+        <TradeOffer key={gameView.activeTradeOffer.id} view={gameView}
+          onSendAction={sendGameAction} disabled={Boolean(pendingAction) || wsState !== "connected"}
+          botPace={botIds.has(gameView.activeTradeOffer.fromPlayerId) ? room.config.botPace : null}/>
+      )}
       {placement.action && (
         <div className="placement-confirm" role="region" aria-label="Confirmar posición">
           <button type="button" className="btn btn-outline" onClick={placement.cancel}>Cancelar</button>
@@ -1274,6 +1273,7 @@ export function BoardScreen({
             gameView={gameView}
             isMyTurn={isMyTurn}
             mode={tradeDrawer}
+            disabled={Boolean(pendingAction) || wsState !== "connected"}
             onChangeMode={setTradeDrawer}
             onClose={closeTrade}
             onSendAction={sendGameAction}

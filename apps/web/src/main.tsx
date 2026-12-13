@@ -7,6 +7,7 @@ import "./styles/controls.css";
 import "./styles/menu.css";
 import "./styles/lobby.css";
 import "./styles/board.css";
+import "./styles/exchange.css";
 import { App } from "./App.js";
 
 const rootElement = document.getElementById("root");

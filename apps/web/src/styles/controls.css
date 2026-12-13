@@ -55,7 +55,7 @@
 :is(.plain-btn, .icon-btn, .btn):not(:disabled):active {
   transform: translateY(1px);
 }
-:is(.menu, .dialog, .waiting-room, .placement-confirm) .btn {
+:is(.menu, .dialog, .waiting-room, .placement-confirm, .live-offer) .btn {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -72,33 +72,33 @@
   transition: color .14s, background-color .14s, border-color .14s, transform .12s;
   box-shadow: none;
 }
-:is(.menu, .dialog, .waiting-room, .placement-confirm) .btn-primary {
+:is(.menu, .dialog, .waiting-room, .placement-confirm, .live-offer) .btn-primary {
   background: var(--honey);
   color: var(--ink);
   border-color: var(--honey);
 }
-:is(.menu, .dialog, .waiting-room, .placement-confirm) .btn:disabled {
+:is(.menu, .dialog, .waiting-room, .placement-confirm, .live-offer) .btn:disabled {
   opacity: .53;
 }
 @media (hover: none) {
-  :is(.menu, .dialog, .waiting-room, .placement-confirm) .btn-outline:not(:disabled):hover {
+  :is(.menu, .dialog, .waiting-room, .placement-confirm, .live-offer) .btn-outline:not(:disabled):hover {
     color: var(--paper);
     background-color: var(--sea);
     border-color: #a7b9a2;
   }
-  :is(.menu, .dialog, .waiting-room, .placement-confirm) .btn-primary:not(:disabled):hover {
+  :is(.menu, .dialog, .waiting-room, .placement-confirm, .live-offer) .btn-primary:not(:disabled):hover {
     color: var(--ink);
     background-color: var(--honey);
     border-color: var(--honey);
   }
 }
 @media (hover: hover) {
-  :is(.menu, .dialog, .waiting-room, .placement-confirm) .btn-outline:not(:disabled):hover {
+  :is(.menu, .dialog, .waiting-room, .placement-confirm, .live-offer) .btn-outline:not(:disabled):hover {
     color: var(--paper);
     background-color: var(--sea-raised);
     border-color: var(--paper);
   }
-  :is(.menu, .dialog, .waiting-room, .placement-confirm) .btn-primary:not(:disabled):hover {
+  :is(.menu, .dialog, .waiting-room, .placement-confirm, .live-offer) .btn-primary:not(:disabled):hover {
     background-color: #f3cb7c;
     color: var(--sea-deep);
     border-color: #f3cb7c;
@@ -125,10 +125,12 @@
 
 .dialog {
   --dialog-space: clamp(14px, 2.2vw, 26px);
-  --dialog-height: calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  --safe-y: max(var(--mobile-top, env(safe-area-inset-top)), var(--mobile-bottom, env(safe-area-inset-bottom)));
+  --safe-x: max(var(--mobile-left, env(safe-area-inset-left)), var(--mobile-right, env(safe-area-inset-right)));
+  --dialog-height: calc(100dvh - 28px - 2 * var(--safe-y));
   padding: 0;
   width: min(94vw, 480px);
-  max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-width: min(calc(100vw - 24px), calc(100vw - 2 * var(--safe-x) - 8px));
   max-height: var(--dialog-height);
   color: var(--paper);
   background: var(--sea-deep);
@@ -239,7 +241,7 @@
 }
 @media (max-height: 450px) {
   .dialog {
-    --dialog-height: calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    --dialog-height: calc(100dvh - 12px - 2 * var(--safe-y));
     --dialog-space: 14px;
   }
   .dialog-head, .dialog-footer { padding: 2px 0; }

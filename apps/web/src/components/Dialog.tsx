@@ -8,10 +8,12 @@ interface DialogProps {
   footer?: ReactNode;
   className?: string;
   testId?: string;
+  closeTestId?: string;
+  contentTestId?: string;
 }
 
 /** Native modality keeps focus, touch and keyboard input off the board underneath. */
-export function Dialog({ title, onClose, children, footer, className = "", testId }: DialogProps) {
+export function Dialog({ title, onClose, children, footer, className = "", testId, closeTestId, contentTestId }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const outside = useRef(false);
@@ -42,12 +44,12 @@ export function Dialog({ title, onClose, children, footer, className = "", testI
         <header className="dialog-head">
           <h2 id={titleId}>{title}</h2>
           {onClose && (
-            <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar">
+            <button type="button" className="icon-btn" onClick={onClose} data-testid={closeTestId} aria-label="Cerrar">
               <LineIcon kind="close"/>
             </button>
           )}
         </header>
-        <div className="dialog-content">{children}</div>
+        <div className="dialog-content" data-testid={contentTestId}>{children}</div>
         {footer && <footer className="dialog-footer">{footer}</footer>}
       </div>
     </dialog>
