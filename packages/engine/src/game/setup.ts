@@ -1048,6 +1048,16 @@ export function projectStateForPlayer(
   viewerPlayerId: string,
   previewTools = false,
 ): PlayerView {
+  return createPlayerProjector(rawState)(viewerPlayerId, previewTools);
+}
+
+/**
+ * Prepare public data once for a single revision. Keep hands, legal targets and
+ * the identity of a stolen card scoped to each viewer. Never cache across rooms.
+ */
+export function createPlayerProjector(
+  rawState: GameState,
+): (viewerPlayerId: string, previewTools?: boolean) => PlayerView {
   const state = normalizeGameState(rawState);
   const topology = getLandTopology(state.board);
   const isFinished = state.phase === "FINISHED";
@@ -1079,6 +1089,17 @@ export function projectStateForPlayer(
       };
     });
 
+  return (viewerPlayerId, previewTools = false) =>
+    projectViewer(state, topology, orderedPlayers, viewerPlayerId, previewTools);
+}
+
+function projectViewer(
+  state: GameState,
+  topology: BoardTopology,
+  orderedPlayers: readonly PlayerPublicSummary[],
+  viewerPlayerId: string,
+  previewTools: boolean,
+): PlayerView {
   const viewer = state.players[viewerPlayerId];
   const myResources: ResourceHand = viewer
     ? { ...viewer.resources }

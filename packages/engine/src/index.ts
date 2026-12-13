@@ -100,6 +100,7 @@ export {
   normalizeGameState,
   getLegalSetupPositions,
   applyGameAction,
+  createPlayerProjector,
   projectStateForPlayer,
   type InitialPlayerInput,
   type CreateInitialGameStateOptions,
