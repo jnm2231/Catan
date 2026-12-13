@@ -123,6 +123,8 @@ async function playMatch(page: Page, info: TestInfo, seats: 4 | 6) {
   }
   samples.push(await sample(seen));
   expect(reconnectedAt).toBeGreaterThanOrEqual(10);
+  expect(seen.traffic.compactSnapshots).toBe(seen.traffic.snapshots);
+  expect(seen.traffic.boardBytesSaved).toBeGreaterThan(0);
   const report = { seats, reconnectedAt, samples, events, winningScore: winner.victoryPoints, goal: final.victoryPointsToWin };
   await writeFile(info.outputPath("match.json"), JSON.stringify(report, null, 2));
   console.log("Partida completa", samples.at(-1), events);

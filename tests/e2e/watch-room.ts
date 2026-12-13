@@ -9,6 +9,9 @@ export async function watchRoom(page: Page) {
   let latest: PlayerViewDto | null = null;
   let reverse: PlayerViewDto | undefined;
   let bytes = 0;
+  let compactSnapshots = 0;
+  let boardBytesSaved = 0;
+  let legacyBoardSize = 0;
   let snapshots = 0;
   let welcomes = 0;
   let rejection: string | null = null;
@@ -24,6 +27,12 @@ export async function watchRoom(page: Page) {
       latest = packet.gameView;
       if (!latest) return;
       if (!reverse && latest.phase === "SETUP_REVERSE") reverse = latest;
+      // The old room.board was the static board at setup, even after the robber moved.
+      legacyBoardSize ||= Buffer.byteLength(JSON.stringify(latest.board));
+      if (!room.board) {
+        compactSnapshots++;
+        boardBytesSaved += legacyBoardSize - 4; // JSON null replaces the duplicate
+      }
       snapshots++;
       bytes += Buffer.byteLength(payload);
     });
@@ -39,7 +48,7 @@ export async function watchRoom(page: Page) {
   });
 
   return {
-    get traffic() { return { snapshots, bytes }; },
+    get traffic() { return { snapshots, bytes, compactSnapshots, boardBytesSaved }; },
     get rejection() { return rejection; },
     get welcomes() { return welcomes; },
     async disconnect() {

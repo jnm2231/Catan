@@ -71,6 +71,7 @@ export interface Env {
 interface SocketAttachment {
   playerId: string | null;
   authenticated: boolean;
+  singleBoard?: boolean;
 }
 
 type RoomMetaRow = {
@@ -115,8 +116,16 @@ function jsonError(
   return Response.json({ error: { code, message } }, { status });
 }
 
-function sendWs(ws: WebSocket, message: ServerWsMessage): void {
+function sendWs(ws: WebSocket, message: ServerWsMessage, attachment?: SocketAttachment): void {
   try {
+    // All snapshots remain self-contained. Older sockets, including hibernating
+    // sessions, keep the original format until they opt in with a new HELLO.
+    if ((message.type === "WELCOME" || message.type === "ROOM_SNAPSHOT") &&
+        message.gameView && message.room.board &&
+        (attachment ?? (ws.deserializeAttachment() as SocketAttachment | null))?.singleBoard) {
+      ws.send(JSON.stringify({ ...message, room: { ...message.room, board: null } }));
+      return;
+    }
     ws.send(JSON.stringify(message));
   } catch {
     // Ignore sends to already-closing sockets
@@ -369,7 +378,7 @@ export class GameRoom extends DurableObject<Env> {
           room,
           gameView: this.buildProjectedView(gameState, att.playerId, room.hostPlayerId === att.playerId, project),
         };
-        sendWs(ws, message);
+        sendWs(ws, message, att);
       }
     }
   }
@@ -582,7 +591,7 @@ export class GameRoom extends DurableObject<Env> {
       const msg = parsed.data;
 
       if (msg.type === "HELLO") {
-        await this.handleWsHello(ws, msg.protocolVersion, msg.sessionToken);
+        await this.handleWsHello(ws, msg.protocolVersion, msg.sessionToken, msg.singleBoard);
         return;
       }
 
@@ -693,6 +702,7 @@ export class GameRoom extends DurableObject<Env> {
     ws: WebSocket,
     protocolVersion: number,
     sessionToken: string,
+    singleBoard = false,
   ): Promise<void> {
     if (protocolVersion !== PROTOCOL_VERSION) {
       sendWsError(
@@ -755,6 +765,7 @@ export class GameRoom extends DurableObject<Env> {
     ws.serializeAttachment({
       playerId: player.player_id,
       authenticated: true,
+      singleBoard,
     } satisfies SocketAttachment);
 
     const room = this.buildRoomInfo(meta);
