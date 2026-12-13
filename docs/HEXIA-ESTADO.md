@@ -1,11 +1,11 @@
 # Hexia · Continuidad de Astra
 
-Actualizado el 13 de diciembre de 2026. **En curso, fases 5 y 6.** Último bloque verificado, contadores de jugadores.
+Actualizado el 13 de diciembre de 2026. **En curso, fases 5 y 6.** Último bloque verificado, estabilidad de los controles.
 
 ## Identificar el punto de partida
 
 - Rama de trabajo exclusiva `experimental-astra`, local y sin publicar. Base comprobada `6359cb09c9a72782a3ee1b9a643260cb1826779c`. Se mantienen intactas `main` y `experimental`.
-- Último cambio de código validado **`ef0a1e7819c90a556363d8bfd7a857a6549736f3`**, contadores de jugadores. El registro de continuidad se guarda en un commit de documentación independiente. Para identificarlo exactamente se usa `git log -1 --format=%H -- docs/HEXIA-ESTADO.md`.
+- Último cambio de código validado **`f5ff328c0aa56ddfe4de836af77a6fb01f9d22ef`**, estabilidad de los controles. El registro de continuidad se guarda en un commit de documentación independiente. Para identificarlo exactamente se usa `git log -1 --format=%H -- docs/HEXIA-ESTADO.md`.
 - Revisar siempre `git status -sb`, `git log -5 --oneline` y `git diff` antes de editar. Si hay trabajo posterior o cambios locales, conservarlos y comprobar su alcance. Sin reescritura, integración, push ni despliegue. La instrucción más reciente de Juan es mantener los puntos de control locales.
 - Acuerdo de Juan en la conversación, tras dos rondas de propuestas y la orden de empezar, **Costa Serena** con los detalles de fondo de **Atlas de marea** y **Piedra** en la interfaz. Ver [selección y principios](hexia-astra-costas.md). La dirección elegida es clásica y contenida. La ciudad y el camino se han refinado a partir del estudio. Los bocetos no constituyen una aprobación individual de cada pieza final.
 - No hay una decisión de Juan pendiente para continuar Astra. Se requeriría su intervención para cambiar sustancialmente la dirección elegida, publicar o empezar un hito de producto posterior. Sin nuevas mecánicas, expansiones, chat ni estrategia adicional de bots. Conservar las restricciones de [AGENTS.md](../AGENTS.md).
@@ -70,6 +70,7 @@ Abrir [127.0.0.1:8787](http://127.0.0.1:8787). El Worker sirve la compilación l
 | Hecho · quinta plaza de bot | `dc64366`. `packages/protocol/src/lobby-config.ts` permite de cero a cinco bots en preview. El cliente y el Worker comparten el límite por plazas libres. Un segundo humano reduce el máximo a cuatro en la sala de seis. |
 | Hecho · reconexión con ambos mapas | `d74d21b`. `tests/e2e/full-match.spec.ts` interrumpe el WebSocket en el turno del jugador y `watch-room.ts` espera otro WELCOME. La prueba compara el contenido completo para ese jugador antes y después y sigue hasta la victoria con tres y cinco bots. |
 | Hecho · contadores de jugadores | `ef0a1e7`. `components/game/Players.tsx`, `components/icons/LineIcon.tsx`, `styles/game.css` y `styles/mobile-game.css`. Desarrollo y caballeros por persona visibles en mesa. Si la columna es estrecha, el total de recursos se consulta en la ficha. Las pantallas verticales reservan la fila de premios para evitar que la isla salte. |
+| Hecho · estabilidad de los controles | `f5ff328`. `RoomScreen.tsx`, `RoomPlayers.tsx`, `LobbyConfigPanel.tsx`, `HomeScreen.tsx`, `game/Players.tsx`, `game/Turn.tsx`, `lib/use-layout-motion.ts` y estilos. Avisos en huecos reservados, fundido de 160 ms y desplazamientos verticales de 180 ms solo al cambiar la distribución. Se compensa el scroll del selector activo. El modo reducido y la desactivación de efectos anulan las transiciones. |
 | En curso · fases 5 y 6 | Incorporar el feedback recibido el 13 de diciembre y revalidar el flujo ampliado. |
 | Pendiente · resto de fases 5 a 8 | Inspección visual integral con rotación y zonas seguras. Revisar la privacidad, la presentación y el movimiento reducido tras los últimos ajustes. Repetir pruebas completas en ambas configuraciones. Medir de nuevo carga, red, memoria y tiempos de fotograma, comparar y corregir. |
 | Pendiente · fase 9 | Completar el informe en español con pruebas, licencias, capturas comparativas y mediciones. Actualizar README, arquitectura, protocolo, pruebas, hoja de ruta, registro de cambios y este archivo. Entregar el paquete actualizado fuera del repositorio. |
@@ -105,6 +106,8 @@ Abrir [127.0.0.1:8787](http://127.0.0.1:8787). El Worker sirve la compilación l
 
 - **Contadores de jugadores**. Pasaron las 55 pruebas del cliente, ESLint, tipos de cliente y pruebas, build web, `pnpm exec playwright test animations hud-layout mobile-hud` en producción local (4) y `pnpm exec playwright test mobile-hud -g "uses existing preview"` en preview (1). Se compararon compras y tres caballeros desde otro jugador, manteniendo las caras privadas. Se repitieron comercio y móvil tras alinear los iconos en las fichas. Se revisaron 27 tamaños con 4 y 6 jugadores, letra normal y muy grande. Se corrigió un desbordamiento en 430 × 932.
 
+- **Estabilidad de los controles**. ESLint, TypeScript de cliente y E2E, `pnpm test apps/web/src` (55) y build web correctos. `pnpm exec playwright test menu hito2 hud-layout mobile-hud animations` (10 en producción local, 1 exclusivo de preview omitido). En preview, `pnpm exec playwright test menu bots.spec -g "holds the lobby|mantiene el selector|cinco bots|permisos|entra desde móvil"` (5). Además se repitió `bots.spec -g "mantiene el selector" --repeat-each=3`. Se midieron posiciones y animaciones al activar y retirar los avisos y al pasar de 0 a 5 bots y viceversa con y sin movimiento, desde 360 × 640 y a 1366 × 768.
+
 ## Siguiente paso ejecutable
 
-Corregir los saltos de la sala en `LobbyConfigPanel.tsx`, `RoomScreen.tsx` y `styles/lobby.css` al añadir la explicación del tablero ampliado, cambiar bots y alternar el ladrón amigable. Medir posiciones con Playwright en los dos sentidos y con movimiento reducido. Completar reparto y robo por jugador.
+Completar el feedback de reparto y robo. Revisar `apps/web/src/animations/presentation.ts`, `travel.ts`, `components/game/Turn.tsx` y `lib/animation-prefs.ts`. Distinguir al destinatario por forma y color, prolongar el tiempo de lectura sin alterar el ritmo del Worker y proteger la carta robada. Validar observador y participantes, también con movimiento reducido.
