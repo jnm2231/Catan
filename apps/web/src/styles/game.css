@@ -46,11 +46,6 @@
   inset: calc(var(--mobile-top) + var(--header) + 7px) var(--frame-side)
     calc(var(--mobile-bottom) + var(--dock) + 7px);
 }
-/* Keep the controls legible even when the island has been dragged beneath them. */
-.board-stage[data-panned] .board-fit {
-  z-index: 1;
-  box-shadow: 0 0 0 100vmax #0c353beb;
-}
 .board-svg {
   position: relative;
   display: block;

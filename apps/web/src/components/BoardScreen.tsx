@@ -175,7 +175,7 @@ export function BoardScreen({ room, view, leave }: {
       </ConfirmDialog>}
       {panel === "history" && <ActionLogDrawer view={view} close={close}/>}
       {panel === "info" && <BoardDetails board={board} island={island} selection={selection}
-        roomCode={room.roomCode} target={view.victoryPointsToWin} close={close}/>}
+        roomCode={room.roomCode} target={view.victoryPointsToWin} close={() => { select(null); close(); }}/>}
       {panel === "preview" && preview && <PreviewTools view={view} disabled={disabled} close={close}
         send={(action) => { build("none"); send(action); }}/>}
       {profile && <PlayerDetails player={profile} room={room} view={view} close={close}

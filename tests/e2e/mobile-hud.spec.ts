@@ -49,7 +49,7 @@ async function checkDiceFrame(page: Page) {
 
 async function checkLeftPan(page: Page) {
   const svg = page.locator(".board-svg");
-  const world = svg.locator(":scope > g").first();
+  const world = svg.locator("[data-island]");
   const before = await world.getAttribute("transform");
   const stage = page.getByTestId("hex-board-stage");
   const zoomBefore = Number(await stage.getAttribute("data-zoom-percent"));
@@ -62,7 +62,8 @@ async function checkLeftPan(page: Page) {
   });
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect.poll(async () => Number(await stage.getAttribute("data-zoom-percent"))).toBeGreaterThan(zoomBefore);
-  await expect(page.locator(".board-fit")).not.toHaveCSS("box-shadow", "none");
+  await expect(page.locator(".board-fit")).toHaveCSS("box-shadow", "none");
+  await expect(svg.locator("[data-island]")).toHaveCount(1);
   const afterPinch = await world.getAttribute("transform");
   await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 270, y: 128 }] });
   await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 135, y: 128 }] });
@@ -72,14 +73,14 @@ async function checkLeftPan(page: Page) {
   expect(panX(await world.getAttribute("transform"))).toBeLessThan(panX(afterPinch));
   await expect(svg).toHaveCSS("padding-left", "0px");
   await expect(svg).toHaveCSS("padding-right", "0px");
-  // A position inside the old clipped strip and between the player cards.
+  // A drag between cards still reaches the SVG, without any zoomed tiles under the controls.
   expect(await svg.evaluate((element) => {
     const [first, second] = document.querySelectorAll(".player-strip-card");
     if (!first || !second) return false;
     const a = first.getBoundingClientRect();
     const b = second.getBoundingClientRect();
     const y = (a.bottom + b.top) / 2;
-    return document.elementFromPoint(a.left + a.width / 2, y)?.closest("svg") === element;
+    return document.elementFromPoint(a.left + a.width / 2, y) === element;
   })).toBe(true);
   await capture(page, "01-tablero-paneo-800x260");
   await client.detach();
@@ -175,7 +176,7 @@ test("keeps the live mobile game usable across touch, rotation and desktop", asy
     await capture(host.page, "setup-portrait");
     await capture(guest.page, "setup-landscape");
     if (browserName === "chromium") {
-      const world = host.page.locator(".board-svg > g").first();
+      const world = host.page.locator(".board-svg [data-island]");
       const initial = await world.getAttribute("transform");
       const svg = (await host.page.locator(".board-svg").boundingBox())!;
       const client = await host.page.context().newCDPSession(host.page);

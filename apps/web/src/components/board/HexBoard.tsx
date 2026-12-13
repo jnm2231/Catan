@@ -1,6 +1,7 @@
 import {
   memo,
   useEffect,
+  useId,
   useMemo,
   useRef,
   type RefObject,
@@ -253,6 +254,7 @@ export const HexBoard = memo(function HexBoard({
 }: HexBoardProps) {
   const boardKey = `${board.layoutId}:${board.seed}:${board.generationMode}`;
   const { land: landHexes, topology: landTopology, centers: hexCenterById, vertices: vertexPositions } = island;
+  const frameId = useId();
   const camera = useBoardCamera(boardKey, island, onRegisterBridge);
   const recenterTouch = useRef<{ id: number; x: number; y: number } | null>(null);
   const robberGroupRef = useRef<SVGGElement | null>(null);
@@ -347,6 +349,7 @@ export const HexBoard = memo(function HexBoard({
         ref={camera.svg}
         className="board-svg"
         {...camera.gestures}
+        onFocusCapture={(event) => camera.reveal(event.target)}
         onKeyDown={(event) => {
           if (event.key === "+" || event.key === "=") camera.zoom(1.2);
           if (event.key === "-") camera.zoom(1 / 1.2);
@@ -354,31 +357,39 @@ export const HexBoard = memo(function HexBoard({
         }}
         onClickCapture={(event) => {
           if (camera.moved.current && event.detail > 0) event.stopPropagation();
+          else if (selection && event.target === event.currentTarget) onSelect(null);
         }}
         role="group"
         aria-label="Tablero hexagonal de Hexia"
       >
-        <g ref={camera.world}>
-          <IslandArt island={island} compact={mobileHud} />
-          <TokensLayer
-            compact={mobileHud}
-            landHexes={landHexes}
-            hexCenterById={hexCenterById}
-            activeRobberHexId={activeRobberHexId}
-            highlightedNumber={highlightedNumber}
-            robberGroupRef={robberGroupRef}
-            activeRobberCenter={activeRobberCenter}
-          />
-          <PiecesLayer
-            edgePieces={gameView?.edgePieces}
-            vertexPieces={gameView?.vertexPieces}
-            edgeToVertices={landTopology.edgeToVertices}
-            vertexPositions={vertexPositions}
-            playerColorById={playerColorById}
-            placedPieces={placedPieces}
-          />
-          <BoardTargets island={island} color={viewerColorHex} selection={selection} onSelect={onSelect}
-            targets={targets} aimed={aimed} choose={choose}/>
+        <defs>
+          <clipPath id={frameId}>
+            <rect ref={camera.clip}/>
+          </clipPath>
+        </defs>
+        <g clipPath={`url(#${frameId})`}>
+          <g data-island="" ref={camera.world}>
+            <IslandArt island={island} compact={mobileHud} />
+            <TokensLayer
+              compact={mobileHud}
+              landHexes={landHexes}
+              hexCenterById={hexCenterById}
+              activeRobberHexId={activeRobberHexId}
+              highlightedNumber={highlightedNumber}
+              robberGroupRef={robberGroupRef}
+              activeRobberCenter={activeRobberCenter}
+            />
+            <PiecesLayer
+              edgePieces={gameView?.edgePieces}
+              vertexPieces={gameView?.vertexPieces}
+              edgeToVertices={landTopology.edgeToVertices}
+              vertexPositions={vertexPositions}
+              playerColorById={playerColorById}
+              placedPieces={placedPieces}
+            />
+            <BoardTargets island={island} color={viewerColorHex} selection={selection} onSelect={onSelect}
+              targets={targets} aimed={aimed} choose={choose}/>
+          </g>
         </g>
       </svg>
       {mobileHud && (

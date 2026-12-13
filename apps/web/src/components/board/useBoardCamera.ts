@@ -33,6 +33,7 @@ export function useBoardCamera(
   const stage = useRef<HTMLDivElement>(null);
   const fit = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
+  const clip = useRef<SVGRectElement>(null);
   const world = useRef<SVGGElement>(null);
   const camera = useRef(HOME);
   const frame = useRef(0);
@@ -50,6 +51,13 @@ export function useBoardCamera(
       if (scale <= 0) return;
       const x = bounds.left + bounds.width / 2;
       const y = bounds.top + bounds.height / 2;
+      // Only clip the island. The sea stays continuous behind the controls,
+      // and the full SVG remains a gesture surface outside the visible coast.
+      const rect = clip.current!;
+      rect.setAttribute("x", String(-bounds.width / (2 * scale)));
+      rect.setAttribute("y", String(-bounds.height / (2 * scale)));
+      rect.setAttribute("width", String(bounds.width / scale));
+      rect.setAttribute("height", String(bounds.height / scale));
       viewport.current = { x, y, units: 1 / scale };
       node.setAttribute("viewBox", [
         (area.left - x) / scale, (area.top - y) / scale, area.width / scale, area.height / scale,
@@ -129,6 +137,22 @@ export function useBoardCamera(
     return () => node.removeEventListener("wheel", wheel);
   }, [setCamera]);
 
+  // Arrow keys may focus a legal position beyond the visible coast after zoom.
+  // Shift only the distance needed to show the focus ring. Never follow a tap.
+  function reveal(target: EventTarget | null) {
+    if (pointers.current.size || !(target instanceof SVGCircleElement) ||
+      !target.matches("[data-play-target]:focus-visible")) return;
+    const rect = clip.current!;
+    const { x, y, scale } = camera.current;
+    const offset = (center: number, span: number) => {
+      const room = Math.max(0, span / 2 - (target.r.baseVal.value + 3) * scale);
+      return Math.max(-room, Math.min(room, center)) - center;
+    };
+    const dx = offset((target.cx.baseVal.value - centerX) * scale + x, rect.width.baseVal.value);
+    const dy = offset((target.cy.baseVal.value - centerY) * scale + y, rect.height.baseVal.value);
+    if (dx || dy) setCamera({ x: x + dx, y: y + dy, scale });
+  }
+
   function pointerDown(event: PointerEvent<SVGSVGElement>) {
     if (event.button !== 0) return;
     const active = pointers.current;
@@ -165,8 +189,12 @@ export function useBoardCamera(
   }
 
   return {
-    stage, fit, world, svg, moved, recenter,
-    zoom: (factor: number) => setCamera(zoomAt(camera.current, HOME, factor)),
+    stage, fit, clip, world, svg, moved, recenter,
+    reveal,
+    zoom: (factor: number) => {
+      setCamera(zoomAt(camera.current, HOME, factor));
+      reveal(document.activeElement);
+    },
     gestures: {
       onPointerDown: pointerDown, onPointerMove: pointerMove,
       onPointerUp: pointerEnd, onPointerCancel: pointerEnd, onLostPointerCapture: pointerEnd,

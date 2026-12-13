@@ -38,6 +38,8 @@ test.describe("Hito 4 — Motor geométrico y tablero interactivo", () => {
       );
 
       // 2. Iniciar tablero estándar 3-4 jugadores
+      await pageHost.getByLabel("Orden inicial aleatorio").uncheck();
+      await expect(pageGuest.getByLabel("Orden inicial aleatorio")).not.toBeChecked();
       await pageHost.getByTestId("start-game-btn").click();
 
       for (const page of [pageHost, pageGuest]) {
@@ -85,30 +87,32 @@ test.describe("Hito 4 — Motor geométrico y tablero interactivo", () => {
         await expect(page.locator("[data-edge-id]")).toHaveCount(72);
       }
 
-      // 3. Selección de vértices y aristas canónicas
-      await pageHost
+      // 3. Bruno puede inspeccionar posiciones mientras Alicia construye.
+      await pageGuest
         .locator('[data-vertex-id="V:0,0:N"]')
-        .click({ force: true });
-      await pageHost.getByTestId("info-toggle-btn").click();
-      await expect(pageHost.getByTestId("selection-inspector")).toContainText(
+        .click();
+      await pageGuest.getByTestId("info-toggle-btn").click();
+      await expect(pageGuest.getByTestId("selection-inspector")).toContainText(
         "Vértice ·",
       );
-      await expect(pageHost.getByTestId("selection-inspector")).toContainText(
+      await expect(pageGuest.getByTestId("selection-inspector")).toContainText(
         "V:0,0:N",
       );
-      await pageHost.keyboard.press("Escape");
+      await pageGuest.keyboard.press("Escape");
 
-      await pageHost
+      await pageGuest
         .locator('[data-edge-id="E:0,0:NE"]')
-        .click({ force: true });
-      await pageHost.getByTestId("info-toggle-btn").click();
-      await expect(pageHost.getByTestId("selection-inspector")).toContainText(
+        .click();
+      await pageGuest.getByTestId("info-toggle-btn").click();
+      await expect(pageGuest.getByTestId("selection-inspector")).toContainText(
         "Arista ·",
       );
-      await expect(pageHost.getByTestId("selection-inspector")).toContainText(
+      await expect(pageGuest.getByTestId("selection-inspector")).toContainText(
         "E:0,0:NE",
       );
-      await pageHost.keyboard.press("Escape");
+      await pageGuest.keyboard.press("Escape");
+      await expect(pageGuest.getByTestId("info-toggle-btn")).toHaveAttribute("data-selected", "false");
+      await expect(pageGuest.locator("[data-inspection]")).toHaveCount(0);
 
       // 4. Controles de zoom con rueda y recentrado con doble clic
       const boardStage = pageHost.getByTestId("hex-board-stage");
@@ -123,6 +127,7 @@ test.describe("Hito 4 — Motor geométrico y tablero interactivo", () => {
         "data-zoom-percent",
         initialZoom ?? "",
       );
+      await expect(pageHost.locator(".board-fit")).toHaveCSS("box-shadow", "none");
       await pageHost.mouse.dblclick(targetX, targetY);
       await expect(boardStage).toHaveAttribute(
         "data-zoom-percent",

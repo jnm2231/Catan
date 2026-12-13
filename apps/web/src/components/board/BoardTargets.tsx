@@ -102,8 +102,8 @@ export const BoardTargets = memo(function BoardTargets({ island, color, targets,
     const edge = "edgeId" in action;
     const robber = "hexId" in action;
     function select(preview: boolean) {
-      if ("edgeId" in action) onSelect({ kind: "edge", id: action.edgeId });
-      if ("vertexId" in action) onSelect({ kind: "vertex", id: action.vertexId });
+      // A placement or its touch preview is never a request to inspect that site.
+      onSelect(null);
       choose(id, preview);
     }
     return (
@@ -138,7 +138,7 @@ export const BoardTargets = memo(function BoardTargets({ island, color, targets,
     <InspectionLayer island={island} targets={targets} onSelect={onSelect}/>
     {selection && !targets.size && (() => {
       const point = selection.kind === "edge" ? middle(island, selection.id) : island.vertices.get(selection.id);
-      return point && <circle cx={point.x} cy={point.y} r="16" stroke="#ffdb83" strokeWidth="2.8"
+      return point && <circle data-inspection={selection.id} cx={point.x} cy={point.y} r="16" stroke="#ffdb83" strokeWidth="2.8"
         fill="none" pointerEvents="none"/>;
     })()}
     <g data-layer="destinations">

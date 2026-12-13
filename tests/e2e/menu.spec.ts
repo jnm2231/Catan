@@ -69,16 +69,93 @@ test("keeps lobby controls reachable across rotations and guards a solo start", 
     const first = page.locator('[data-legal-vertex="true"]').first();
     const initial = await first.getAttribute("data-vertex-id");
     await first.focus();
+    for (let step = 0; step < 5; step++) await page.keyboard.press("+");
+    await expect.poll(() => first.evaluate((node) => {
+      const frame = document.querySelector(".board-fit")!.getBoundingClientRect();
+      const ring = node.getBoundingClientRect();
+      return ring.top >= frame.top && ring.bottom <= frame.bottom &&
+        ring.left >= frame.left && ring.right <= frame.right;
+    })).toBe(true);
     await page.keyboard.press("ArrowRight");
     const chosen = page.locator('[data-legal-vertex="true"]:focus');
     await expect(chosen).toHaveCount(1);
     const id = await chosen.getAttribute("data-vertex-id");
     expect(id).not.toBe(initial);
+    await expect.poll(() => chosen.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === node;
+    })).toBe(true);
+    await page.keyboard.press("Home");
     await page.keyboard.press("Enter");
     await expect(page.locator(`[data-piece-settlement="${id}"]`)).toHaveCount(1);
     await page.locator('[data-legal-edge="true"]').first().focus();
     await page.keyboard.press("Space");
     await expect(page.locator("[data-piece-road]")).toHaveCount(1);
+    await page.locator("[data-legal-vertex]").first().click();
+    await page.locator("[data-legal-edge]").first().click();
+    await expect(page.getByTestId("roll-dice-btn")).toBeEnabled();
+    await expect(page.locator("[data-piece-road]")).toHaveCount(2);
+    await expect(page.locator("[data-inspection]")).toHaveCount(0);
+    await expect(page.getByTestId("info-toggle-btn")).toHaveAttribute("data-selected", "false");
+  } finally {
+    await context.close();
+  }
+});
+
+test("respects display cutouts through touch placement, fullscreen and rotation", async ({ browser, browserName }) => {
+  test.skip(browserName !== "chromium", "Requires Chromium safe area emulation");
+  const context = await browser.newContext({ hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  const vertical = { width: 390, height: 844, top: 47, bottom: 34, left: 0, right: 0 };
+  const horizontal = { width: 844, height: 390, top: 0, bottom: 21, left: 47, right: 47 };
+
+  async function check({ width, height, ...insets }: typeof vertical, selector: string) {
+    await page.setViewportSize({ width, height });
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets });
+    await expect.poll(() => page.evaluate(({ selector, top, left, bottom, right }) => {
+      const nodes = [...document.querySelectorAll(selector)];
+      if (!nodes.length) return ["missing"];
+      return nodes.filter((node) => {
+        const rect = node.getBoundingClientRect();
+        return rect.width && rect.height && (rect.left < left - 1 || rect.top < top - 1 ||
+          rect.right > innerWidth - right + 1 || rect.bottom > innerHeight - bottom + 1);
+      }).map((node) => node.getAttribute("data-testid") ?? node.tagName);
+    }, { selector, ...insets })).toEqual([]);
+  }
+
+  try {
+    await page.goto("/");
+    await page.getByLabel("Tu nombre en la partida").fill("Alicia");
+    await check(vertical, "button, input, select");
+    await page.getByRole("button", { name: "Crear nueva partida" }).tap();
+    await expect(page.getByTestId("ws-status")).toHaveText("En vivo");
+    await check(horizontal, '[data-testid="start-game-btn"], [data-testid="ready-toggle-btn"]');
+    await page.getByLabel("Ladrón amigable").scrollIntoViewIfNeeded();
+    await expect(page.getByLabel("Ladrón amigable")).toBeInViewport({ ratio: 1 });
+    await page.getByTestId("start-game-btn").tap();
+    await page.getByTestId("confirm-action").tap();
+    const controls = ".board-page button, [data-port-id] rect, .game-players, .game-turn-readout";
+    const place = page.locator("[data-legal-vertex]").first();
+    await expect(place).toBeVisible();
+    await check(vertical, controls);
+    await place.tap();
+    await expect(page.getByTestId("confirm-placement")).toBeVisible();
+    await check(horizontal, controls);
+    await page.getByTestId("confirm-placement").tap();
+    await expect(page.locator("[data-piece-settlement]")).toHaveCount(1);
+    await expect(page.getByTestId("info-toggle-btn")).toHaveAttribute("data-selected", "false");
+    await page.getByTestId("settings-toggle-btn").tap();
+    await check(vertical, "dialog[open]");
+    if (await page.evaluate(() => document.fullscreenEnabled)) {
+      await page.getByRole("button", { name: "Pantalla completa", exact: true }).tap();
+      await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+      await page.getByRole("button", { name: "Salir de pantalla completa" }).tap();
+      await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+    }
+    await page.keyboard.press("Escape");
+    await page.getByTestId("open-build-btn").tap();
+    await check(horizontal, "dialog[open]");
   } finally {
     await context.close();
   }
