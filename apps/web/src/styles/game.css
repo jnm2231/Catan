@@ -41,6 +41,8 @@
   contain: layout style paint;
 }
 .board-fit {
+  --board-mask-bleed-top: 7px;
+  --board-mask-bleed-bottom: 7px;
   position: absolute;
   pointer-events: none;
   inset: calc(var(--mobile-top) + var(--header) + 7px) var(--frame-side)
@@ -54,6 +56,12 @@
   touch-action: none;
   user-select: none;
   cursor: grab;
+  -webkit-mask-image: var(--board-soft-mask, none);
+  mask-image: var(--board-soft-mask, none);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
 }
 .board-svg:active { cursor: grabbing; }
 .board-drop-overlay, .reconnect-notice {

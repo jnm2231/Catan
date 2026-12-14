@@ -13,6 +13,8 @@
   --frame-side: max(var(--mobile-left), var(--mobile-right));
 }
 .is-mobile-hud .board-fit {
+  --board-mask-bleed-top: 3px;
+  --board-mask-bleed-bottom: 0px;
   inset: calc(var(--mobile-top) + var(--header) + var(--roster) + 3px)
     max(0px, calc(var(--mobile-right) - var(--edge)))
     calc(var(--mobile-bottom) + var(--dock) + var(--turn))
@@ -234,6 +236,8 @@
     --turn: calc(100dvh - var(--header) - var(--commands) - var(--mobile-top) - var(--mobile-bottom));
   }
   .is-mobile-hud .board-fit {
+    --board-mask-bleed-top: 24px;
+    --board-mask-bleed-bottom: 24px;
     inset: var(--mobile-top) calc(var(--mobile-right) + var(--side) + 2px)
       var(--mobile-bottom) calc(var(--mobile-left) + var(--side) + 2px);
   }

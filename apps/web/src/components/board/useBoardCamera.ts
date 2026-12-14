@@ -4,6 +4,7 @@ import type { Point2D } from "../../lib/hex-projection.js";
 import {
   endMotion, operationEnd, operationStart, startMotion, traceCamera, traceWheel,
 } from "../../diagnostics/performance-trace.js";
+import { buildBoardSoftClipMask } from "../../lib/board-mask.js";
 import type { Island } from "../../lib/island-projection.js";
 
 interface Camera extends Point2D {
@@ -53,7 +54,7 @@ export function useBoardCamera(
   const frame = useRef(0);
   const pointers = useRef(new Map<number, Point2D>());
   const moved = useRef(false);
-  const viewport = useRef({ x: 0, y: 0, units: 1 });
+  const viewport = useRef({ x: 0, y: 0, units: 1, frameWidth: 0, frameHeight: 0 });
 
   useLayoutEffect(() => {
     const node = svg.current!;
@@ -66,14 +67,33 @@ export function useBoardCamera(
       if (scale <= 0) return;
       const x = bounds.left + bounds.width / 2;
       const y = bounds.top + bounds.height / 2;
+      const frameWidth = bounds.width / scale;
+      const frameHeight = bounds.height / scale;
+      const fitStyle = getComputedStyle(windowOnMap);
+      const topBleed = Number.parseFloat(fitStyle.getPropertyValue("--board-mask-bleed-top")) || 0;
+      const bottomBleed = Number.parseFloat(fitStyle.getPropertyValue("--board-mask-bleed-bottom")) || 0;
+      const mask = buildBoardSoftClipMask({
+        areaHeight: area.height,
+        topEdge: bounds.top - area.top,
+        bottomEdge: bounds.bottom - area.top,
+        topBleed,
+        bottomBleed,
+      });
       // Only clip the island. The sea stays continuous behind the controls,
       // and the full SVG remains a gesture surface outside the visible coast.
       const rect = clip.current!;
-      rect.setAttribute("x", String(-bounds.width / (2 * scale)));
-      rect.setAttribute("y", String(-bounds.height / (2 * scale)));
-      rect.setAttribute("width", String(bounds.width / scale));
-      rect.setAttribute("height", String(bounds.height / scale));
-      viewport.current = { x, y, units: 1 / scale };
+      const clipTopBleed = mask?.topBleed ?? 0;
+      const clipBottomBleed = mask?.bottomBleed ?? 0;
+      rect.setAttribute("x", String(-frameWidth / 2));
+      rect.setAttribute("y", String(-(bounds.height / 2 + clipTopBleed) / scale));
+      rect.setAttribute("width", String(frameWidth));
+      rect.setAttribute("height", String((bounds.height + clipTopBleed + clipBottomBleed) / scale));
+      if (mask) {
+        node.style.setProperty("--board-soft-mask", mask.maskImage);
+      } else {
+        node.style.removeProperty("--board-soft-mask");
+      }
+      viewport.current = { x, y, units: 1 / scale, frameWidth, frameHeight };
       node.setAttribute("viewBox", [
         (area.left - x) / scale, (area.top - y) / scale, area.width / scale, area.height / scale,
       ].join(" "));
@@ -178,14 +198,14 @@ export function useBoardCamera(
   function reveal(target: EventTarget | null) {
     if (pointers.current.size || !(target instanceof SVGCircleElement) ||
       !target.matches("[data-play-target]:focus-visible")) return;
-    const rect = clip.current!;
+    const { frameWidth, frameHeight } = viewport.current;
     const { x, y, scale } = camera.current;
     const offset = (center: number, span: number) => {
       const room = Math.max(0, span / 2 - (target.r.baseVal.value + 3) * scale);
       return Math.max(-room, Math.min(room, center)) - center;
     };
-    const dx = offset((target.cx.baseVal.value - centerX) * scale + x, rect.width.baseVal.value);
-    const dy = offset((target.cy.baseVal.value - centerY) * scale + y, rect.height.baseVal.value);
+    const dx = offset((target.cx.baseVal.value - centerX) * scale + x, frameWidth);
+    const dy = offset((target.cy.baseVal.value - centerY) * scale + y, frameHeight);
     if (dx || dy) {
       if (traceEnabled) startMotion("pan", "focus");
       setCamera({ x: x + dx, y: y + dy, scale });

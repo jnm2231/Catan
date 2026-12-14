@@ -1,5 +1,21 @@
 # Hexia · Continuidad de Astra
 
+## Separación visual del tablero: soft clipping mediante gradient masking
+
+Sobre `experimental` (a partir de `23955d6`), se sustituyó el corte recto superior e inferior del tablero por un **soft clipping mediante máscara CSS de degradado vertical** (`mask-image` / `-webkit-mask-image` con `linear-gradient(to bottom, ...)` sobre `.board-svg`).
+
+- **Arquitectura y alcance**:
+  - Nuevo cálculo puro y probado en `apps/web/src/lib/board-mask.ts` (`board-mask.test.ts`), integrado exclusivamente en `measure()` de `apps/web/src/components/board/useBoardCamera.ts` (solo al montar o redimensionar el viewport, nunca por fotograma durante pan o zoom).
+  - La máscara permanece fija en coordenadas de pantalla, revela directamente el fondo oceánico `<Sea compass />` (olas, arcos cartográficos y rosa de los vientos) y conserva intactos el comportamiento de pan/zoom, `reveal()` con teclado, la superficie de gestos y el aspecto del HUD.
+  - Los márgenes de transición vertical (`--board-mask-bleed-top` / `--board-mask-bleed-bottom`) se adaptan en `apps/web/src/styles/game.css` y `apps/web/src/styles/mobile-game.css` para escritorio, móvil vertical y móvil horizontal, manteniendo los puertos y losetas nítidos en escala `1:1`.
+- **Validación visual y regresiones**:
+  - Inspección visual en Chromium a `1366 × 768` (escritorio), `390 × 844` (móvil vertical) y `800 × 360` (móvil horizontal) en vista inicial y desplazando el tablero ampliado contra los límites superior e inferior.
+  - Pasaron `pnpm test` (159 pruebas en 43 archivos, incluidas 5 unitarias de `board-mask.test.ts`), `pnpm typecheck`, `pnpm lint`, `pnpm build` (cliente + Worker en seco) y 11 escenarios E2E de regresión (`hito4-board`, `hito5-setup`, `hud-layout` 3/6 plazas, `menu` y `mobile-hud`; 1 exclusivo de preview omitido).
+- **Impacto en rendimiento (Traza de rendimiento integrada, `schemaVersion 1`)**:
+  - Comparativa en Chromium local durante ciclos continuos de arrastre y rueda de zoom sobre los bordes superior e inferior (272 escrituras `camera-transform`, `0` recálculos `viewport-fit` durante el gesto, `0` commits de React en el tablero):
+    - **Escritorio (`1366 × 768`)**: línea base sin máscara `60,00 Hz` (media `16,67 ms`, P95 `16,7 ms`, P99 `16,8 ms`, máx. `16,8 ms`, `0` fotogramas perdidos, `camera-transform` media `0,019 ms`) vs. soft clipping `60,00 Hz` (media `16,67 ms`, P95 `16,8 ms`, P99 `16,8 ms`, máx. `16,8 ms`, `0` fotogramas perdidos, `camera-transform` media `0,018 ms`).
+    - **Móvil vertical (`390 × 844`)**: soft clipping `60,00 Hz` (media `16,67 ms`, P95 `16,7 ms`, P99 `16,8 ms`, máx. `16,8 ms`, `0` fotogramas perdidos, `camera-transform` media `0,019 ms`), sin degradación frente a la línea base (`58,31 Hz`, P95 `16,8 ms`, con un pico aislado previo de `199,9 ms` / 11 fotogramas perdidos).
+
 ## Recuperación de partida con carga diferida
 
 La candidata de `experimental` parte de `015dd2070244d2254c00a4eccd3ca9886432b3b4`. Reconstruye el arreglo a partir del relevo de carga diferida. Al volver al inicio y retomar una partida, el cliente espera la descarga original del tablero y sus estilos. Si falla, ofrece recargar en la misma sala y mantiene el botón de inicio en su sitio.
@@ -107,6 +123,7 @@ Abrir [127.0.0.1:8787](http://127.0.0.1:8787). El Worker sirve la compilación l
 | Hecho · estabilidad de los controles | `f5ff328`. `RoomScreen.tsx`, `RoomPlayers.tsx`, `LobbyConfigPanel.tsx`, `HomeScreen.tsx`, `game/Players.tsx`, `game/Turn.tsx`, `lib/use-layout-motion.ts` y estilos. Avisos en huecos reservados, fundido de 160 ms y desplazamientos verticales de 180 ms solo al cambiar la distribución. Se compensa el scroll del selector activo. El modo reducido y la desactivación de efectos anulan las transiciones. |
 | Hecho · reparto por loseta y robo privado | `8dfffca`. En `apps/web/src/animations/{animation-utils,presentation,travel,useAnimationManager}.ts`, `ResourceFlightAnimation.tsx`, `lib/animation-prefs.ts` y `components/game/{Turn,ResourceSummary}.tsx`. Las fichas conservan color y forma por plaza, se detienen sobre su loseta y evitan superposiciones en las esquinas. Los totales por persona se agrupan en el turno y se pueden consultar en el historial. El robo indica quién pierde y quién gana una carta, sin descubrirla a terceros. Se mantiene el ritmo del Worker. |
 | Hecho · candidata para amigos | `8dfffca` y documentación en `96dcb23`. Feedback original en `c2de387`. Pasan 147 unitarias y los 27 escenarios de navegador entre ambas configuraciones. |
+| Hecho · soft clipping del tablero | Máscara CSS de degradado vertical en `apps/web/src/lib/board-mask.ts`, `useBoardCamera.ts`, `styles/game.css` y `styles/mobile-game.css`. Validado en escritorio, móvil vertical y móvil horizontal con trazas de rendimiento a `60,00 Hz` y `0` jank. |
 | En curso · fase 7 | Comprobar la preview de la candidata, medir carga, red, memoria y tiempos de fotograma, comparar y corregir. |
 | Pendiente · fase 8 | Inspección visual final, pruebas de recuperación y de todas las plazas. Repetir la regresión tras cambios. |
 | Pendiente · fase 9 | Completar el informe en español con pruebas, licencias, capturas comparativas y mediciones. Actualizar README, arquitectura, protocolo, pruebas, hoja de ruta, registro de cambios y este archivo. Entregar el paquete actualizado fuera del repositorio. |
