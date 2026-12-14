@@ -43,6 +43,9 @@
 .board-fit {
   --board-mask-bleed-top: 7px;
   --board-mask-bleed-bottom: 7px;
+  --board-mask-bleed-left: 8px;
+  --board-mask-bleed-right: 8px;
+  --board-mask-x: 1;
   position: absolute;
   pointer-events: none;
   inset: calc(var(--mobile-top) + var(--header) + 7px) var(--frame-side)
@@ -58,6 +61,8 @@
   cursor: grab;
   -webkit-mask-image: var(--board-soft-mask, none);
   mask-image: var(--board-soft-mask, none);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
   -webkit-mask-size: 100% 100%;

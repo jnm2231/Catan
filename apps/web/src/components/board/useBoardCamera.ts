@@ -72,21 +72,32 @@ export function useBoardCamera(
       const fitStyle = getComputedStyle(windowOnMap);
       const topBleed = Number.parseFloat(fitStyle.getPropertyValue("--board-mask-bleed-top")) || 0;
       const bottomBleed = Number.parseFloat(fitStyle.getPropertyValue("--board-mask-bleed-bottom")) || 0;
+      const leftBleed = Number.parseFloat(fitStyle.getPropertyValue("--board-mask-bleed-left")) || 0;
+      const rightBleed = Number.parseFloat(fitStyle.getPropertyValue("--board-mask-bleed-right")) || 0;
+      const fadeHorizontal = fitStyle.getPropertyValue("--board-mask-x").trim() === "1";
       const mask = buildBoardSoftClipMask({
+        areaWidth: area.width,
         areaHeight: area.height,
+        leftEdge: bounds.left - area.left,
+        rightEdge: bounds.right - area.left,
         topEdge: bounds.top - area.top,
         bottomEdge: bounds.bottom - area.top,
+        leftBleed,
+        rightBleed,
         topBleed,
         bottomBleed,
+        fadeHorizontal,
       });
       // Only clip the island. The sea stays continuous behind the controls,
       // and the full SVG remains a gesture surface outside the visible coast.
       const rect = clip.current!;
+      const clipLeftBleed = mask?.leftBleed ?? 0;
+      const clipRightBleed = mask?.rightBleed ?? 0;
       const clipTopBleed = mask?.topBleed ?? 0;
       const clipBottomBleed = mask?.bottomBleed ?? 0;
-      rect.setAttribute("x", String(-frameWidth / 2));
+      rect.setAttribute("x", String(-(bounds.width / 2 + clipLeftBleed) / scale));
       rect.setAttribute("y", String(-(bounds.height / 2 + clipTopBleed) / scale));
-      rect.setAttribute("width", String(frameWidth));
+      rect.setAttribute("width", String((bounds.width + clipLeftBleed + clipRightBleed) / scale));
       rect.setAttribute("height", String((bounds.height + clipTopBleed + clipBottomBleed) / scale));
       if (mask) {
         node.style.setProperty("--board-soft-mask", mask.maskImage);

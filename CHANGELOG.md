@@ -9,7 +9,7 @@ Todos los cambios relevantes del proyecto se documentan en este archivo siguiend
 - El tablero móvil se renderiza por debajo de las fichas al acercar o arrastrar. Banco y comercio mantienen sus acciones a la vista en pantallas bajas. El marco de los dados admite totales de dos dígitos y el botón principal alterna entre tirar y terminar el turno.
 
 ### Added
-- Soft clipping vertical del tablero mediante máscara CSS de degradado (`linear-gradient`) fija a pantalla en escritorio, móvil vertical y móvil horizontal, revelando el fondo oceánico original sin impacto medible en FPS ni frame pacing.
+- Soft clipping del tablero mediante máscaras CSS de degradado (`linear-gradient`) fijas a pantalla en los cuatro bordes en escritorio y móvil horizontal (y eje vertical en móvil vertical), revelando el fondo oceánico original sin impacto medible en FPS ni frame pacing.
 - Grabador de trazas de rendimiento en las herramientas experimentales, con captura temporal o manual, cronología de cámara y partida, y descarga privada en JSON.
 - Hasta cuatro bots autónomos en los lobbies experimentales. El anfitrión ajusta la cantidad antes de empezar y el servidor ejecuta sus acciones por el motor con el mismo estado y eventos de una partida humana.
 - Interfaz táctil de partida adaptada a vertical y horizontal, con gestos y recentrado del tablero, recursos y costes a la vista, tirada sobre los dados y paneles temporales para el comercio y la mano privada.
