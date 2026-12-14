@@ -1,5 +1,17 @@
 # Hexia · Continuidad de Astra
 
+## Recuperación de partida con carga diferida
+
+La candidata de `experimental` parte de `015dd2070244d2254c00a4eccd3ca9886432b3b4`. Reconstruye el arreglo a partir del relevo de carga diferida. Al volver al inicio y retomar una partida, el cliente espera la descarga original del tablero y sus estilos. Si falla, ofrece recargar en la misma sala y mantiene el botón de inicio en su sitio.
+
+Se conservan las optimizaciones del relevo para compartir el cálculo público por revisión, enviar una sola copia del tablero a clientes que lo solicitan y reutilizar la geometría entre vistas. Los clientes anteriores siguen recibiendo la copia de compatibilidad. Para reproducir la recuperación y verificar ambos formatos, compilar con `pnpm build` y ejecutar `pnpm test:e2e menu.spec.ts authoritative-room.spec.ts` con el Worker local.
+
+La prueba de usuario consiste en abrir el enlace de la sala en el mismo navegador del móvil, volver al inicio durante la carga y pulsar el acceso para retomar la partida. La recarga recupera la misma plaza si el navegador guardó la sesión.
+
+El 14 de diciembre pasaron lint, tipado del proyecto y de E2E, compilación en seco del Worker, 152 pruebas unitarias y 28 escenarios E2E en Chromium 158. Se verificaron la recuperación con CSS pendiente, la compatibilidad de formatos y la reconexión con el Worker local. No se repitieron las dos partidas largas ni se probó en un teléfono físico.
+
+## Registro del 13 de diciembre
+
 Actualizado el 13 de diciembre de 2026. **Candidata apta para probar con amigos en experimental.** Verificadas las dos partidas largas, la privacidad del robo y la respuesta con movimiento reducido. La v1.0 sigue pendiente.
 
 ## Identificar el punto de partida

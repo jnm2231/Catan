@@ -53,7 +53,11 @@
   position: relative;
   height: 100%;
   display: grid;
+  grid-template-rows: minmax(3lh, auto) minmax(44px, auto) auto;
   place-content: center;
   text-align: center;
 }
 .game-loading > :not(.sea) { position: relative; }
+.game-loading > p { align-self: center; margin: 0; }
+.game-loading > [role="status"] { grid-row: span 2; }
+.game-loading > button { justify-self: center; }

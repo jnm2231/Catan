@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { watchRoom } from "./watch-room.js";
 
 test("keeps menu actions, code entry and accessible settings usable after rotations", async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, isMobile: true });
@@ -34,6 +35,71 @@ test("keeps menu actions, code entry and accessible settings usable after rotati
     await context.close();
   }
 });
+
+test("loads the board after the menu and restores the same seat if its download fails", async ({ page }) => {
+  await checkBoardRecovery(page, "js");
+});
+
+test("waits for board styles when resuming from home during a slow download", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkBoardRecovery(page, "css");
+});
+
+async function checkBoardRecovery(page: Page, asset: "js" | "css") {
+  const seen = await watchRoom(page);
+  let requests = 0;
+  let unblock!: () => void;
+  const withheld = new Promise<void>((resolve) => { unblock = resolve; });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // Delay one actual Vite module, leaving the Worker, lobby and WebSocket live.
+  const assetPattern = asset === "js"
+    ? /\/(?:assets\/BoardScreen-[\w-]+\.js|src\/components\/BoardScreen\.tsx)(?:\?|$)/
+    : /\/(?:assets\/BoardScreen-[\w-]+\.css|src\/styles\/board\.css)(?:\?|$)/;
+  await page.route(assetPattern, async (route) => {
+    requests++;
+    await withheld;
+    await route.abort("connectionfailed");
+  }, { times: 1 });
+  try {
+    await page.goto("/");
+    await page.getByLabel("Tu nombre en la partida").fill("Mar");
+    expect(requests).toBe(0);
+    await page.getByRole("button", { name: "Crear nueva partida" }).click();
+    await expect(page.getByTestId("ws-status")).toHaveText("En vivo");
+    const roomUrl = page.url();
+    await expect.poll(() => requests).toBe(1);
+    await page.getByTestId("start-game-btn").click();
+    await page.getByTestId("confirm-action").click();
+    await expect(page.getByText("Preparando el tablero…")).toBeVisible();
+    const playerId = seen.view.viewerPlayerId;
+    const home = page.getByRole("button", { name: "Volver al inicio" });
+    if (asset === "css") {
+      await home.click();
+      await page.getByTestId("resume-room").click();
+      await expect(page).toHaveURL(roomUrl);
+      await expect.poll(() => seen.welcomes).toBeGreaterThan(1);
+      await expect(page.getByText("Preparando el tablero…")).toBeVisible();
+      await expect(page.getByTestId("board-screen")).toHaveCount(0);
+    }
+    const homePosition = await home.boundingBox();
+    unblock();
+    await expect(page.getByRole("alert")).toHaveText("No se ha podido cargar el tablero.");
+    expect(await home.boundingBox()).toEqual(homePosition);
+    await page.getByRole("button", { name: "Volver a cargar" }).click();
+    await expect(page.getByTestId("board-screen")).toBeVisible();
+    await expect(page).toHaveURL(roomUrl);
+    await expect(page.getByTestId("game-player-Mar")).toBeVisible();
+    await expect(page.getByTestId("game-player-Mar")).toHaveAttribute("data-player-id", playerId);
+    const vertex = page.locator('[data-legal-vertex="true"]').first();
+    await expect(vertex).toBeInViewport();
+    await vertex.click();
+    await expect(page.locator("[data-piece-settlement]")).toHaveCount(1);
+    expect(errors).toEqual([]);
+  } finally {
+    unblock();
+  }
+}
 
 test("holds the lobby controls still while each optional note fades in", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });

@@ -47,6 +47,7 @@ describe("lobby socket lifecycle", () => {
   it("waits for WELCOME and reconnects a silent connection without accepting late frames", () => {
     const { client, socket, onStateChange, onMessage } = open();
     expect(onStateChange).toHaveBeenLastCalledWith("connecting");
+    expect(JSON.parse(socket.send.mock.calls[0]![0])).toMatchObject({ type: "HELLO", singleBoard: true });
     expect(client.send({ type: "LOBBY_START_GAME" })).toBe(false);
     socket.receive(welcome);
     expect(onStateChange).toHaveBeenLastCalledWith("connected");

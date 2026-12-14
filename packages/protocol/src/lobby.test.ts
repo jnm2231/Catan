@@ -47,6 +47,9 @@ describe("@catan/protocol lobby schemas", () => {
       sessionToken: "a".repeat(32),
     });
     expect(hello.type).toBe("HELLO");
+    expect(hello).not.toHaveProperty("singleBoard");
+    expect(ClientWsMessageSchema.parse({ ...hello, singleBoard: true })).toEqual({ ...hello, singleBoard: true });
+    expect(ClientWsMessageSchema.safeParse({ ...hello, singleBoard: "true" }).success).toBe(false);
 
     const colorMsg = ClientWsMessageSchema.parse({
       type: "LOBBY_SELECT_COLOR",

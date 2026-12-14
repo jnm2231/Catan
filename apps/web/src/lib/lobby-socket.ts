@@ -77,6 +77,7 @@ export class LobbySocketClient {
         type: "HELLO",
         protocolVersion: PROTOCOL_VERSION,
         sessionToken: this.sessionToken,
+        singleBoard: true,
       });
     });
 

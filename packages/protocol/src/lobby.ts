@@ -59,6 +59,8 @@ export const ClientWsMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("HELLO"),
     protocolVersion: z.number().int().positive(),
     sessionToken: z.string().min(16).max(128),
+    // Older clients expect room.board even when a complete gameView is present.
+    singleBoard: z.boolean().optional(),
   }),
   z.object({
     type: z.literal("LOBBY_SELECT_COLOR"),

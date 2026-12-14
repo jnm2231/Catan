@@ -7,6 +7,7 @@ import {
   countResources,
   createInitialBank,
   createInitialGameState,
+  createPlayerProjector,
   getLegalSetupPositions,
   normalizeGameState,
   projectStateForPlayer,
@@ -34,6 +35,41 @@ function setup3PlayerGame(randomTurnOrder = false, privateSeed = "private-deck")
 }
 
 describe("@catan/engine initial setup state machine", () => {
+  it("shares only public calculations within a broadcast and refreshes the next revision", () => {
+    const initial = setup3PlayerGame();
+    const thief = initial.players.p1!;
+    const state: GameState = {
+      ...initial,
+      phase: "MAIN",
+      players: {
+        ...initial.players,
+        p1: {
+          ...thief,
+          resources: { ...thief.resources, ore: 1 },
+          devCards: [{ id: "private-vp", kind: "victory_point", boughtTurn: 1 }],
+        },
+      },
+      lastSteal: { revision: 1, thiefPlayerId: "p1", victimPlayerId: "p2", resource: "ore" },
+    };
+    const project = createPlayerProjector(state);
+    const owner = project("p1");
+    const observer = project("p3");
+    expect(owner.players).toBe(observer.players);
+    expect(owner.myDevCards).toHaveLength(1);
+    expect(owner.myResources.ore).toBe(1);
+    expect(owner.lastSteal?.resource).toBe("ore");
+    expect(project("p2").lastSteal?.resource).toBe("ore");
+    expect(observer.lastSteal?.resource).toBeNull();
+    expect(observer.myResources.ore).toBe(0);
+    expect(JSON.stringify(observer)).not.toContain("private-vp");
+    expect(observer).toEqual(projectStateForPlayer(state, "p3"));
+    expect(project("p1", true)).toEqual(projectStateForPlayer(state, "p1", true));
+    const results = createPlayerProjector({ ...state, revision: 2, phase: "FINISHED" });
+    expect(results("p3").players[0]?.revealedVpCards).toBe(1);
+    expect(project("p3").players[0]?.revealedVpCards).toBe(0);
+    expect(createPlayerProjector(initial)("p1").myDevCards).toHaveLength(0);
+  });
+
   it("keeps the deck independent of a repeatable map and private to the server", () => {
     const first = setup3PlayerGame(true, "secret-a");
     const second = setup3PlayerGame(true, "secret-b");

@@ -4,6 +4,7 @@ import {
   type LegacyGameStateInput,
   applyGameAction,
   createInitialGameState,
+  createPlayerProjector,
   createSeededRng,
   generateBoard,
   normalizeGameState,
@@ -70,6 +71,7 @@ export interface Env {
 interface SocketAttachment {
   playerId: string | null;
   authenticated: boolean;
+  singleBoard?: boolean;
 }
 
 type RoomMetaRow = {
@@ -114,8 +116,16 @@ function jsonError(
   return Response.json({ error: { code, message } }, { status });
 }
 
-function sendWs(ws: WebSocket, message: ServerWsMessage): void {
+function sendWs(ws: WebSocket, message: ServerWsMessage, attachment?: SocketAttachment): void {
   try {
+    // All snapshots remain self-contained. Older sockets, including hibernating
+    // sessions, keep the original format until they opt in with a new HELLO.
+    if ((message.type === "WELCOME" || message.type === "ROOM_SNAPSHOT") &&
+        message.gameView && message.room.board &&
+        (attachment ?? (ws.deserializeAttachment() as SocketAttachment | null))?.singleBoard) {
+      ws.send(JSON.stringify({ ...message, room: { ...message.room, board: null } }));
+      return;
+    }
     ws.send(JSON.stringify(message));
   } catch {
     // Ignore sends to already-closing sockets
@@ -328,12 +338,13 @@ export class GameRoom extends DurableObject<Env> {
     gameState: GameState | null,
     playerId: string,
     isHost: boolean,
+    project = gameState && createPlayerProjector(gameState),
   ): PlayerViewDto | null {
-    if (!gameState) {
+    if (!gameState || !project) {
       return null;
     }
     const enabled = this.canUsePreviewTools(isHost);
-    const view = projectStateForPlayer(gameState, playerId, enabled) as unknown as PlayerViewDto;
+    const view = project(playerId, enabled) as unknown as PlayerViewDto;
     return enabled
       ? { ...view, previewTools: { freeBuild: gameState.previewFreeBuildPlayerId === playerId } }
       : view;
@@ -352,6 +363,7 @@ export class GameRoom extends DurableObject<Env> {
     const excludeSocket = welcomed ?? departed;
     const room = this.buildRoomInfo(meta, departed);
     const gameState = this.parseGameState(meta);
+    const project = gameState && createPlayerProjector(gameState);
 
     for (const ws of this.ctx.getWebSockets()) {
       if (excludeSocket && ws === excludeSocket) {
@@ -364,9 +376,9 @@ export class GameRoom extends DurableObject<Env> {
           ...(accepted?.playerId === att.playerId ? { acceptedActionId: accepted.actionId } : {}),
           revision: room.revision,
           room,
-          gameView: this.buildProjectedView(gameState, att.playerId, room.hostPlayerId === att.playerId),
+          gameView: this.buildProjectedView(gameState, att.playerId, room.hostPlayerId === att.playerId, project),
         };
-        sendWs(ws, message);
+        sendWs(ws, message, att);
       }
     }
   }
@@ -579,7 +591,7 @@ export class GameRoom extends DurableObject<Env> {
       const msg = parsed.data;
 
       if (msg.type === "HELLO") {
-        await this.handleWsHello(ws, msg.protocolVersion, msg.sessionToken);
+        await this.handleWsHello(ws, msg.protocolVersion, msg.sessionToken, msg.singleBoard);
         return;
       }
 
@@ -690,6 +702,7 @@ export class GameRoom extends DurableObject<Env> {
     ws: WebSocket,
     protocolVersion: number,
     sessionToken: string,
+    singleBoard = false,
   ): Promise<void> {
     if (protocolVersion !== PROTOCOL_VERSION) {
       sendWsError(
@@ -752,6 +765,7 @@ export class GameRoom extends DurableObject<Env> {
     ws.serializeAttachment({
       playerId: player.player_id,
       authenticated: true,
+      singleBoard,
     } satisfies SocketAttachment);
 
     const room = this.buildRoomInfo(meta);

@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
-import { BoardScreen } from "./components/BoardScreen.js";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DirectJoinScreen } from "./components/DirectJoinScreen.js";
 import { MenuShell } from "./components/MenuShell.js";
 import { Sea } from "./components/art/Sea.js";
@@ -20,11 +19,32 @@ function parseRoomCodeFromPath(pathname: string): string | null {
   }
 }
 
+// Fetch the table alongside room authentication. The menu never needs the
+// camera, geometry, animations, dialogs or their styles.
+function useBoardScreen(inRoom: boolean) {
+  type BoardModule = typeof import("./components/BoardScreen.js");
+  const [board, setBoard] = useState<BoardModule | "unavailable" | null>(null);
+  const boardRequest = useRef<Promise<BoardModule> | null>(null);
+  useEffect(() => {
+    if (!inRoom || board) return;
+    let active = true;
+    // A second Vite import can skip waiting for an already requested stylesheet.
+    boardRequest.current ??= import("./components/BoardScreen.js");
+    void boardRequest.current.then(
+      (module) => { if (active) setBoard(module); },
+      () => { if (active) setBoard("unavailable"); },
+    );
+    return () => { active = false; };
+  }, [inRoom, board]);
+  return board;
+}
+
 export function App() {
   const [routeCode, setRouteCode] = useState<string | null>(() =>
     parseRoomCodeFromPath(window.location.pathname),
   );
 
+  const board = useBoardScreen(Boolean(routeCode));
   const loading = useRoomStore((s) => s.loading);
   const error = useRoomStore((s) => s.error);
   const room = useRoomStore((s) => s.room);
@@ -115,10 +135,14 @@ export function App() {
         )}
         {entered && session ? (
           inGame ? (
-            gameView ? <BoardScreen key={entered.roomCode} room={entered} view={gameView} leave={navigateHome}/>
+            gameView && board && board !== "unavailable"
+              ? <board.BoardScreen key={entered.roomCode} room={entered} view={gameView} leave={navigateHome}/>
               : <div className="game-loading">
                 <Sea compass/>
-                <p role="status">Conectando con la partida…</p>
+                {board === "unavailable" ? <>
+                  <p role="alert" className="text-in">No se ha podido cargar el tablero.</p>
+                  <button type="button" className="plain-btn text-in" onClick={() => window.location.reload()}>Volver a cargar</button>
+                </> : <p role="status">{gameView ? "Preparando el tablero…" : "Conectando con la partida…"}</p>}
                 <button type="button" className="plain-btn" onClick={navigateHome}>Volver al inicio</button>
               </div>
           ) : <RoomScreen room={entered} session={session} />
