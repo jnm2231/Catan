@@ -110,16 +110,11 @@ Este comando arranca automáticamente:
 
 ## Cómo probar lo nuevo
 
-### Partidas con bots experimentales
+1. Ejecuta `pnpm build` y `pnpm --filter @catan/worker dev --var APP_ENV:preview`. Abre [Hexia local](http://127.0.0.1:8787), crea una sala e inicia una partida como anfitrión. Puedes añadir tres bots para probar sin invitados.
+2. Abre **Herramientas de prueba → Traza de rendimiento**. Elige 30, 60 o 120 segundos, o **Manual**, y pulsa **Iniciar grabación**.
+3. Cierra el diálogo y juega, arrastra o acerca el tablero. Reabre **Herramientas de prueba**, detén la grabación si sigue activa y pulsa **Descargar JSON**.
 
-1. Abre el [preview de Hexia](https://experimental-hexia-catan.juannicolasmiro.workers.dev/) y crea una sala de cuatro plazas. En local, ejecuta `pnpm build` y `pnpm --filter @catan/worker dev --var APP_ENV:preview`, y abre [http://127.0.0.1:8787](http://127.0.0.1:8787).
-2. En **Bots de Hexia**, selecciona **3** para jugar sin invitados. Puedes reducir la cantidad a **0** antes de iniciar. Para una sala mixta, comparte el enlace y deja plazas libres. El máximo es cuatro bots y cada uno ocupa un asiento y tiene su propio color.
-3. Pulsa **Iniciar partida**. Coloca tus dos poblados y caminos cuando corresponda. Los bots colocan sus piezas, resuelven sus tiradas y decisiones y te devuelven el turno. Si sale un siete, sigue los avisos del ladrón y de descarte.
-4. Usa **Comerciar** en la ficha de un bot cuando estés en tu fase principal. Puede aceptar si el trato mejora su plan o rechazarlo. Si un bot te propone un trato, puedes responder durante su turno. Sus propuestas caducan tras unos seis segundos.
-
-Con bots, el tablero estándar requiere tres participantes y el ampliado cinco. El tablero ampliado usa el flujo base que ya ejecuta el motor. Las variantes de jugadores emparejados y fase especial siguen en el roadmap. La opción está habilitada en el entorno experimental.
-
-La prueba E2E del lobby y los bots se ejecuta con `HEXIA_E2E_PREVIEW=1 pnpm test:e2e tests/e2e/bots.spec.ts` contra el Worker local en preview. La misma prueba sin esa variable comprueba el lobby y la reconexión con la configuración de producción local.
+Consulta el [formato de la traza, sus límites y la prueba de navegador](docs/PERFORMANCE-TRACE.md).
 
 ### 3.3. Acceder desde otros dispositivos de la misma red Wi-Fi
 Si quieres probar desde un móvil u otro ordenador conectado a la misma red local:

@@ -2,6 +2,7 @@ import {
   memo,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   type RefObject,
@@ -28,6 +29,7 @@ import {
   easeInOutCubic,
   evalQuadraticBezier,
 } from "../../animations/animation-utils.js";
+import { traceComponentCommit } from "../../diagnostics/performance-trace.js";
 import type { Point2D } from "../../lib/hex-projection.js";
 import type { Island } from "../../lib/island-projection.js";
 import type { BoardSelection, LocationId, TargetMap } from "../../lib/placements.js";
@@ -84,6 +86,7 @@ const TokensLayer = memo(function TokensLayer({
   robberGroupRef,
   activeRobberCenter,
 }: TokensLayerProps) {
+  useLayoutEffect(() => traceComponentCommit("TokensLayer"));
   return (
     <g
       data-layer="tokens"
@@ -152,6 +155,7 @@ const PiecesLayer = memo(function PiecesLayer({
   playerColorById,
   placedPieces,
 }: PiecesLayerProps) {
+  useLayoutEffect(() => traceComponentCommit("PiecesLayer"));
   return (
     <g data-layer="pieces" pointerEvents="none" aria-hidden="true">
       {edgePieces &&
@@ -255,7 +259,11 @@ export const HexBoard = memo(function HexBoard({
   const boardKey = `${board.layoutId}:${board.seed}:${board.generationMode}`;
   const { land: landHexes, topology: landTopology, centers: hexCenterById, vertices: vertexPositions } = island;
   const frameId = useId();
-  const camera = useBoardCamera(boardKey, island, onRegisterBridge);
+  const traceEnabled = Boolean(gameView?.previewTools);
+  const camera = useBoardCamera(boardKey, island, onRegisterBridge, traceEnabled);
+  useLayoutEffect(() => {
+    if (traceEnabled) traceComponentCommit("HexBoard");
+  });
   const recenterTouch = useRef<{ id: number; x: number; y: number } | null>(null);
   const robberGroupRef = useRef<SVGGElement | null>(null);
   const playerColorById = useMemo(() => {

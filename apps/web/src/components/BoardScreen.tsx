@@ -77,7 +77,7 @@ export function BoardScreen({ room, view, leave }: {
   const { viewerPlayerId, phase, board, activeTradeOffer: offer } = view;
   const own = view.activePlayerId === viewerPlayerId;
   const host = viewerPlayerId === room.hostPlayerId;
-  const preview = Boolean(host && view.previewTools && phase !== "FINISHED");
+  const preview = Boolean(host && view.previewTools);
   const finished = phase === "FINISHED";
   const required = (phase === "DISCARD" && Boolean(view.pendingDiscards[viewerPlayerId])) ||
     (phase === "STEAL_ROBBER" && own);

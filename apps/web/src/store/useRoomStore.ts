@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { traceGameAction } from "../diagnostics/performance-trace.js";
 import { reuseBoardGeometry } from "./board-geometry.js";
 import {
   type ClientWsMessage,
@@ -458,6 +459,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
       if (!gameView || pendingActionId) return;
       const actionId = crypto.randomUUID();
       if (sendWsAction({ type: "GAME_ACTION", actionId, expectedRevision: gameView.revision, action })) {
+        if (gameView.previewTools) traceGameAction(action.type);
         set({ pendingActionId: actionId, error: null });
       }
     },

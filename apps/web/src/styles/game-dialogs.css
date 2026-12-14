@@ -160,3 +160,14 @@
   .cost-action-supply { top: 4px; right: 6px; font-size: .8em; }
   .settings-room-actions { padding-top: 6px; }
 }
+
+.performance-trace {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid currentColor;
+}
+.performance-trace h3 { margin: 0; }
+.performance-trace select { margin-inline-start: 8px; }
+.performance-trace-actions { display: flex; flex-wrap: wrap; gap: 8px; }

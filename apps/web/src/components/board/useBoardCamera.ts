@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type PointerEvent } from "react";
 import type { HexScreenBridge } from "../../animations/animation-types.js";
 import type { Point2D } from "../../lib/hex-projection.js";
+import {
+  endMotion, operationEnd, operationStart, startMotion, traceCamera, traceWheel,
+} from "../../diagnostics/performance-trace.js";
 import type { Island } from "../../lib/island-projection.js";
 
 interface Camera extends Point2D {
@@ -29,6 +32,7 @@ export function useBoardCamera(
   boardKey: string,
   { bounds: { width, height, centerX, centerY }, centers }: Island,
   register: ((bridge: HexScreenBridge | null) => void) | undefined,
+  traceEnabled: boolean,
 ) {
   const stage = useRef<HTMLDivElement>(null);
   const fit = useRef<HTMLDivElement>(null);
@@ -36,6 +40,16 @@ export function useBoardCamera(
   const clip = useRef<SVGRectElement>(null);
   const world = useRef<SVGGElement>(null);
   const camera = useRef(HOME);
+  const appliedCamera = useRef(HOME);
+  const tracing = useRef(false);
+  useLayoutEffect(() => {
+    tracing.current = traceEnabled;
+    if (traceEnabled) traceCamera(appliedCamera.current);
+    return () => {
+      if (traceEnabled) traceCamera(null);
+      tracing.current = false;
+    };
+  }, [traceEnabled]);
   const frame = useRef(0);
   const pointers = useRef(new Map<number, Point2D>());
   const moved = useRef(false);
@@ -45,6 +59,7 @@ export function useBoardCamera(
     const node = svg.current!;
     const windowOnMap = fit.current!;
     const measure = () => {
+      const timing = tracing.current ? operationStart() : null;
       const area = node.getBoundingClientRect();
       const bounds = windowOnMap.getBoundingClientRect();
       const scale = Math.min(bounds.width / width, bounds.height / height);
@@ -62,6 +77,7 @@ export function useBoardCamera(
       node.setAttribute("viewBox", [
         (area.left - x) / scale, (area.top - y) / scale, area.width / scale, area.height / scale,
       ].join(" "));
+      operationEnd("viewport-fit", timing);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -75,6 +91,7 @@ export function useBoardCamera(
   }, [width, height]);
 
   const draw = useCallback(() => {
+    const timing = tracing.current ? operationStart() : null;
     frame.current = 0;
     const { x, y, scale } = camera.current;
     const tx = (x - centerX * scale).toFixed(2);
@@ -82,6 +99,9 @@ export function useBoardCamera(
     world.current?.setAttribute("transform", `translate(${tx}, ${ty}) scale(${scale.toFixed(4)})`);
     stage.current?.setAttribute("data-zoom-percent", String(Math.round(scale * 100)));
     stage.current?.toggleAttribute("data-panned", scale !== 1 || x !== 0 || y !== 0);
+    operationEnd("camera-transform", timing);
+    appliedCamera.current = camera.current;
+    if (tracing.current) traceCamera(appliedCamera.current);
   }, [centerX, centerY]);
 
   const setCamera = useCallback((next: Camera) => {
@@ -94,7 +114,7 @@ export function useBoardCamera(
     if (!frame.current) frame.current = requestAnimationFrame(draw);
   }, [draw, width, height]);
 
-  const recenter = useCallback(() => {
+  const resetCamera = useCallback(() => {
     pointers.current.clear();
     moved.current = false;
     camera.current = HOME;
@@ -103,9 +123,24 @@ export function useBoardCamera(
   }, [draw]);
 
   useLayoutEffect(() => {
-    recenter();
+    resetCamera();
     return () => cancelAnimationFrame(frame.current);
-  }, [boardKey, recenter]);
+  }, [boardKey, resetCamera]);
+
+  function recenter() {
+    if (traceEnabled) {
+      if (camera.current.x || camera.current.y) startMotion("pan", "recenter");
+      if (camera.current.scale !== 1) startMotion("zoom", "recenter");
+      endMotion("pan", "drag");
+      endMotion("pan", "pinch");
+      endMotion("zoom", "pinch");
+    }
+    resetCamera();
+    if (traceEnabled) {
+      endMotion("pan", "recenter");
+      endMotion("zoom", "recenter");
+    }
+  }
 
   useEffect(() => {
     if (!register) return;
@@ -131,11 +166,12 @@ export function useBoardCamera(
       if (!event.deltaY) return;
       const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1);
       const factor = Math.exp(-Math.max(-200, Math.min(200, pixels)) * .0016);
+      if (traceEnabled) traceWheel();
       setCamera(zoomAt(camera.current, toWorld({ x: event.clientX, y: event.clientY }), factor));
     }
     node.addEventListener("wheel", wheel, { passive: false });
     return () => node.removeEventListener("wheel", wheel);
-  }, [setCamera]);
+  }, [setCamera, traceEnabled]);
 
   // Arrow keys may focus a legal position beyond the visible coast after zoom.
   // Shift only the distance needed to show the focus ring. Never follow a tap.
@@ -150,7 +186,11 @@ export function useBoardCamera(
     };
     const dx = offset((target.cx.baseVal.value - centerX) * scale + x, rect.width.baseVal.value);
     const dy = offset((target.cy.baseVal.value - centerY) * scale + y, rect.height.baseVal.value);
-    if (dx || dy) setCamera({ x: x + dx, y: y + dy, scale });
+    if (dx || dy) {
+      if (traceEnabled) startMotion("pan", "focus");
+      setCamera({ x: x + dx, y: y + dy, scale });
+      if (traceEnabled) endMotion("pan", "focus");
+    }
   }
 
   function pointerDown(event: PointerEvent<SVGSVGElement>) {
@@ -176,6 +216,10 @@ export function useBoardCamera(
     const cameraNow = other && distance(previous, other) > 2
       ? zoomAt(camera.current, pivot, distance(next, other) / distance(previous, other))
       : camera.current;
+    if (traceEnabled) {
+      if (destination.x !== pivot.x || destination.y !== pivot.y) startMotion("pan", other ? "pinch" : "drag");
+      if (cameraNow.scale !== camera.current.scale) startMotion("zoom", "pinch");
+    }
     active.set(event.pointerId, next);
     setCamera({
       x: cameraNow.x + destination.x - pivot.x,
@@ -185,14 +229,20 @@ export function useBoardCamera(
   }
 
   function pointerEnd(event: PointerEvent<SVGSVGElement>) {
-    pointers.current.delete(event.pointerId);
+    if (!pointers.current.delete(event.pointerId) || !traceEnabled) return;
+    endMotion("pan", "pinch");
+    endMotion("zoom", "pinch");
+    if (!pointers.current.size) endMotion("pan", "drag");
   }
 
   return {
     stage, fit, clip, world, svg, moved, recenter,
     reveal,
     zoom: (factor: number) => {
-      setCamera(zoomAt(camera.current, HOME, factor));
+      const next = zoomAt(camera.current, HOME, factor);
+      if (traceEnabled && next.scale !== camera.current.scale) startMotion("zoom", "keyboard");
+      setCamera(next);
+      if (traceEnabled) endMotion("zoom", "keyboard");
       reveal(document.activeElement);
     },
     gestures: {
