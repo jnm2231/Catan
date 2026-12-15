@@ -35,7 +35,7 @@ import type { BoardSelection, LocationId, TargetMap } from "../../lib/placements
 import { LineIcon } from "../icons/LineIcon.js";
 import { BoardTargets } from "./BoardTargets.js";
 import { PLAYER_COLOR_META } from "../../lib/player-colors.js";
-import { RobberMark } from "../icons/PieceMarks.js";
+import { PirateMark, RobberMark } from "../icons/PieceMarks.js";
 import { Sea } from "../art/Sea.js";
 import { RoadPiece, TownPiece } from "./PieceArt.js";
 import { useBoardCamera } from "./useBoardCamera.js";
@@ -273,6 +273,7 @@ export const HexBoard = memo(function HexBoard({
     return map;
   }, [gameView?.players]);
 
+  const pirate = board.pirateHexId && hexCenterById.get(board.pirateHexId);
   const activeRobberHexId = gameView?.board.robberHexId ?? board.robberHexId;
   const activeRobberCenter = activeRobberHexId
     ? hexCenterById.get(activeRobberHexId) ?? null
@@ -394,6 +395,8 @@ export const HexBoard = memo(function HexBoard({
               playerColorById={playerColorById}
               placedPieces={placedPieces}
             />
+            {pirate && <g data-pirate={board.pirateHexId} pointerEvents="none"
+              transform={`translate(${pirate.x} ${pirate.y})`}><PirateMark/></g>}
             <BoardTargets consumeTap={camera.consumeTap} island={island} color={viewerColorHex} selection={selection} onSelect={onSelect}
               targets={targets} aimed={aimed} choose={choose}/>
           </svg>

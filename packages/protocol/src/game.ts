@@ -38,6 +38,7 @@ export const GamePhaseSchema = z.enum([
   "SETUP_FORWARD",
   "SETUP_REVERSE",
   "PRE_ROLL",
+  "GOLD",
   "DISCARD",
   "MOVE_ROBBER",
   "STEAL_ROBBER",
@@ -167,6 +168,7 @@ export const PlayerPublicSummarySchema = z.object({
   devCardCount: z.number().int().nonnegative(),
   knightsPlayed: z.number().int().nonnegative(),
   roadLength: z.number().int().nonnegative(),
+  islandPoints: z.number().int().nonnegative().optional(),
   settlementCount: z.number().int().nonnegative(),
   cityCount: z.number().int().nonnegative(),
   hasLongestRoad: z.boolean(),
@@ -215,6 +217,9 @@ export const PlayerViewSchema = z.object({
   legalVertices: z.array(VertexIdSchema),
   legalEdges: z.array(EdgeIdSchema),
   navigation: z.object({
+    goldPlayer: z.string().nullable(),
+    goldRemaining: z.number().int().nonnegative(),
+    pirateSites: z.array(HexIdSchema),
     stock: z.number().int().min(0).max(15),
     sites: z.array(EdgeIdSchema),
     moves: z.array(z.object({ from: EdgeIdSchema, destinations: z.array(EdgeIdSchema) })),
@@ -229,6 +234,8 @@ export const PlayerViewSchema = z.object({
 export type PlayerViewDto = z.infer<typeof PlayerViewSchema>;
 
 export const GameActionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("TAKE_GOLD"), resource: ResourceTypeSchema }),
+  z.object({ type: z.literal("RETIRE_PIRATE") }),
   z.object({ type: z.literal("MOVE_SHIP"), from: EdgeIdSchema, edgeId: EdgeIdSchema }),
   z.object({
     type: z.literal("PREVIEW_GRANT_RESOURCE"),

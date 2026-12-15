@@ -61,3 +61,49 @@ it("supports a free ship followed by a road",()=>{
   const second = applyGameAction(free.state,"A",{type:"PLACE_FREE_ROAD",edgeId:road},now);
   expect(second.ok && second.state.phase).toBe("MAIN");
 });
+
+it("pays each island once per player even after upgrading",()=>{
+  const tile = board.hexes.find(h=>h.island===1)!;
+  const [a,,b,,c] = t.hexToVertices[tile.id]!;
+  const state:GameState = { ...main, vertexPieces:{
+    [a!]:{kind:"city",playerId:"A"}, [b!]:{kind:"settlement",playerId:"A"},
+    [c!]:{kind:"settlement",playerId:"B"} } };
+  const view = projectStateForPlayer(state,"A");
+  expect(view.myTotalVictoryPoints).toBe(5);
+  expect(view.players[1]!.islandPoints).toBe(2);
+});
+
+it("resumes each gold choice in turn order and conserves the bank",()=>{
+  const tile = board.hexes.find(h=>h.terrain==="gold")!;
+  const [a,,b] = t.hexToVertices[tile.id]!;
+  const state:GameState = { ...main, phase:"PRE_ROLL", vertexPieces:{
+    [a!]:{kind:"city",playerId:"A"}, [b!]:{kind:"settlement",playerId:"B"} } };
+  const rolled = applyGameAction(state,"A",{type:"ROLL_DICE"},now,{diceRoll:[4,tile.numberToken!-4]});
+  if (!rolled.ok) throw Error(rolled.message);
+  let current = rolled.state;
+  const action = {type:"TAKE_GOLD", resource:"ore"} as const;
+  expect(applyGameAction(current,"B",action,now).ok).toBe(false);
+  for (const id of ["A","A","B"]) {
+    expect(projectStateForPlayer(current,id).navigation?.goldPlayer).toBe(id);
+    const next = applyGameAction(normalizeGameState(current),id,action,now);
+    if (!next.ok) throw Error(next.message);
+    current = next.state;
+  }
+  expect(current.bank.ore).toBe(rolled.state.bank.ore-3);
+  expect(current.phase).toBe("MAIN");
+});
+
+it("targets only ships at sea, blocks construction and returns from a knight",()=>{
+  const state:GameState = { ...main, phase:"MOVE_ROBBER", robberReturnPhase:"PRE_ROLL",
+    players:{...main.players,B:{...main.players.B!,resources:main.players.A!.resources}},
+    edgePieces:{ [coast.edgeId]:{kind:"ship",playerId:"B"} } };
+  const result = applyGameAction(state,"A",{type:"MOVE_ROBBER",hexId:coast.seaHexId},now);
+  if (!result.ok) throw Error(result.message);
+  expect(result.state.robberVictimIds).toEqual(["B"]);
+  expect(result.state.board.robberHexId).toBe(board.robberHexId);
+  const theft = applyGameAction(result.state,"A",{type:"STEAL_RESOURCE",targetPlayerId:"B"},now,{rng:createSeededRng(1)});
+  expect(theft.ok && theft.state.phase).toBe("PRE_ROLL");
+  expect(shipSites({...main,board:result.state.board},"A",t)).not.toContain(coast.edgeId);
+  const retire = applyGameAction(state,"A",{type:"RETIRE_PIRATE"},now);
+  expect(retire.ok && retire.state.board.pirateHexId).toBeNull();
+});

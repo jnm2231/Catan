@@ -79,7 +79,7 @@ export function BoardScreen({ room, view, leave }: {
   const host = viewerPlayerId === room.hostPlayerId;
   const preview = Boolean(host && view.previewTools);
   const finished = phase === "FINISHED";
-  const required = (phase === "DISCARD" && Boolean(view.pendingDiscards[viewerPlayerId])) ||
+  const required = view.navigation?.goldPlayer === viewerPlayerId || (phase === "DISCARD" && Boolean(view.pendingDiscards[viewerPlayerId])) ||
     (phase === "STEAL_ROBBER" && own);
   const incoming = offer && offer.fromPlayerId !== viewerPlayerId &&
     (!offer.toPlayerId || offer.toPlayerId === viewerPlayerId) && !offer.declinedBy.includes(viewerPlayerId) ? offer.id : null;
@@ -148,7 +148,10 @@ export function BoardScreen({ room, view, leave }: {
 
       <footer className="bottom-hud-bar" data-testid="bottom-hud-bar">
         <Inventory view={view} anim={anim} bank={(give) => open({ kind: "bank", give })}/>
-        <Commands routeToggle={freeRoute && view.navigation?.sites.length && roadAvailable
+        <Commands threat={own && phase === "MOVE_ROBBER" && view.navigation ? {
+          pirate: mode === "pirate", toggle: () => build(mode === "pirate" ? "none" : "pirate"),
+          retire: board.pirateHexId ? () => send({ type:"RETIRE_PIRATE" }) : undefined,
+        } : undefined} routeToggle={freeRoute && view.navigation?.sites.length && roadAvailable
           ? { ship: mode === "ship", toggle: () => build(mode === "ship" ? "none" : "ship") } : undefined} mobile={mobile} view={view} disabled={disabled} building={!freeRoute && mode !== "none"}
           cards={() => open("cards")} roll={roll} results={() => hideResults(false)}
           build={() => freeRoute || mode === "none" ? open("build") : build("none")}
@@ -160,7 +163,7 @@ export function BoardScreen({ room, view, leave }: {
         <div className="placement-confirm" role="region" aria-label="Confirmar posición">
           <button type="button" className="btn btn-outline" onClick={placement.cancel}>Cancelar</button>
           <button type="button" className="btn btn-primary" onClick={placement.confirm} data-testid="confirm-placement">
-            {"ship" in placement.action && placement.action.ship ? "Colocar barco" : PLACEMENT_NAMES[placement.action.type]}
+            {mode === "pirate" ? "Mover pirata" : "ship" in placement.action && placement.action.ship ? "Colocar barco" : PLACEMENT_NAMES[placement.action.type]}
           </button>
         </div>
       )}

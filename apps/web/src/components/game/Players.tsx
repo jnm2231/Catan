@@ -1,3 +1,4 @@
+import { IslandMedal } from "../icons/PieceMarks.js";
 import type { CSSProperties } from "react";
 import type { PlayerViewDto, RoomInfo } from "@catan/protocol";
 import type { AnimationManagerResult } from "../../animations/useAnimationManager.js";
@@ -111,6 +112,7 @@ export function PlayerDetails({ player, room, view, close, trade }: {
       <dl className="facts">
         <dt><LineIcon kind="resources" size={16}/> Cartas de recurso</dt><dd>{player.resourceCount}</dd>
         <dt><LineIcon kind="dev_card" size={16}/> Cartas de desarrollo</dt><dd>{player.devCardCount}</dd>
+        {view.navigation && <><dt><IslandMedal/> Islas</dt><dd>{player.islandPoints ?? 0} PV</dd></>}
         <dt>Poblados</dt><dd>{player.settlementCount}</dd>
         <dt>Ciudades</dt><dd>{player.cityCount}</dd>
         <dt>Longitud de la ruta</dt><dd>{player.roadLength}{player.hasLongestRoad && " · Gran Ruta"}</dd>

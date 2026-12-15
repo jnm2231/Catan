@@ -3,7 +3,7 @@ import type { EdgeId, VertexId } from "@catan/geometry";
 import type { Island } from "../../lib/island-projection.js";
 import type { Point2D } from "../../lib/hex-projection.js";
 import { PLACEMENT_NAMES, type BoardSelection, type LocationId, type TargetMap } from "../../lib/placements.js";
-import { ShipMark, RobberMark, TownMark } from "../icons/PieceMarks.js";
+import { PirateMark, ShipMark, RobberMark, TownMark } from "../icons/PieceMarks.js";
 import { PORT_LABELS_ES, TERRAIN_LABELS_ES } from "./TerrainArt.js";
 
 interface Props {
@@ -113,7 +113,7 @@ export const BoardTargets = memo(function BoardTargets({ consumeTap, island, col
         data-vertex-id={vertex ? id : undefined} data-legal-vertex={vertex && !city || undefined}
         data-edge-id={edge ? id : undefined} data-legal-edge={edge || undefined}
         data-legal-city={city || undefined} data-legal-robber-hex={robber ? id : undefined}
-        aria-label={("ship" in action && action.ship ? "Colocar barco" : PLACEMENT_NAMES[action.type]) + " · " + label}
+        aria-label={(robber && island.sea.some(h => h.id === id) ? "Mover pirata" : "ship" in action && action.ship ? "Colocar barco" : PLACEMENT_NAMES[action.type]) + " · " + label}
         role="button" tabIndex={targets.keys().next().value === id ? 0 : -1}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
@@ -180,7 +180,7 @@ export const BoardTargets = memo(function BoardTargets({ consumeTap, island, col
             ) : <use href={`#${prefix}-vertex`} className="placement-guide"/>}
             <g className="placement-preview">
               <circle r={robber ? 26 : 20} fill="#f3c469" stroke="#153d42" strokeWidth="2"/>
-              <use href={`#${prefix}-${robber ? "pawn" : city ? "city" : "town"}`}/>
+              {robber && !tile ? <PirateMark/> : <use href={`#${prefix}-${robber ? "pawn" : city ? "city" : "town"}`}/>}
             </g>
           </g>
         </g>;

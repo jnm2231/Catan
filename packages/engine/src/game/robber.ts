@@ -194,7 +194,7 @@ export function applyDiscardAction(
 export function applyMoveRobberAction(
   state: GameState,
   playerId: string,
-  hexId: HexId,
+  hexId: HexId | null,
   nowIso: string,
   topology: BoardTopology,
 ): RobberActionResult {
@@ -223,7 +223,9 @@ export function applyMoveRobberAction(
   }
 
   const legalHexes = getLegalRobberHexes(state, topology);
-  if (!legalHexes.includes(hexId)) {
+  const pirate = state.board.pirateHexId !== undefined && hexId !== state.board.pirateHexId &&
+    (hexId === null || state.board.hexes.some(h=>h.id===hexId && h.terrain==="sea"));
+  if (!pirate && (!hexId || !legalHexes.includes(hexId))) {
     return {
       ok: false,
       code: "ILLEGAL_PLACEMENT",
@@ -234,7 +236,14 @@ export function applyMoveRobberAction(
   }
 
   const victimsSet = new Set<string>();
-  for (const vId of topology.hexToVertices[hexId] ?? []) {
+  if (pirate && hexId) {
+    for (const e of topology.hexToEdges[hexId] ?? []) {
+      const ship = state.edgePieces[e];
+      if (ship?.kind === "ship" && ship.playerId !== playerId && countHand(state.players[ship.playerId]!.resources))
+        victimsSet.add(ship.playerId);
+    }
+  }
+  if (!pirate && hexId) for (const vId of topology.hexToVertices[hexId] ?? []) {
     const piece = state.vertexPieces[vId];
     if (!piece || piece.playerId === playerId) {
       continue;
@@ -253,7 +262,7 @@ export function applyMoveRobberAction(
     type: "ROBBER_MOVED",
     playerId,
     message:
-      victimIds.length > 0
+      pirate ? actor.name + (hexId ? " movió el pirata." : " retiró el pirata al borde.") : victimIds.length > 0
         ? `${actor.name} movió al ladrón. Elige a un rival adyacente para robar 1 carta.`
         : `${actor.name} movió al ladrón (no hay rivales con cartas a quienes robar).`,
     timestamp: nowIso,
@@ -267,7 +276,7 @@ export function applyMoveRobberAction(
     revision: nextRevision,
     board: {
       ...state.board,
-      robberHexId: hexId,
+      ...(pirate ? { pirateHexId:hexId } : { robberHexId:hexId }),
     },
     phase: nextPhase,
     robberVictimIds: victimIds,

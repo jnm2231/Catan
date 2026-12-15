@@ -40,7 +40,7 @@ export interface BoardPort {
 }
 
 export interface BoardState {
-  readonly pirateHexId?: HexId | undefined;
+  readonly pirateHexId?: HexId | null | undefined;
   readonly layoutId: BoardLayoutId;
   readonly seed: string;
   readonly generationMode: BoardGenerationMode;

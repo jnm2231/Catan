@@ -3,7 +3,7 @@ import { BOT_OFFER_WINDOW_MS, BOT_PACE_SCALE, type BotPace } from "@catan/protoc
 
 type VisibleState = Pick<GameState,
   "revision" | "phase" | "pendingDiscards" | "activePlayerId" | "activeTradeOffer" |
-  "events" | "lastRoll" | "lastProduction" | "turnOrder"
+  "goldQueue" | "events" | "lastRoll" | "lastProduction" | "turnOrder"
 >;
 
 interface BotWork {
@@ -62,6 +62,10 @@ export function nextBotWork(
 ): BotWork | undefined {
   if (state.phase === "FINISHED") return undefined;
   const earliestAt = committedAt + botReadingTime(state, pace);
+  if (state.phase === "GOLD") {
+    const owner = state.goldQueue?.[0]?.playerId;
+    return owner && botIds.includes(owner) ? { playerId: owner, earliestAt } : undefined;
+  }
   if (state.phase === "DISCARD") {
     const playerId = botIds.find((id) => (state.pendingDiscards[id] ?? 0) > 0);
     return playerId === undefined ? undefined : { playerId, earliestAt };

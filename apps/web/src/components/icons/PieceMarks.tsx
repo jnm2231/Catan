@@ -1,3 +1,22 @@
+export function PirateMark() {
+  return <g fill="#23313b" stroke="#fff6df" strokeWidth="1.7" strokeLinejoin="round">
+    <path d="M0 10V-27L15-23 0-19"/>
+    <path d="M-14-16H14Q9-6 16 3Q0-1-16 3Q-9-6-14-16Z"/>
+    <path d="M-22 5L-14 8H13L23 3 14 18Q0 22-14 18Z"/>
+    <path d="M-16 10H16" stroke="#e7b961" strokeWidth="2.7"/>
+    <path d="M-4-10L4-4M4-10L-4-4" strokeWidth="2.3"/>
+  </g>;
+}
+
+export function IslandMedal() {
+  return <svg width="23" height="23" viewBox="-20 -20 40 40" aria-hidden="true">
+    <circle r="19" fill="#f3ce78" stroke="#744d2a" strokeWidth="1.5"/>
+    <circle r="15.5" fill="#fff4d2" stroke="#ba8139"/>
+    <path fill="#16444a" d="M0-14 3-4 12-1 3 2 0 13-3 2-12-1-3-4Z"/>
+    <path fill="#cc8c32" d="M0-14 3-4 12-1H0V13L-3 2-12-1H0Z"/>
+  </svg>;
+}
+
 export function ShipMark({ color }: { color: string }) {
   const shape = "M-19 1L18 1 11 8H-13ZM-3-16V-2H-15ZM1-20Q12-13 13-2H1Z";
   return <g strokeLinejoin="round">

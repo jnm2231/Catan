@@ -76,7 +76,7 @@ export const BoardStateSchema = z.object({
   generationMode: BoardGenerationModeSchema,
   hexes: z.array(BoardHexSchema),
   ports: z.array(BoardPortSchema),
-  pirateHexId: HexIdSchema.optional(),
+  pirateHexId: HexIdSchema.nullable().optional(),
   robberHexId: HexIdSchema.nullable(),
 });
 

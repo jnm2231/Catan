@@ -12,6 +12,7 @@ export function isSetup(phase: Phase) {
 /** Short prompts belong to the turn, independently of the most recent event. */
 export function turnInstruction(view: Pick<PlayerViewDto, "phase" | "setupSubStep" | "freeRoadsRemaining" |
   "pendingDiscards" | "viewerPlayerId" | "activePlayerId">, build: BuildMode) {
+  if (build === "pirate") return "Mueve el pirata";
   if (build === "ship") return "Coloca un barco";
   if (build === "move") return "Elige un barco";
   if (build.startsWith("E:")) return "Elige el destino";
@@ -28,6 +29,7 @@ export function turnInstruction(view: Pick<PlayerViewDto, "phase" | "setupSubSte
       if (build === "road") return "Coloca un camino";
       return "Fase principal";
     case "ROAD_BUILDING": return view.freeRoadsRemaining === 1 ? "Un camino gratis" : "Dos caminos gratis";
+    case "GOLD": return "Eligiendo recursos de oro";
     case "DISCARD": {
       const remaining = Object.keys(view.pendingDiscards).length;
       return remaining === 1 ? "Falta un descarte" : `Faltan ${remaining} descartes`;

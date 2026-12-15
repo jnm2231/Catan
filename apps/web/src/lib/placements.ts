@@ -2,7 +2,7 @@ import type { EdgeId, HexId, VertexId } from "@catan/geometry";
 import type { GameActionDto, PlayerViewDto } from "@catan/protocol";
 
 export type BoardSelection = { kind: "vertex"; id: VertexId } | { kind: "edge"; id: EdgeId } | null;
-export type BuildMode = "none" | "ship" | "move" | EdgeId | "road" | "settlement" | "city";
+export type BuildMode = "none" | "pirate" | "ship" | "move" | EdgeId | "road" | "settlement" | "city";
 type MapAction = Extract<GameActionDto, { edgeId: EdgeId } | { vertexId: VertexId } | { hexId: HexId }>;
 export type LocationId = EdgeId | VertexId | HexId;
 
@@ -39,7 +39,7 @@ export function placementTargets(view: PlayerViewDto | null, mode: BuildMode): T
       for (const edgeId of view.legalEdges) targets.set(edgeId, { type: "PLACE_INITIAL_ROAD", edgeId });
     }
   } else if (view.phase === "MOVE_ROBBER") {
-    for (const hexId of view.legalRobberHexes) targets.set(hexId, { type: "MOVE_ROBBER", hexId });
+    for (const hexId of (mode === "pirate" ? view.navigation?.pirateSites ?? [] : view.legalRobberHexes)) targets.set(hexId, { type: "MOVE_ROBBER", hexId });
   } else if (view.phase === "ROAD_BUILDING") {
     for (const edgeId of view.legalRoadEdges) targets.set(edgeId, { type: "PLACE_FREE_ROAD", edgeId });
   } else if (view.phase === "MAIN") {

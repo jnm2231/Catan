@@ -42,6 +42,7 @@ export function Results({ view, host, close, lobby, leave }: {
               <dl className="facts">
                 <dt>Poblados</dt><dd>{p.settlementCount} PV</dd>
                 <dt>Ciudades</dt><dd>{p.cityCount * 2} PV</dd>
+                {view.navigation && <><dt>Islas</dt><dd>{p.islandPoints ?? 0} PV</dd></>}
                 <dt>Gran Ruta</dt><dd>{p.hasLongestRoad ? 2 : 0} PV</dd>
                 <dt>Gran Ejército</dt><dd>{p.hasLargestArmy ? 2 : 0} PV</dd>
                 <dt>Cartas de victoria</dt><dd>{p.revealedVpCards} PV</dd>

@@ -1,9 +1,11 @@
+import { getHexVertices } from "@catan/geometry";
 import type { BoardTopology, EdgeId, VertexId } from "@catan/geometry";
 import type { GameEvent, GamePlayerState, GameState } from "./types.js";
 
 const MAX_EVENTS_LOG = 80;
 
 export interface PlayerVictoryBreakdown {
+  readonly islandPoints: number;
   readonly settlements: number;
   readonly cities: number;
   readonly longestRoad: number;
@@ -126,11 +128,18 @@ export function computePlayerVictoryBreakdown(
     ? player.devCards.filter((c) => c.kind === "victory_point").length
     : 0;
 
+  const claimed = new Set<number>();
+  for (const tile of state.board.hexes) {
+    if (tile.island && getHexVertices(tile.coord).some(v => state.vertexPieces[v]?.playerId === playerId))
+      claimed.add(tile.island);
+  }
+  const islandPoints = 2 * claimed.size;
   const publicVictoryPoints =
-    settlements + cities * 2 + longestRoad + largestArmy;
+    islandPoints + settlements + cities * 2 + longestRoad + largestArmy;
   const totalVictoryPoints = publicVictoryPoints + secretVpCards;
 
   return {
+    islandPoints,
     settlements,
     cities,
     longestRoad,

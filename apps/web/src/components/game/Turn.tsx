@@ -53,7 +53,7 @@ export function Turn({ view, mode, dice, disabled, roll, history }: {
       </div>
       {setup ? (
         <div className="setup-hint">
-          <BuildingIcon kind={view.setupSubStep === "PLACE_ROAD" ? "road" : "settlement"} size={42}
+          <BuildingIcon kind={mode === "ship" ? "ship" : view.setupSubStep === "PLACE_ROAD" ? "road" : "settlement"} size={42}
             color={PLAYER_COLOR_META[asPlayerColor(active?.color)].hex}/>
           <span key={view.setupSubStep}>{view.setupSubStep === "PLACE_ROAD" ? "Junto al nuevo poblado" : "En un cruce libre"}</span>
         </div>

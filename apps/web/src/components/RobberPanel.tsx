@@ -1,3 +1,5 @@
+import { RESOURCES } from "../lib/resources.js";
+import { ResourceIcon } from "./icons/GameIcons.js";
 import { useState } from "react";
 import type { GameActionDto, PlayerViewDto } from "@catan/protocol";
 import { covers, emptyHand, handSize } from "../lib/exchange.js";
@@ -42,6 +44,17 @@ function DiscardDialog({ gameView, required, onSendAction, offline, pending, err
 
 export function RobberPanel(props: RobberPanelProps) {
   const { gameView: view, isMyTurn, onSendAction, offline, pending, error } = props;
+  if (view.phase === "GOLD" && view.navigation?.goldPlayer === view.viewerPlayerId) {
+    return <Dialog title="Mina de oro" testId="gold-panel">
+      <p>Elige un recurso. Te quedan {view.navigation.goldRemaining} por recibir.</p>
+      <div className="gold-options">{RESOURCES.map(({key,label}) =>
+        <button key={key} className="btn btn-outline" disabled={pending || offline || !view.bank[key]}
+          onClick={()=>onSendAction({type:"TAKE_GOLD",resource:key})}>
+          <ResourceIcon kind={key} size={32}/>{label} · {view.bank[key]}
+        </button>)}</div>
+      {error && <p role="alert">{error}</p>}
+    </Dialog>;
+  }
   const required = view.pendingDiscards[view.viewerPlayerId];
   if (view.phase === "DISCARD" && required !== undefined) {
     return <DiscardDialog key={view.turnNumber} {...props} required={required}/>;

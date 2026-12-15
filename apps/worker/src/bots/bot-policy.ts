@@ -370,6 +370,10 @@ function tradeActions(view: BotObservation, board: BotBoard, reserve: ResourceHa
 export function chooseBotActions(view: BotObservation, random: () => number): GameAction[] {
   if (view.phase === "FINISHED") return [];
   const myId = view.viewerPlayerId;
+  if (view.phase === "GOLD") {
+    const resource = best(RESOURCE_TYPES.filter(r => view.bank[r]>0), r => -view.myResources[r], random);
+    return view.navigation?.goldPlayer === myId && resource ? [{type:"TAKE_GOLD", resource}] : [];
+  }
   const active = view.activePlayerId === myId;
   const pending = view.pendingDiscards[myId];
   const offer = view.activeTradeOffer;

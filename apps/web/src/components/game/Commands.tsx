@@ -4,7 +4,8 @@ import { isSetup } from "../../lib/turn-presentation.js";
 import { ROLL_GUARD_MS } from "../../lib/roll-guard.js";
 import { LineIcon } from "../icons/LineIcon.js";
 
-export function Commands({ routeToggle, view, mobile, disabled, building, build, exchange, cards, roll, endTurn, results }: {
+export function Commands({ threat, routeToggle, view, mobile, disabled, building, build, exchange, cards, roll, endTurn, results }: {
+  threat?: { pirate:boolean; toggle:()=>void; retire:(()=>void) | undefined } | undefined;
   routeToggle?: { ship: boolean; toggle: () => void } | undefined;
   view: PlayerViewDto;
   mobile: boolean;
@@ -31,7 +32,7 @@ export function Commands({ routeToggle, view, mobile, disabled, building, build,
 
   const actionable = phase === "PRE_ROLL" || phase === "MAIN";
   const setup = isSetup(phase);
-  const title = phase === "DISCARD" ? "Descartes" : phase === "STEAL_ROBBER" ? "Robo"
+  const title = phase === "GOLD" ? "Mina de oro" : phase === "DISCARD" ? "Descartes" : phase === "STEAL_ROBBER" ? "Robo"
     : phase === "ROAD_BUILDING" ? "Caminos gratis" : phase === "MOVE_ROBBER" ? "Ladrón"
     : setup ? (view.setupSubStep === "PLACE_ROAD" ? "Camino inicial" : "Poblado inicial") : "";
   const waiting = !mine ? "En espera" : title;
@@ -39,11 +40,13 @@ export function Commands({ routeToggle, view, mobile, disabled, building, build,
 
   return (
     <nav className="commands" aria-label="Acciones de la partida">
+      {threat ? <button className="cmd" aria-pressed={!threat.pirate} onClick={() => threat.pirate && threat.toggle()}>Ladrón</button> :
       <button type="button" className="cmd" data-testid="open-build-btn" onClick={build}
         aria-haspopup={building ? undefined : "dialog"} data-cancel={building}>
         {building ? "Cancelar" : "Construir"}
-      </button>
-      {routeToggle ? <button type="button" className="cmd" onClick={routeToggle.toggle}>
+      </button>}
+      {threat ? <button className="cmd" aria-pressed={threat.pirate} onClick={() => !threat.pirate && threat.toggle()}>Pirata</button> :
+      routeToggle ? <button type="button" className="cmd" onClick={routeToggle.toggle}>
         {routeToggle.ship ? "Usar camino" : "Usar barco"}
       </button> : <button type="button" className="cmd" onClick={exchange} aria-haspopup="dialog"
         data-testid="open-general-trade-btn" disabled={!actionable || Boolean(view.activeTradeOffer)}>
@@ -53,7 +56,8 @@ export function Commands({ routeToggle, view, mobile, disabled, building, build,
         aria-label={`Mis cartas (${hand})`} data-testid="open-dev-cards-btn" aria-haspopup="dialog">
         Cartas · {hand}
       </button>}
-      {phase === "FINISHED" ? (
+      {threat?.pirate && threat.retire ? <button className="cmd cmd-main" disabled={disabled} onClick={threat.retire}>Retirar pirata</button> :
+      phase === "FINISHED" ? (
         <button type="button" className="cmd cmd-main btn-primary" onClick={results}>Resultados</button>
       ) : actionable ? (
         <button type="button" className={`cmd cmd-main${mine ? " btn-primary" : ""}`}
@@ -65,7 +69,7 @@ export function Commands({ routeToggle, view, mobile, disabled, building, build,
         </button>
       ) : (
         <span className="cmd-status cmd-main" data-testid="phase-status" data-mine={mine}>
-          <LineIcon kind={mine ? "fit" : "history"} size={18}/>{routeToggle?.ship ? "Barco" : waiting}
+          <LineIcon kind={mine ? "fit" : "history"} size={18}/>{threat?.pirate ? "Pirata" : routeToggle?.ship ? "Barco" : waiting}
         </span>
       )}
     </nav>

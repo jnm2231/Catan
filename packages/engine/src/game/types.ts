@@ -24,6 +24,7 @@ export type GamePhase =
   | "SETUP_FORWARD"
   | "SETUP_REVERSE"
   | "PRE_ROLL"
+  | "GOLD"
   | "DISCARD"
   | "MOVE_ROBBER"
   | "STEAL_ROBBER"
@@ -134,6 +135,7 @@ export interface GamePlayerState {
 }
 
 export interface GameState {
+  readonly goldQueue?: readonly {playerId:string; hexId:HexId}[];
   readonly movedShip?: boolean;
   readonly previewFreeBuildPlayerId?: string | null;
   readonly version: 1;
@@ -172,6 +174,8 @@ export interface GameState {
 }
 
 export type GameAction =
+  | { readonly type: "TAKE_GOLD"; readonly resource: ResourceType }
+  | { readonly type: "RETIRE_PIRATE" }
   | { readonly type: "MOVE_SHIP"; readonly from: EdgeId; readonly edgeId: EdgeId }
   | { readonly type: "PREVIEW_GRANT_RESOURCE"; readonly resource: ResourceType; readonly amount: number }
   | { readonly type: "PREVIEW_FREE_BUILD"; readonly enabled: boolean }
@@ -210,6 +214,7 @@ export type GameAction =
   | { readonly type: "CANCEL_TRADE"; readonly tradeId: string };
 
 export interface PlayerPublicSummary {
+  readonly islandPoints?: number;
   readonly playerId: string;
   readonly name: string;
   readonly color: string;
@@ -229,6 +234,9 @@ export interface PlayerPublicSummary {
 
 export interface PlayerView {
   readonly navigation?: {
+    readonly goldPlayer: string | null;
+    readonly goldRemaining: number;
+    readonly pirateSites: readonly HexId[];
     readonly stock: number;
     readonly sites: readonly EdgeId[];
     readonly moves: readonly { from: EdgeId; destinations: readonly EdgeId[] }[];

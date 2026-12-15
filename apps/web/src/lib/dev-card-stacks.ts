@@ -222,7 +222,11 @@ export function buildDevCardStacks(
       bucket: group.bucket,
       count: sortedCards.length,
       cards: sortedCards,
-      meta: DEV_CARD_CATALOG[group.kind],
+      meta: gameView.navigation && (group.kind === "knight" || group.kind === "road_building") ?
+        { ...DEV_CARD_CATALOG[group.kind], description: group.kind === "knight"
+          ? "Mueve al ladrón o al pirata y roba a un rival afectado."
+          : "Coloca dos tramos gratis, en cualquier combinación de caminos y barcos." }
+        : DEV_CARD_CATALOG[group.kind],
       status: getCardPlayStatus(representative, gameView, isMyTurn),
     });
   }

@@ -339,6 +339,22 @@ export function applyGameAction(
     };
   }
 
+  if (action.type === "TAKE_GOLD") {
+    const [claim, ...goldQueue] = state.goldQueue ?? [];
+    const p = state.players[playerId];
+    const r = action.resource;
+    if (state.phase !== "GOLD" || !p || claim?.playerId !== playerId || !claim || !(state.bank[r] > 0))
+      return { ok:false, code:"INVALID_PHASE", message:"No puedes retirar ese recurso." };
+    const revision = state.revision + 1;
+    const bank = { ...state.bank, [r]:state.bank[r]-1 };
+    const event:GameEvent = { id:"gold-"+revision, revision, type:"RESOURCES_PRODUCED", timestamp:nowIso, playerId,
+      message:p.name+" eligió "+RESOURCE_LABELS_ES[r]+" en la mina de oro." };
+    return { ok:true, newEvents:[event], state:{ ...state, revision, bank, goldQueue,
+      phase: goldQueue.length && countResources(bank) ? "GOLD" : "MAIN",
+      players:{ ...state.players, [playerId]:{ ...p, resources:{ ...p.resources, [r]:p.resources[r]+1 } } },
+      lastProduction:[...state.lastProduction,{ hexId:claim.hexId, resource:r, payouts:{ [playerId]:1 } }],
+      events:appendCappedEvents(state.events,[event]) } };
+  }
   // Opponent responses to open trades and simultaneous 7-roll discards
   // are permitted outside active-player turn ownership.
   if (action.type === "ACCEPT_TRADE" || action.type === "DECLINE_TRADE") {
@@ -430,6 +446,7 @@ export function applyGameAction(
     }
     const nextBank: ResourceHand = { ...state.bank };
     const lastProduction: ProductionRecord[] = [];
+    const goldQueue: { playerId:string; hexId:BoardState["hexes"][number]["id"] }[] = [];
 
     let nextPhaseAfterRoll: GamePhase = "MAIN";
     const nextPendingDiscards: Record<string, number> = {};
@@ -492,6 +509,13 @@ export function applyGameAction(
           hex.numberToken !== total ||
           hex.id === state.board.robberHexId
         ) {
+          continue;
+        }
+        if (hex.terrain === "gold") {
+          for (const v of topology.hexToVertices[hex.id]!) {
+            const p = state.vertexPieces[v];
+            if (p) for (let i=0; i<(p.kind==="city" ? 2 : 1); i++) goldQueue.push({ playerId:p.playerId, hexId:hex.id });
+          }
           continue;
         }
         const res = TERRAIN_TO_RESOURCE[hex.terrain];
@@ -628,6 +652,12 @@ export function applyGameAction(
       }
     }
 
+    if (goldQueue.length && countResources(nextBank)) {
+      const first = state.turnOrder.indexOf(playerId);
+      const order = (id:string) => (state.turnOrder.indexOf(id)-first+state.turnOrder.length)%state.turnOrder.length;
+      goldQueue.sort((a,b)=>order(a.playerId)-order(b.playerId));
+      nextPhaseAfterRoll = "GOLD";
+    }
     const nextRollHistory = [...state.rollHistory, rollRecord].slice(
       -MAX_ROLL_HISTORY,
     );
@@ -637,6 +667,7 @@ export function applyGameAction(
       revision: nextRevision,
       bank: nextBank,
       players: nextPlayers,
+      goldQueue,
       phase: nextPhaseAfterRoll,
       lastRoll: rollRecord,
       rollHistory: nextRollHistory,
@@ -702,6 +733,7 @@ export function applyGameAction(
     };
   }
 
+  if (action.type === "RETIRE_PIRATE") return applyMoveRobberAction(state,playerId,null,nowIso,topology);
   if (action.type === "MOVE_ROBBER") {
     return applyMoveRobberAction(state, playerId, action.hexId, nowIso, topology);
   }
@@ -998,6 +1030,7 @@ export function normalizeGameState(
   }
 
   return {
+    goldQueue: raw.goldQueue ?? [],
     movedShip: raw.movedShip ?? false,
     version: 1,
     revision: raw.revision ?? 1,
@@ -1082,6 +1115,7 @@ export function createPlayerProjector(
         devCardCount: p.devCards.length,
         knightsPlayed: p.knightsPlayed,
         roadLength,
+        islandPoints: breakdown.islandPoints,
         settlementCount: breakdown.settlements,
         cityCount: breakdown.cities,
         hasLongestRoad: state.longestRoadHolderId === p.playerId,
@@ -1214,7 +1248,12 @@ function projectViewer(
     winnerPlayerId: state.winnerPlayerId,
     legalVertices,
     legalEdges,
-    ...(state.board.pirateHexId !== undefined ? { navigation: { stock: shipStock(state, viewerPlayerId), sites: shipSites(state,viewerPlayerId,topology), moves: moves(state,viewerPlayerId,topology) } } : {}),
+    ...(state.board.pirateHexId !== undefined ? { navigation: {
+      goldPlayer: state.phase === "GOLD" ? state.goldQueue?.[0]?.playerId ?? null : null,
+      goldRemaining: state.phase === "GOLD" ? state.goldQueue?.filter(g=>g.playerId===viewerPlayerId).length ?? 0 : 0,
+      pirateSites: state.phase === "MOVE_ROBBER" && state.activePlayerId === viewerPlayerId
+        ? state.board.hexes.filter(h=>h.terrain==="sea" && h.id!==state.board.pirateHexId).map(h=>h.id) : [],
+      stock: shipStock(state, viewerPlayerId), sites: shipSites(state,viewerPlayerId,topology), moves: moves(state,viewerPlayerId,topology) } } : {}),
     legalRoadEdges,
     legalSettlementVertices,
     legalCityVertices,
