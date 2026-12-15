@@ -43,6 +43,12 @@ El motor compila un `CompiledRuleSet` a partir de módulos declarativos (`GameMo
 - Puntos de extensión: registros de terrenos/recursos/piezas/costes/escenarios, hooks de preparación (`setup`), flujo de turno (`turnFlow`), producción (`production`), conectividad (`connectivity`), manejadores de acciones, evaluadores de victoria y proyección privada.
 - Los módulos no implementados no se exponen en el registro público ni en la interfaz de configuración.
 
+### Horizontes
+
+El módulo `horizonsModule` amplía el continente generado en el servidor con islas, mar y dos minas. La generación usa la semilla pública del mapa. Los dados, robos y mazo mantienen fuentes independientes. El motor construye la topología con `compileRules`. En el juego base solo la tierra es jugable. La presencia de `pirateHexId` indica un mapa navegable incluso si su valor es `null` porque el pirata se retiró.
+
+El motor guarda el turno de construcción de los barcos, el movimiento usado y la cola de elecciones de oro. Calcula las islas ocupadas a partir de los edificios de cada jugador. La proyección `navigation` incluye la reserva, aristas de construcción, movimientos por origen, destinos del pirata y la elección de oro pendiente. El `ClientModulePlugin` de Horizontes incorpora el barco al panel y traduce las posiciones autorizadas en acciones del tablero. El servidor comprueba de nuevo cada acción.
+
 ## 5. Persistencia, sincronización y alojamiento gratuito
 
 - **Un Durable Object por sala**: identificado de forma determinista por el código de sala normalizado (`env.GAME_ROOM.idFromName(roomCode)`).
@@ -66,8 +72,8 @@ La superficie de gestos cubre el lienzo y mantiene fija la máscara degradada. E
 
 ## 8. Bots experimentales
 
-En `APP_ENV=preview` el anfitrión puede asignar hasta cuatro plazas del lobby a bots. Se guardan como jugadores sin credenciales ni WebSocket, y el servidor los excluye de la elección de anfitrión. La validación de plazas y la escritura de los asientos ocurren en el mismo turno síncrono del Durable Object.
+En `APP_ENV=preview` el anfitrión puede asignar hasta cinco plazas del lobby a bots. Se guardan como jugadores sin credenciales ni WebSocket, y el servidor los excluye de la elección de anfitrión. La validación de plazas y la escritura de los asientos ocurren en el mismo turno síncrono del Durable Object.
 
-La política en `apps/worker/src/bots/` recibe la proyección del propio jugador, geometría pública y un generador seudoaleatorio independiente. Su observación omite la semilla del mapa y los textos de eventos. En partidas con bots, el servidor genera también una semilla privada e independiente para el mazo de desarrollo. La política puntúa producción y complementariedad inicial, compara costes y probabilidad de completar proyectos, estima amenazas y recursos rivales mediante información pública y mantiene un presupuesto de acciones. Es una primera heurística. Su fuerza frente a jugadores humanos se desconoce.
+La política en `apps/worker/src/bots/` recibe la proyección del propio jugador, geometría pública y un generador seudoaleatorio independiente. Su observación omite la semilla del mapa y los textos de eventos. En partidas con bots, el servidor genera también una semilla privada e independiente para el mazo de desarrollo. La política puntúa producción y complementariedad inicial, compara costes y probabilidad de completar proyectos, estima amenazas y recursos rivales mediante información pública y mantiene un presupuesto de acciones. En Horizontes también busca rutas marítimas hasta islas sin colonizar por el bot, considera el bloqueo del pirata y resuelve las elecciones de oro. Es una primera heurística. Su fuerza frente a jugadores humanos se desconoce.
 
 `GameRoom` usa la misma alarma persistente para caducidad y trabajo pendiente de bots. Cada paso consulta la revisión guardada, elige a un bot con una decisión legal pendiente y persiste como máximo una acción usando el mismo motor y registro que las acciones humanas. Las ofertas a humanos solo retrasan el turno del bot hasta el vencimiento de la oferta. La actividad de un bot no amplía la caducidad de la sala.

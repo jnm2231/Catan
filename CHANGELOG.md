@@ -13,10 +13,12 @@ Todos los cambios relevantes del proyecto se documentan en este archivo siguiend
 - El tablero móvil se renderiza por debajo de las fichas al acercar o arrastrar. Banco y comercio mantienen sus acciones a la vista en pantallas bajas. El marco de los dados admite totales de dos dígitos y el botón principal alterna entre tirar y terminar el turno.
 
 ### Added
-- Horizontes incorpora Continente procedural para 3–6 jugadores, barcos, rutas mixtas, pirata, minas de oro y 2 PV por la primera colonización de cada isla menor. El objetivo admite hasta 16 PV.
+- Horizontes incorpora Continente procedural para 3–6 jugadores, barcos, rutas mixtas, pirata, minas de oro y 2 PV por el primer poblado de cada jugador en cada isla menor. El objetivo admite hasta 16 PV.
+- Manuales ilustrados de Mesa ampliada y Horizontes junto a las opciones de creación. El panel de construcción incluye el barco y permite elegir un origen y un destino para moverlo.
+- Los bots de experimental planifican travesías, usan el pirata y eligen recursos del oro. Las salas conservan el mapa y las decisiones pendientes al volver a conectar.
 - Soft clipping del tablero mediante máscaras CSS de degradado (`linear-gradient`) fijas a pantalla en los cuatro bordes en escritorio y móvil horizontal (y eje vertical en móvil vertical), revelando el fondo oceánico original sin impacto medible en FPS ni frame pacing.
 - Grabador de trazas de rendimiento en las herramientas experimentales, con captura temporal o manual, cronología de cámara y partida, y descarga privada en JSON.
-- Hasta cuatro bots autónomos en los lobbies experimentales. El anfitrión ajusta la cantidad antes de empezar y el servidor ejecuta sus acciones por el motor con el mismo estado y eventos de una partida humana.
+- Hasta cinco bots autónomos en los lobbies experimentales. El anfitrión ajusta la cantidad antes de empezar y el servidor ejecuta sus acciones por el motor con el mismo estado y eventos de una partida humana.
 - Interfaz táctil de partida adaptada a vertical y horizontal, con gestos y recentrado del tablero, recursos y costes a la vista, tirada sobre los dados y paneles temporales para el comercio y la mano privada.
 - **Rediseño visual V3 y sistema de animaciones en cliente**:
   - Nueva distribución **V3** en `BoardScreen`: franja horizontal superior de jugadores, panel interactivo de construcción desde costes (`BuildingCostsPanel`), mano física de cartas de desarrollo con modal ampliado (`DevCardsPanel`) e historial desplegable flotante (`ActionLogDrawer`).

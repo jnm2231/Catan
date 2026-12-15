@@ -8,10 +8,10 @@ Aplicación web multijugador por turnos inspirada en el juego de mesa Catán, or
 
 1. Juego base de 3–4 jugadores.
 2. Mesa ampliada de 5–6 jugadores con turnos del juego base.
-3. Horizontes para 3–6 jugadores, inicialmente con Continente visible.
+3. Horizontes para 3–6 jugadores, con Continente visible, 2–5 islas y extensión marítima configurables o aleatorias. Los manuales ilustrados de cada ampliación se abren al crear la partida.
 4. Dominios para 3–6 jugadores.
 5. Combinación de expansiones compatibles.
-6. Archipiélago, generación libre, niebla de exploración y elección entre turnos base y emparejados para 5–6 jugadores.
+6. Panel avanzado con previsualización del mapa, Archipiélago, generación libre, niebla de exploración y elección entre turnos base y emparejados para 5–6 jugadores.
 
 ## 3. Requisitos funcionales
 

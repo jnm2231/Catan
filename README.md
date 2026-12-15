@@ -25,7 +25,8 @@ Aplicación web multijugador por turnos inspirada en el juego de mesa Catán, di
 
 ### Mesa ampliada y expansiones
 - **Mesa ampliada** permite jugar con 5–6 jugadores en un tablero de 30 terrenos y 11 puertos con los turnos del juego base.
-- El [roadmap](docs/ROADMAP.md) recoge las próximas expansiones **Horizontes** y **Dominios**, los futuros mapas y la elección de turnos para 5–6 jugadores. La estabilización y la publicación quedan para la última fase.
+- **Horizontes** añade Continente para 3–6 jugadores. Cada partida puede generar una costa distinta alrededor del continente y de dos a cinco islas menores. El mapa se revela completo al empezar.
+- El [roadmap](docs/ROADMAP.md) reserva Dominios, nuevos mapas, el panel avanzado de previsualización y los turnos emparejados para fases posteriores.
 
 ---
 
@@ -107,8 +108,10 @@ Este comando arranca automáticamente:
 
 ## Cómo probar lo nuevo
 
-1. Activa **Horizontes** al crear la partida. Elige de 3 a 6 plazas. En la sala puedes dejar las islas y la extensión marítima al azar o fijarlas junto con la semilla. El objetivo inicial es de 14 PV.
-2. Funda un poblado en la costa continental. Pulsa **Usar barco** antes de seleccionar una arista marítima. En móvil confirma la posición.
+Los iconos de libro junto a la capacidad de la sala y a **Horizontes** abren los manuales ilustrados. Puedes leerlos sin modificar la partida.
+
+1. Activa **Horizontes** al crear la partida. Elige de 3 a 6 plazas. En la sala puedes dejar las islas y la extensión marítima al azar o fijarlas junto con la semilla. El objetivo inicial es de 14 PV y se puede ajustar entre 8 y 16. En experimental puedes completar las plazas con bots.
+2. Para repetir el ejemplo de las pruebas, elige cuatro islas, extensión normal y la semilla **puerto** con generación aleatoria clásica. Funda un poblado en la costa continental. Pulsa **Usar barco** antes de seleccionar una arista marítima. En móvil confirma la posición.
 3. Tras tirar los dados, abre **Construir** para colocar barcos o desplazar uno de un extremo abierto. Llega a una isla menor y construye allí un poblado. Verás los 2 PV extra en la ficha del jugador.
 4. Al salir un 7 o jugar un caballero, elige entre **Ladrón** y **Pirata**. Si produce tu mina de oro, elige una carta por poblado o dos por ciudad.
 
