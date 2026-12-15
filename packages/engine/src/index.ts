@@ -18,6 +18,7 @@ export {
   BOARD_LAYOUTS,
   type BoardLayoutSpec,
 } from "./board/layouts.js";
+export { horizonsModule, type SeaOptions } from "./board/horizons.js";
 export { generateBoard, type GenerateBoardOptions } from "./board/generator.js";
 export {
   type ResourceHand,

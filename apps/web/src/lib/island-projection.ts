@@ -22,13 +22,16 @@ export function contour(points: readonly Point2D[], distance: number) {
 
 export function projectIsland(hexes: readonly BoardHex[], ports: readonly BoardPort[]) {
   const land = hexes.filter((hex) => hex.terrain !== "sea");
-  const topology = buildBoardTopology(land.map((hex) => hex.coord));
+  const sea = land.some(h => h.island !== undefined) ? hexes.filter(h => h.terrain === "sea") : [];
+  const topology = buildBoardTopology((sea.length ? hexes : land).map((hex) => hex.coord));
   const centers = new Map<string, Point2D>(hexes.map((hex) => [hex.id, axialToPixel(hex.coord)]));
   const vertices = new Map<VertexId, Point2D>(topology.vertexIds.map((id) => [id, vertexIdToPixel(id)]));
   const edges = getCoastlines(topology).map((loop) => loop.vertices.map((id) => vertices.get(id)!));
   const curves = [5, 10, 15, 20, 25, 30].map((distance) => edges
     .map((loop) => "M" + pointsToSvgString(contour(loop, distance)) + "Z").join(" "));
 
+  const coasts = sea.length ? getCoastlines(buildBoardTopology(land.map(h => h.coord))).map(loop =>
+    "M" + pointsToSvgString(loop.vertices.map(id => vertices.get(id)!)) + "Z") : [];
   const harbours = ports.map((port) => {
     const a = vertices.get(port.vertices[0])!;
     const b = vertices.get(port.vertices[1])!;
@@ -60,7 +63,7 @@ export function projectIsland(hexes: readonly BoardHex[], ports: readonly BoardP
     width: 2 * Math.max(HEX_SIZE, ...xs),
     height: 2 * Math.max(HEX_SIZE, ...ys),
   };
-  return { land, topology, centers, vertices, curves, harbours, bounds };
+  return { coasts, sea, land, topology, centers, vertices, curves, harbours, bounds };
 }
 
 export type Island = ReturnType<typeof projectIsland>;

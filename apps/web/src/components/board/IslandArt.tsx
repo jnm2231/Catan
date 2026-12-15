@@ -16,6 +16,19 @@ export const IslandArt = memo(function IslandArt({ island, compact }: {
         {island.curves.map((d, i) => <path key={i} d={d} strokeWidth="1"
           strokeOpacity={.56 - i * .06} fill={i === 0 ? "#20545a" : "none"}/>)}
       </g>
+      <g data-layer="shallows">
+        {island.sea.map(({ id, coord: { q, r } }) => {
+          const center = island.centers.get(id)!;
+          const variant = (3*q + 2*r + 50) % 5;
+          return <g key={id} transform={`translate(${center.x} ${center.y}) scale(${HEX_SIZE / 64})`}>
+            <use href={"#" + prefix + "-sea"}/>
+            {variant !== 3 && <path transform={`translate(${variant*6-12} ${variant*7-13})`}
+              d="M-13 0q3-4 7 0t7 0 7 0 7 0" fill="none" stroke="#b1dfd4" strokeOpacity=".56" strokeWidth="1.55"/>}
+          </g>;
+        })}
+        {island.coasts.map((d,i) => <path key={i} d={d} fill="none" stroke="#acd6bf" strokeOpacity=".32"
+          strokeLinejoin="round" strokeWidth={i ? 9 : 18}/>)}
+      </g>
       <g data-layer="terrain">
         {island.land.map((hex) => {
           const center = island.centers.get(hex.id)!;

@@ -12,7 +12,7 @@ export function reuseBoardGeometry(previous: BoardStateDto, next: BoardStateDto)
 
   for (const [i, hex] of next.hexes.entries()) {
     const old = previous.hexes[i]!;
-    if (old.id !== hex.id || old.terrain !== hex.terrain || old.numberToken !== hex.numberToken ||
+    if (old.island !== hex.island || old.id !== hex.id || old.terrain !== hex.terrain || old.numberToken !== hex.numberToken ||
         old.visibility !== hex.visibility || old.coord.q !== hex.coord.q || old.coord.r !== hex.coord.r) return next;
   }
   for (const [i, port] of next.ports.entries()) {
@@ -21,7 +21,7 @@ export function reuseBoardGeometry(previous: BoardStateDto, next: BoardStateDto)
         old.landHexId !== port.landHexId || old.seaHexId !== port.seaHexId ||
         old.vertices[0] !== port.vertices[0] || old.vertices[1] !== port.vertices[1]) return next;
   }
-  return previous.robberHexId === next.robberHexId
+  return previous.pirateHexId === next.pirateHexId && previous.robberHexId === next.robberHexId
     ? previous
     : { ...next, hexes: previous.hexes, ports: previous.ports };
 }

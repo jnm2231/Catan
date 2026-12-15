@@ -214,6 +214,8 @@ export function getLegalSetupPositions(
 
   if (state.setupSubStep === "PLACE_SETTLEMENT") {
     const legalVertices = topology.vertexIds.filter((vId) => {
+      if (state.board.pirateHexId && !topology.vertexToHexes[vId]?.some(id =>
+        state.board.hexes.some(h => h.id === id && h.island === 0))) return false;
       if (state.vertexPieces[vId]) {
         return false;
       }

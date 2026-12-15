@@ -20,7 +20,10 @@ import type {
   TerrainType,
 } from "./types.js";
 
+import { horizonsModule, type SeaOptions } from "./horizons.js";
+
 export interface GenerateBoardOptions {
+  readonly horizons?: SeaOptions | undefined;
   readonly layoutId: BoardLayoutId;
   readonly mode: BoardGenerationMode;
   readonly seed: string;
@@ -279,7 +282,7 @@ export function generateBoard(options: GenerateBoardOptions): BoardState {
   const robberHex = landHexes.find((h) => h.terrain === "desert") ?? null;
   const ports = buildPorts(landTopology, seaCoords, chosenPorts);
 
-  return {
+  const base: BoardState = {
     layoutId: options.layoutId,
     seed: options.seed,
     generationMode: options.mode,
@@ -287,4 +290,5 @@ export function generateBoard(options: GenerateBoardOptions): BoardState {
     ports,
     robberHexId: robberHex?.id ?? null,
   };
+  return options.horizons ? horizonsModule.generate(base, options.horizons) : base;
 }

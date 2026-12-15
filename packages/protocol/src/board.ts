@@ -37,6 +37,7 @@ export const TerrainTypeSchema = z.enum([
   "fields",
   "mountains",
   "desert",
+  "gold",
   "sea",
 ]);
 
@@ -52,6 +53,7 @@ export const PortKindSchema = z.enum([
 export const BoardLayoutIdSchema = z.enum(["standard_3_4", "extended_5_6"]);
 
 export const BoardHexSchema = z.object({
+  island: z.number().int().min(0).max(5).optional(),
   id: HexIdSchema,
   coord: AxialCoordSchema,
   terrain: TerrainTypeSchema,
@@ -74,6 +76,7 @@ export const BoardStateSchema = z.object({
   generationMode: BoardGenerationModeSchema,
   hexes: z.array(BoardHexSchema),
   ports: z.array(BoardPortSchema),
+  pirateHexId: HexIdSchema.optional(),
   robberHexId: HexIdSchema.nullable(),
 });
 

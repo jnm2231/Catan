@@ -9,6 +9,7 @@ export type TerrainType =
   | "fields"
   | "mountains"
   | "desert"
+  | "gold"
   | "sea";
 
 export type PortKind = "generic" | ResourceType;
@@ -21,6 +22,7 @@ export type BoardGenerationMode =
   | "balanced_random";
 
 export interface BoardHex {
+  readonly island?: number | undefined;
   readonly id: HexId;
   readonly coord: AxialCoord;
   readonly terrain: TerrainType;
@@ -38,6 +40,7 @@ export interface BoardPort {
 }
 
 export interface BoardState {
+  readonly pirateHexId?: HexId | undefined;
   readonly layoutId: BoardLayoutId;
   readonly seed: string;
   readonly generationMode: BoardGenerationMode;

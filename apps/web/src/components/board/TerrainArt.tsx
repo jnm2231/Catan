@@ -8,7 +8,7 @@ export const TERRAIN_LABELS_ES = {
   pasture: `Pastos (${RESOURCE_LABELS_ES.wool})`,
   fields: `Campos (${RESOURCE_LABELS_ES.grain})`,
   mountains: `Montañas (${RESOURCE_LABELS_ES.ore})`,
-  desert: "Desierto", sea: "Mar",
+  gold: "Mina de oro", desert: "Desierto", sea: "Mar",
 } satisfies Record<TerrainType, string>;
 
 export const PORT_LABELS_ES = {
@@ -22,7 +22,7 @@ export const PORT_LABELS_ES = {
 
 const colors = {
   forest: "#76a579", hills: "#e3a16b", pasture: "#b8cc87", fields: "#eabe56",
-  mountains: "#acc0c6", desert: "#ecd09b",
+  mountains: "#acc0c6", desert: "#ecd09b", gold: "#ecce89",
 } satisfies Record<Land, string>;
 
 const silhouette = pointsToSvgString(getHexCornerPoints({ x: 0, y: 0 }, 64));
@@ -130,12 +130,27 @@ function Desert() {
   </>;
 }
 
-const print = { forest: Forest, hills: Cliffs, pasture: Pasture, fields: Fields, mountains: Mountains, desert: Desert };
+function Gold() {
+  return <>
+    <path fill="#987252" d="M-60-6-29-39-15-33 1-49 14-42 44-9 60-15V70H-60Z"/>
+    <path fill="#694d40" d="M1-49 14-42 44-9 60-15V70H-60V5L-29-39-18-8Z"/>
+    <path fill="#463936" d="M-60 12-29 2 4 9 37-6 59 0V70H-60Z"/>
+    <path fill="#bc8c53" d="M-60 27Q-29 12 4 25T60 15V70H-60Z"/>
+    <path fill="#836044" d="M-60 41Q-29 26 4 39T60 29V70H-60Z"/>
+    <path fill="#ffda59" d="M-50 13l9-15 9 2 5 10-13 6ZM23-16l5-12 9 4 5 11-11 5ZM-16 37l10-9 11 2 6 9-16 4Z"/>
+    <path fill="#fff1ac" d="M-50 13l9-15 9 2-9 4ZM23-16l5-12 9 4-8 3ZM-16 37l10-9 11 2-10 5Z"/>
+  </>;
+}
+
+const print = { gold: Gold, forest: Forest, hills: Cliffs, pasture: Pasture, fields: Fields, mountains: Mountains, desert: Desert };
 
 /** A single plate per terrain, reused by every tile in the same SVG. */
 export function TerrainDefs({ prefix }: { prefix: string }) {
   return (
     <defs>
+      <g id={prefix + "-sea"}>
+        <polygon points={silhouette} fill="#24616a" stroke="#719e9c" strokeWidth="1.15"/>
+      </g>
       <clipPath id={prefix + "-cut"}><polygon points={silhouette}/></clipPath>
       {(Object.keys(print) as Land[]).map((terrain) => {
         const Landscape = print[terrain];
