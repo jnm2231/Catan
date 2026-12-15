@@ -101,6 +101,16 @@ export function computeLongestRoadLength(
   return longest;
 }
 
+export function claimedIslands(state: GameState, playerId: string): Set<number> {
+  const claimed = new Set<number>();
+  for (const tile of state.board.hexes) {
+    if (tile.island && getHexVertices(tile.coord).some(v => state.vertexPieces[v]?.playerId === playerId)) {
+      claimed.add(tile.island);
+    }
+  }
+  return claimed;
+}
+
 /**
  * Counts settlement, city, award, and secret VP card points for a player.
  */
@@ -128,12 +138,7 @@ export function computePlayerVictoryBreakdown(
     ? player.devCards.filter((c) => c.kind === "victory_point").length
     : 0;
 
-  const claimed = new Set<number>();
-  for (const tile of state.board.hexes) {
-    if (tile.island && getHexVertices(tile.coord).some(v => state.vertexPieces[v]?.playerId === playerId))
-      claimed.add(tile.island);
-  }
-  const islandPoints = 2 * claimed.size;
+  const islandPoints = 2 * claimedIslands(state, playerId).size;
   const publicVictoryPoints =
     islandPoints + settlements + cities * 2 + longestRoad + largestArmy;
   const totalVictoryPoints = publicVictoryPoints + secretVpCards;

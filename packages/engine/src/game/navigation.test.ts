@@ -107,3 +107,22 @@ it("targets only ships at sea, blocks construction and returns from a knight",()
   const retire = applyGameAction(state,"A",{type:"RETIRE_PIRATE"},now);
   expect(retire.ok && retire.state.board.pirateHexId).toBeNull();
 });
+
+it("announces only the first landing on an island in the match history", () => {
+  const tile = board.hexes.find(h => h.island === 1)!;
+  const vertices = t.hexToVertices[tile.id]!;
+  const ship = t.hexToEdges[tile.id]!.find(e => t.edgeToHexes[e]!.some(h => !land.has(h)))!;
+  const a = t.edgeToVertices[ship]![0];
+  const b = vertices[(vertices.indexOf(a) + 3) % 6]!;
+  const state: GameState = { ...main,
+    edgePieces: { [ship]: { kind: "ship", playerId: "A" } },
+    players: { ...main.players, A: { ...main.players.A!,
+      resources: { lumber: 1, brick: 1, wool: 1, grain: 1, ore: 0 } } } };
+  const action = { type: "BUILD_SETTLEMENT", vertexId: a } as const;
+  const first = applyGameAction(state, "A", action, now);
+  if (!first.ok) throw Error(first.message);
+  expect(first.state.events.at(-1)?.message).toContain("2 PV");
+  const second = applyGameAction({ ...state, vertexPieces: { [b]: { kind: "city", playerId: "A" } } }, "A", action, now);
+  if (!second.ok) throw Error(second.message);
+  expect(second.state.events.at(-1)?.message).not.toContain("2 PV");
+});

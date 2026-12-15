@@ -482,7 +482,9 @@ export function applyGameAction(
           revision: nextRevision,
           type: "RESOURCES_PRODUCED",
           playerId,
-          message: `¡Salió un 7! ${actor.name} debe mover al ladrón.`,
+          message: state.board.pirateHexId !== undefined
+            ? "¡Salió un 7! " + actor.name + " elige entre ladrón y pirata."
+            : `¡Salió un 7! ${actor.name} debe mover al ladrón.`,
           timestamp: nowIso,
         });
       }

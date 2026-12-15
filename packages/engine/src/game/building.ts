@@ -2,9 +2,9 @@ import {
   type BoardTopology,
   type EdgeId,
   type VertexId,
-
 } from "@catan/geometry";
 import {
+  claimedIslands,
   evaluateActivePlayerVictory,
   recalculateLongestRoad,
 } from "./awards.js";
@@ -190,7 +190,7 @@ export function applyBuildAction(
       return {
         ok: false,
         code: "ILLEGAL_PLACEMENT",
-        message:
+        message: action.ship ? "Elige una arista de mar libre conectada a tu flota o a un edificio propio." :
           "Posición no válida: el camino debe conectarse a tu red sin atravesar poblados rivales.",
       };
     }
@@ -266,7 +266,7 @@ export function applyBuildAction(
         ok: false,
         code: "ILLEGAL_PLACEMENT",
         message:
-          "Posición no válida: el poblado debe conectarse a un camino propio y respetar la regla de distancia.",
+          "Posición no válida: el poblado debe conectarse a tu red y respetar la regla de distancia.",
       };
     }
 
@@ -282,12 +282,16 @@ export function applyBuildAction(
       state.activeTradeOffer !== null &&
       hasResources(updatedPlayer.resources, state.activeTradeOffer.offering);
 
+    const island = state.board.hexes.find(tile =>
+      tile.island && topology.vertexToHexes[action.vertexId]!.includes(tile.id))?.island;
+    const firstArrival = island && !claimedIslands(state, playerId).has(island);
     const buildEvent: GameEvent = {
       id: `evt-${nextRevision}-settlement-built`,
       revision: nextRevision,
       type: "SETTLEMENT_PLACED",
       playerId,
-      message: `${actor.name} construyó un poblado.`,
+      message: firstArrival ? actor.name + " fundó su primer poblado en la isla y ganó 2 PV adicionales."
+        : `${actor.name} construyó un poblado.`,
       timestamp: nowIso,
     };
 

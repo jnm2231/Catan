@@ -229,7 +229,7 @@ export function applyDevCardAction(
       return {
         ok: false,
         code: "ILLEGAL_PLACEMENT",
-        message: "El camino debe conectarse a tu red sin atravesar poblados rivales.",
+        message: action.ship ? "Ese barco no tiene una conexión válida." : "El camino debe conectarse a tu red sin atravesar poblados rivales.",
       };
     }
 
@@ -339,7 +339,9 @@ export function applyDevCardAction(
       revision: nextRevision,
       type: "DEV_CARD_PLAYED",
       playerId,
-      message: `${actor.name} jugó un Caballero y mueve al ladrón.`,
+      message: state.board.pirateHexId !== undefined
+        ? actor.name + " jugó un Caballero y elige entre ladrón y pirata."
+        : `${actor.name} jugó un Caballero y mueve al ladrón.`,
       timestamp: nowIso,
     };
 
@@ -404,7 +406,9 @@ export function applyDevCardAction(
       revision: nextRevision,
       type: "DEV_CARD_PLAYED",
       playerId,
-      message: `${actor.name} jugó Construcción de Carreteras (hasta ${freeCount} caminos gratis).`,
+      message: state.board.pirateHexId !== undefined
+        ? actor.name + " puede colocar caminos o barcos gratis (hasta " + freeCount + ")."
+        : `${actor.name} jugó Construcción de Carreteras (hasta ${freeCount} caminos gratis).`,
       timestamp: nowIso,
     };
 
