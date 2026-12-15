@@ -171,3 +171,15 @@
 .performance-trace h3 { margin: 0; }
 .performance-trace select { margin-inline-start: 8px; }
 .performance-trace-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.move-ship { width: 100%; margin-top: 12px; }
+@media (min-width: 760px) {
+  .building-menu.naval { width: min(94vw, 810px); }
+  .naval .projects { grid-template-columns: repeat(6,minmax(0,1fr)); }
+  .naval .project-option { grid-column: span 2; }
+  .naval .project-option:nth-child(4) { grid-column: 2/span 2; }
+}
+@media (max-width: 759px) {
+  .naval .projects { grid-template-columns: 1fr; gap: 6px; }
+  .naval .project-option { flex-direction: row; align-items: center; padding: 8px; gap: 10px; }
+}

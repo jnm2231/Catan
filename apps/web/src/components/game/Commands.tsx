@@ -4,7 +4,8 @@ import { isSetup } from "../../lib/turn-presentation.js";
 import { ROLL_GUARD_MS } from "../../lib/roll-guard.js";
 import { LineIcon } from "../icons/LineIcon.js";
 
-export function Commands({ view, mobile, disabled, building, build, exchange, cards, roll, endTurn, results }: {
+export function Commands({ routeToggle, view, mobile, disabled, building, build, exchange, cards, roll, endTurn, results }: {
+  routeToggle?: { ship: boolean; toggle: () => void } | undefined;
   view: PlayerViewDto;
   mobile: boolean;
   disabled: boolean;
@@ -42,10 +43,12 @@ export function Commands({ view, mobile, disabled, building, build, exchange, ca
         aria-haspopup={building ? undefined : "dialog"} data-cancel={building}>
         {building ? "Cancelar" : "Construir"}
       </button>
-      <button type="button" className="cmd" onClick={exchange} aria-haspopup="dialog"
+      {routeToggle ? <button type="button" className="cmd" onClick={routeToggle.toggle}>
+        {routeToggle.ship ? "Usar camino" : "Usar barco"}
+      </button> : <button type="button" className="cmd" onClick={exchange} aria-haspopup="dialog"
         data-testid="open-general-trade-btn" disabled={!actionable || Boolean(view.activeTradeOffer)}>
         Comerciar
-      </button>
+      </button>}
       {mobile && <button type="button" className="cmd hand-cmd" onClick={cards}
         aria-label={`Mis cartas (${hand})`} data-testid="open-dev-cards-btn" aria-haspopup="dialog">
         Cartas · {hand}
@@ -62,7 +65,7 @@ export function Commands({ view, mobile, disabled, building, build, exchange, ca
         </button>
       ) : (
         <span className="cmd-status cmd-main" data-testid="phase-status" data-mine={mine}>
-          <LineIcon kind={mine ? "fit" : "history"} size={18}/>{waiting}
+          <LineIcon kind={mine ? "fit" : "history"} size={18}/>{routeToggle?.ship ? "Barco" : waiting}
         </span>
       )}
     </nav>

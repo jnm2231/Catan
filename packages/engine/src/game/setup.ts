@@ -3,7 +3,7 @@ import {
   type BoardTopology,
   type EdgeId,
   type VertexId,
-  buildBoardTopology,
+
 } from "@catan/geometry";
 import type { BoardState, ResourceType, TerrainType } from "../board/types.js";
 import { type DeterministicRng, createSeededRng } from "../core/prng.js";
@@ -104,11 +104,9 @@ export interface CreateInitialGameStateOptions {
   readonly friendlyRobber?: boolean;
 }
 
-function getLandTopology(board: BoardState): BoardTopology {
-  const landCoords = board.hexes
-    .filter((h) => h.terrain !== "sea")
-    .map((h) => h.coord);
-  return buildBoardTopology(landCoords);
+import { compileRules, shipSites, shipStock, moves, relocate } from "./navigation.js";
+function getGameTopology(board: BoardState): BoardTopology {
+  return compileRules(board).topology;
 }
 
 /** Creates the initial authoritative GameState at the start of SETUP_FORWARD. */
@@ -210,7 +208,7 @@ export function getLegalSetupPositions(
     return { legalVertices: [], legalEdges: [] };
   }
 
-  const topology = cachedTopology ?? getLandTopology(state.board);
+  const topology = cachedTopology ?? getGameTopology(state.board);
 
   if (state.setupSubStep === "PLACE_SETTLEMENT") {
     const legalVertices = topology.vertexIds.filter((vId) => {
@@ -231,7 +229,8 @@ export function getLegalSetupPositions(
   ) {
     const incident =
       topology.vertexToEdges[state.lastPlacedSettlementVertexId] ?? [];
-    const legalEdges = incident.filter((eId) => !state.edgePieces[eId]);
+    const { land } = compileRules(state.board, topology);
+    const legalEdges = incident.filter(e => !state.edgePieces[e] && topology.edgeToHexes[e]!.some(h => land.has(h)));
     return { legalVertices: [], legalEdges };
   }
 
@@ -366,9 +365,10 @@ export function applyGameAction(
     };
   }
 
-  const topology = getLandTopology(state.board);
+  const topology = getGameTopology(state.board);
   const nextRevision = state.revision + 1;
 
+  if (action.type === "MOVE_SHIP") return relocate(state, playerId, topology, action.from, action.edgeId, nowIso);
   if (action.type === "ROLL_DICE") {
     if (state.phase !== "PRE_ROLL") {
       return {
@@ -684,6 +684,7 @@ export function applyGameAction(
       pendingDiscards: {},
       robberReturnPhase: null,
       robberVictimIds: [],
+      movedShip: false,
       playedDevCardThisTurn: false,
       freeRoadsRemaining: 0,
       activeTradeOffer: null,
@@ -872,14 +873,14 @@ export function applyGameAction(
       message: "Primero debes colocar un poblado.",
     };
   }
-  if (actor.pieceSupply.roads <= 0) {
+  if (!action.ship && actor.pieceSupply.roads <= 0) {
     return {
       ok: false,
       code: "OUT_OF_PIECES",
       message: "No te quedan caminos disponibles.",
     };
   }
-  if (!legalEdges.includes(action.edgeId)) {
+  if (!(action.ship ? shipSites(state,playerId,topology) : legalEdges).includes(action.edgeId)) {
     return {
       ok: false,
       code: "ILLEGAL_PLACEMENT",
@@ -899,7 +900,7 @@ export function applyGameAction(
       revision: nextRevision,
       type: "ROAD_PLACED",
       playerId,
-      message: `${actor.name} colocó un camino inicial.`,
+      message: action.ship ? actor.name + " colocó un barco inicial." : `${actor.name} colocó un camino inicial.`,
       timestamp: nowIso,
     },
   ];
@@ -941,7 +942,7 @@ export function applyGameAction(
     revision: nextRevision,
     edgePieces: {
       ...state.edgePieces,
-      [action.edgeId]: { kind: "road", playerId },
+      [action.edgeId]: { kind: action.ship ? "ship" : "road", playerId },
     },
     players: {
       ...state.players,
@@ -949,7 +950,7 @@ export function applyGameAction(
         ...actor,
         pieceSupply: {
           ...actor.pieceSupply,
-          roads: actor.pieceSupply.roads - 1,
+          roads: actor.pieceSupply.roads - (action.ship ? 0 : 1),
         },
       },
     },
@@ -997,6 +998,7 @@ export function normalizeGameState(
   }
 
   return {
+    movedShip: raw.movedShip ?? false,
     version: 1,
     revision: raw.revision ?? 1,
     previewFreeBuildPlayerId: raw.previewFreeBuildPlayerId ?? null,
@@ -1061,7 +1063,7 @@ export function createPlayerProjector(
   rawState: GameState,
 ): (viewerPlayerId: string, previewTools?: boolean) => PlayerView {
   const state = normalizeGameState(rawState);
-  const topology = getLandTopology(state.board);
+  const topology = getGameTopology(state.board);
   const isFinished = state.phase === "FINISHED";
 
   const orderedPlayers: PlayerPublicSummary[] = state.turnOrder
@@ -1212,6 +1214,7 @@ function projectViewer(
     winnerPlayerId: state.winnerPlayerId,
     legalVertices,
     legalEdges,
+    ...(state.board.pirateHexId !== undefined ? { navigation: { stock: shipStock(state, viewerPlayerId), sites: shipSites(state,viewerPlayerId,topology), moves: moves(state,viewerPlayerId,topology) } } : {}),
     legalRoadEdges,
     legalSettlementVertices,
     legalCityVertices,

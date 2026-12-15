@@ -176,7 +176,7 @@ const PiecesLayer = memo(function PiecesLayer({
               data-piece-road={eId}
               className={isNewRoad ? "road-place-pop" : undefined}
             >
-              <RoadPiece
+              <RoadPiece ship={piece.kind === "ship"}
                 pA={pA}
                 pB={pB}
                 colorHex={playerColorById.get(piece.playerId) ?? "#c2442c"}

@@ -16,6 +16,7 @@ interface BotWork {
 const READ_MS: Readonly<Record<GameEventType, number>> = {
   GAME_STARTED: 1_300,
   SETTLEMENT_PLACED: 1_080,
+  SHIP_MOVED: 850,
   ROAD_PLACED: 850,
   CITY_BUILT: 1_480,
   INITIAL_RESOURCES_GRANTED: 1_600,

@@ -6,7 +6,7 @@ import { BuildingIcon, ResourceIcon } from "./icons/GameIcons.js";
 
 export function BuildingCostsPanel({ view, choose, close, disabled }: {
   view: PlayerViewDto;
-  choose: (key: Purchase) => void;
+  choose: (key: Purchase | "move") => void;
   close: () => void;
   disabled: boolean;
 }) {
@@ -14,7 +14,7 @@ export function BuildingCostsPanel({ view, choose, close, disabled }: {
   const color = PLAYER_COLOR_META[asPlayerColor(seat?.color)].hex;
 
   return (
-    <Dialog title="Construir" className="building-menu" onClose={close} testId="build-panel">
+    <Dialog title="Construir" className={view.navigation ? "building-menu naval" : "building-menu"} onClose={close} testId="build-panel">
       <div className="projects">
         {projectOptions(view).map(({ key, label, materials, enabled, count, hint, free }) => (
           <button type="button" className="project-option" key={key} disabled={!enabled || disabled}
@@ -37,6 +37,8 @@ export function BuildingCostsPanel({ view, choose, close, disabled }: {
           </button>
         ))}
       </div>
+      {Boolean(view.navigation?.moves.length) && <button className="btn btn-outline move-ship"
+        disabled={disabled} onClick={() => choose("move")}>Mover un barco</button>}
     </Dialog>
   );
 }

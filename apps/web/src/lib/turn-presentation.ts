@@ -12,6 +12,9 @@ export function isSetup(phase: Phase) {
 /** Short prompts belong to the turn, independently of the most recent event. */
 export function turnInstruction(view: Pick<PlayerViewDto, "phase" | "setupSubStep" | "freeRoadsRemaining" |
   "pendingDiscards" | "viewerPlayerId" | "activePlayerId">, build: BuildMode) {
+  if (build === "ship") return "Coloca un barco";
+  if (build === "move") return "Elige un barco";
+  if (build.startsWith("E:")) return "Elige el destino";
   const mine = view.activePlayerId === view.viewerPlayerId;
   switch (view.phase) {
     case "SETUP_FORWARD":

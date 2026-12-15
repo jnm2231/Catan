@@ -2,7 +2,7 @@ import {
   type BoardTopology,
   type EdgeId,
   type VertexId,
-  buildBoardTopology,
+
 } from "@catan/geometry";
 import {
   evaluateActivePlayerVictory,
@@ -53,12 +53,7 @@ export type BuildActionResult =
       readonly message: string;
     };
 
-function getLandTopology(state: GameState): BoardTopology {
-  const landCoords = state.board.hexes
-    .filter((h) => h.terrain !== "sea")
-    .map((h) => h.coord);
-  return buildBoardTopology(landCoords);
-}
+import { compileRules, SHIP_COST, shipSites } from "./navigation.js";
 
 /**
  * Computes legal road, settlement, and city build positions for `playerId`
@@ -77,11 +72,11 @@ export function getLegalBuildPositions(
     };
   }
 
-  const topology = cachedTopology ?? getLandTopology(state);
+  const { topology, land } = compileRules(state.board, cachedTopology);
 
   const legalRoadEdges: EdgeId[] = [];
   for (const eId of topology.edgeIds) {
-    if (state.edgePieces[eId]) {
+    if (state.edgePieces[eId] || !topology.edgeToHexes[eId]!.some(h => land.has(h))) {
       continue;
     }
     const endpoints = topology.edgeToVertices[eId];
@@ -97,7 +92,7 @@ export function getLegalBuildPositions(
       const incidentEdges = topology.vertexToEdges[vId] ?? [];
       return incidentEdges.some(
         (adjEdgeId) =>
-          adjEdgeId !== eId && state.edgePieces[adjEdgeId]?.playerId === playerId,
+          adjEdgeId !== eId && state.edgePieces[adjEdgeId]?.kind === "road" && state.edgePieces[adjEdgeId]?.playerId === playerId,
       );
     });
     if (connects) {
@@ -108,6 +103,7 @@ export function getLegalBuildPositions(
   const legalSettlementVertices: VertexId[] = [];
   const legalCityVertices: VertexId[] = [];
   for (const vId of topology.vertexIds) {
+    if (!topology.vertexToHexes[vId]!.some(h => land.has(h))) continue;
     const piece = state.vertexPieces[vId];
     if (piece) {
       if (piece.playerId === playerId && piece.kind === "settlement") {
@@ -175,22 +171,22 @@ export function applyBuildAction(
   const positions = getLegalBuildPositions(state, playerId, topology);
 
   if (action.type === "BUILD_ROAD") {
-    if (actor.pieceSupply.roads <= 0) {
+    if (!action.ship && actor.pieceSupply.roads <= 0) {
       return {
         ok: false,
         code: "OUT_OF_PIECES",
         message: "No te quedan caminos disponibles en tu reserva.",
       };
     }
-    const cost = freeBuild ? NO_BUILD_COST : BUILDING_COSTS.road;
+    const cost = freeBuild ? NO_BUILD_COST : action.ship ? SHIP_COST : BUILDING_COSTS.road;
     if (!hasResources(actor.resources, cost)) {
       return {
         ok: false,
         code: "INSUFFICIENT_RESOURCES",
-        message: "Te faltan recursos para construir un camino (1 Madera, 1 Arcilla).",
+        message: action.ship ? "Necesitas madera y lana." : "Te faltan recursos para construir un camino (1 Madera, 1 Arcilla).",
       };
     }
-    if (!positions.legalRoadEdges.includes(action.edgeId)) {
+    if (!(action.ship ? shipSites(state,playerId,topology) : positions.legalRoadEdges).includes(action.edgeId)) {
       return {
         ok: false,
         code: "ILLEGAL_PLACEMENT",
@@ -204,7 +200,7 @@ export function applyBuildAction(
       resources: subtractResources(actor.resources, cost),
       pieceSupply: {
         ...actor.pieceSupply,
-        roads: actor.pieceSupply.roads - 1,
+        roads: actor.pieceSupply.roads - (action.ship ? 0 : 1),
       },
     };
     const keepOffer =
@@ -215,7 +211,7 @@ export function applyBuildAction(
       revision: nextRevision,
       type: "ROAD_PLACED",
       playerId,
-      message: `${actor.name} construyó un camino.`,
+      message: action.ship ? actor.name + " construyó un barco." : `${actor.name} construyó un camino.`,
       timestamp: nowIso,
     };
 
@@ -225,7 +221,7 @@ export function applyBuildAction(
       bank: addResources(state.bank, cost),
       edgePieces: {
         ...state.edgePieces,
-        [action.edgeId]: { kind: "road", playerId },
+        [action.edgeId]: action.ship ? { kind: "ship", playerId, builtTurn: state.turnNumber } : { kind: "road", playerId },
       },
       players: {
         ...state.players,

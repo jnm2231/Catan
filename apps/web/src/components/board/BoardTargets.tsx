@@ -3,7 +3,7 @@ import type { EdgeId, VertexId } from "@catan/geometry";
 import type { Island } from "../../lib/island-projection.js";
 import type { Point2D } from "../../lib/hex-projection.js";
 import { PLACEMENT_NAMES, type BoardSelection, type LocationId, type TargetMap } from "../../lib/placements.js";
-import { RobberMark, TownMark } from "../icons/PieceMarks.js";
+import { ShipMark, RobberMark, TownMark } from "../icons/PieceMarks.js";
 import { PORT_LABELS_ES, TERRAIN_LABELS_ES } from "./TerrainArt.js";
 
 interface Props {
@@ -113,7 +113,7 @@ export const BoardTargets = memo(function BoardTargets({ consumeTap, island, col
         data-vertex-id={vertex ? id : undefined} data-legal-vertex={vertex && !city || undefined}
         data-edge-id={edge ? id : undefined} data-legal-edge={edge || undefined}
         data-legal-city={city || undefined} data-legal-robber-hex={robber ? id : undefined}
-        aria-label={PLACEMENT_NAMES[action.type] + " · " + label}
+        aria-label={("ship" in action && action.ship ? "Colocar barco" : PLACEMENT_NAMES[action.type]) + " · " + label}
         role="button" tabIndex={targets.keys().next().value === id ? 0 : -1}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
@@ -148,6 +148,7 @@ export const BoardTargets = memo(function BoardTargets({ consumeTap, island, col
         const className = "play-spot" + (aimed === id ? " is-aimed" : "");
         if ("edgeId" in action) {
           const point = middle(island, action.edgeId);
+          const ship = action.type === "MOVE_SHIP" || action.ship;
           const angle = Math.atan2(point.to.y - point.from.y, point.to.x - point.from.x) * 180 / Math.PI;
           return <g key={id} className={className}>
             {handle(id, point, describe(id))}
@@ -163,6 +164,7 @@ export const BoardTargets = memo(function BoardTargets({ consumeTap, island, col
                 <path d="M-27 0H27" stroke={color} strokeWidth="7"/>
               </g>
             </g>
+            {ship && <g pointerEvents="none" transform={`translate(${point.x} ${point.y}) scale(.83)`}><ShipMark color={color}/></g>}
           </g>;
         }
         const robber = "hexId" in action;

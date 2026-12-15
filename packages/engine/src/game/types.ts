@@ -15,7 +15,8 @@ export interface VertexPiece {
 }
 
 export interface EdgePiece {
-  readonly kind: "road";
+  readonly kind: "road" | "ship";
+  readonly builtTurn?: number | undefined;
   readonly playerId: string;
 }
 
@@ -63,6 +64,7 @@ export interface TradeOffer {
 export type GameEventType =
   | "GAME_STARTED"
   | "SETTLEMENT_PLACED"
+  | "SHIP_MOVED"
   | "ROAD_PLACED"
   | "CITY_BUILT"
   | "INITIAL_RESOURCES_GRANTED"
@@ -132,6 +134,7 @@ export interface GamePlayerState {
 }
 
 export interface GameState {
+  readonly movedShip?: boolean;
   readonly previewFreeBuildPlayerId?: string | null;
   readonly version: 1;
   readonly revision: number;
@@ -169,13 +172,14 @@ export interface GameState {
 }
 
 export type GameAction =
+  | { readonly type: "MOVE_SHIP"; readonly from: EdgeId; readonly edgeId: EdgeId }
   | { readonly type: "PREVIEW_GRANT_RESOURCE"; readonly resource: ResourceType; readonly amount: number }
   | { readonly type: "PREVIEW_FREE_BUILD"; readonly enabled: boolean }
   | { readonly type: "PLACE_INITIAL_SETTLEMENT"; readonly vertexId: VertexId }
-  | { readonly type: "PLACE_INITIAL_ROAD"; readonly edgeId: EdgeId }
+  | { readonly type: "PLACE_INITIAL_ROAD"; readonly edgeId: EdgeId; readonly ship?: true | undefined }
   | { readonly type: "ROLL_DICE" }
   | { readonly type: "END_TURN" }
-  | { readonly type: "BUILD_ROAD"; readonly edgeId: EdgeId }
+  | { readonly type: "BUILD_ROAD"; readonly edgeId: EdgeId; readonly ship?: true | undefined }
   | { readonly type: "BUILD_SETTLEMENT"; readonly vertexId: VertexId }
   | { readonly type: "BUILD_CITY"; readonly vertexId: VertexId }
   | { readonly type: "DISCARD_RESOURCES"; readonly resources: ResourceHand }
@@ -184,7 +188,7 @@ export type GameAction =
   | { readonly type: "BUY_DEV_CARD" }
   | { readonly type: "PLAY_KNIGHT" }
   | { readonly type: "PLAY_ROAD_BUILDING" }
-  | { readonly type: "PLACE_FREE_ROAD"; readonly edgeId: EdgeId }
+  | { readonly type: "PLACE_FREE_ROAD"; readonly edgeId: EdgeId; readonly ship?: true | undefined }
   | {
       readonly type: "PLAY_YEAR_OF_PLENTY";
       readonly resources: readonly [ResourceType, ResourceType];
@@ -224,6 +228,11 @@ export interface PlayerPublicSummary {
 }
 
 export interface PlayerView {
+  readonly navigation?: {
+    readonly stock: number;
+    readonly sites: readonly EdgeId[];
+    readonly moves: readonly { from: EdgeId; destinations: readonly EdgeId[] }[];
+  };
   readonly revision: number;
   readonly viewerPlayerId: string;
   readonly board: BoardState;

@@ -62,18 +62,19 @@ export function computeLongestRoadLength(
 
   const visited = new Set<EdgeId>();
 
-  const dfsFrom = (vId: VertexId): number => {
+  const dfsFrom = (vId: VertexId, previous: EdgeId): number => {
     const blocker = state.vertexPieces[vId];
     if (blocker && blocker.playerId !== playerId) {
       return 0;
     }
     let best = 0;
     for (const step of adj.get(vId) ?? []) {
+      if (!blocker && state.edgePieces[previous]!.kind !== state.edgePieces[step.edgeId]!.kind) continue;
       if (visited.has(step.edgeId)) {
         continue;
       }
       visited.add(step.edgeId);
-      const len = 1 + dfsFrom(step.nextVertex);
+      const len = 1 + dfsFrom(step.nextVertex, step.edgeId);
       if (len > best) {
         best = len;
       }
@@ -86,7 +87,7 @@ export function computeLongestRoadLength(
   for (const [startVertex, steps] of adj.entries()) {
     for (const step of steps) {
       visited.add(step.edgeId);
-      const len = 1 + dfsFrom(step.nextVertex);
+      const len = 1 + dfsFrom(step.nextVertex, step.edgeId);
       if (len > longest) {
         longest = len;
       }

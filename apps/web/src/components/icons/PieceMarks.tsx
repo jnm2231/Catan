@@ -1,3 +1,12 @@
+export function ShipMark({ color }: { color: string }) {
+  const shape = "M-19 1L18 1 11 8H-13ZM-3-16V-2H-15ZM1-20Q12-13 13-2H1Z";
+  return <g strokeLinejoin="round">
+    <path d={shape} stroke="#23313b" strokeWidth="5"/>
+    <path d={shape} stroke="#fff6df" strokeWidth="3.4"/>
+    <path d={shape} fill={color}/>
+  </g>;
+}
+
 /** World-space artwork, centered on the vertex where the piece is built. */
 export function TownMark({ city = false, color }: { city?: boolean; color: string }) {
   const shape = city

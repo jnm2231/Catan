@@ -19,6 +19,7 @@ export function usePlacement(
   const choose = useCallback((id: LocationId, needsPreview: boolean) => {
     const action = targets.get(id);
     if (!enabled || revision === undefined || !action) return;
+    if (mode === "move" && action.type === "MOVE_SHIP") { closeMode(action.from); return; }
     if (needsPreview) {
       setPreview({ id, revision, mode });
       return;

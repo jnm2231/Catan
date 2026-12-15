@@ -95,8 +95,10 @@ export function BoardScreen({ room, view, leave }: {
   const roll = () => send({ type: "ROLL_DICE" });
 
   useEffect(() => {
-    if (!own || phase !== "MAIN") build("none");
-  }, [phase, own]);
+    if (!own || phase !== "MAIN") build(own && view.navigation?.sites.length && (
+      phase === "ROAD_BUILDING" && !view.legalRoadEdges.length ||
+      view.setupSubStep === "PLACE_ROAD" && !view.legalEdges.length) ? "ship" : "none");
+  }, [phase, own, view.revision, view.navigation, view.setupSubStep, view.legalEdges, view.legalRoadEdges]);
 
   useEffect(() => {
     if (required || finished || incoming) {
@@ -115,6 +117,8 @@ export function BoardScreen({ room, view, leave }: {
     else select(null);
   }
 
+  const freeRoute = own && (phase === "ROAD_BUILDING" || view.setupSubStep === "PLACE_ROAD");
+  const roadAvailable = phase === "ROAD_BUILDING" ? view.legalRoadEdges.length : view.legalEdges.length;
   return (
     <div className={"board-page" + (mobile ? " is-mobile-hud" : "")} data-testid="board-screen"
       data-pace={pace} data-hud-scale={preferences.scale} data-many={view.players.length > 4}
@@ -144,9 +148,10 @@ export function BoardScreen({ room, view, leave }: {
 
       <footer className="bottom-hud-bar" data-testid="bottom-hud-bar">
         <Inventory view={view} anim={anim} bank={(give) => open({ kind: "bank", give })}/>
-        <Commands mobile={mobile} view={view} disabled={disabled} building={mode !== "none"}
+        <Commands routeToggle={freeRoute && view.navigation?.sites.length && roadAvailable
+          ? { ship: mode === "ship", toggle: () => build(mode === "ship" ? "none" : "ship") } : undefined} mobile={mobile} view={view} disabled={disabled} building={!freeRoute && mode !== "none"}
           cards={() => open("cards")} roll={roll} results={() => hideResults(false)}
-          build={() => mode === "none" ? open("build") : build("none")}
+          build={() => freeRoute || mode === "none" ? open("build") : build("none")}
           exchange={() => open({ kind: "player", targetPlayerId: "all" })}
           endTurn={() => { build("none"); send({ type: "END_TURN" }); }}/>
       </footer>
@@ -155,7 +160,7 @@ export function BoardScreen({ room, view, leave }: {
         <div className="placement-confirm" role="region" aria-label="Confirmar posición">
           <button type="button" className="btn btn-outline" onClick={placement.cancel}>Cancelar</button>
           <button type="button" className="btn btn-primary" onClick={placement.confirm} data-testid="confirm-placement">
-            {PLACEMENT_NAMES[placement.action.type]}
+            {"ship" in placement.action && placement.action.ship ? "Colocar barco" : PLACEMENT_NAMES[placement.action.type]}
           </button>
         </div>
       )}

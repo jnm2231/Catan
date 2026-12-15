@@ -1,3 +1,4 @@
+import { shipSites, shipStock } from "./navigation.js";
 import { RESOURCE_LABELS_ES } from "./resources.js";
 import type { BoardTopology } from "@catan/geometry";
 import type { DeterministicRng } from "../core/prng.js";
@@ -211,7 +212,7 @@ export function applyDevCardAction(
         message: "No tienes carreteras gratuitas pendientes de colocar.",
       };
     }
-    if (actor.pieceSupply.roads <= 0) {
+    if (!action.ship && actor.pieceSupply.roads <= 0) {
       return {
         ok: false,
         code: "OUT_OF_PIECES",
@@ -224,7 +225,7 @@ export function applyDevCardAction(
       playerId,
       topology,
     );
-    if (!positions.legalRoadEdges.includes(action.edgeId)) {
+    if (!(action.ship ? shipSites(state,playerId,topology) : positions.legalRoadEdges).includes(action.edgeId)) {
       return {
         ok: false,
         code: "ILLEGAL_PLACEMENT",
@@ -233,13 +234,13 @@ export function applyDevCardAction(
     }
 
     const remainingFree = state.freeRoadsRemaining - 1;
-    const nextSupplyRoads = actor.pieceSupply.roads - 1;
+    const nextSupplyRoads = actor.pieceSupply.roads - (action.ship ? 0 : 1);
     const roadEvent: GameEvent = {
       id: `evt-${nextRevision}-free-road`,
       revision: nextRevision,
       type: "ROAD_PLACED",
       playerId,
-      message: `${actor.name} colocó un camino gratuito (Construcción de Carreteras).`,
+      message: action.ship ? actor.name + " colocó un barco gratuito." : `${actor.name} colocó un camino gratuito (Construcción de Carreteras).`,
       timestamp: nowIso,
     };
 
@@ -248,7 +249,7 @@ export function applyDevCardAction(
       revision: nextRevision,
       edgePieces: {
         ...state.edgePieces,
-        [action.edgeId]: { kind: "road", playerId },
+        [action.edgeId]: action.ship ? { kind: "ship", playerId, builtTurn: state.turnNumber } : { kind: "road", playerId },
       },
       players: {
         ...state.players,
@@ -286,8 +287,7 @@ export function applyDevCardAction(
     );
     const finishedRoadBuilding =
       remainingFree <= 0 ||
-      nextSupplyRoads <= 0 ||
-      nextPositions.legalRoadEdges.length === 0;
+      ((nextSupplyRoads <= 0 || nextPositions.legalRoadEdges.length === 0) && !shipSites(afterVictory,playerId,topology).length);
 
     const finalState: GameState = {
       ...afterVictory,
@@ -390,7 +390,7 @@ export function applyDevCardAction(
       };
     }
     const positions = getLegalBuildPositions(state, playerId, topology);
-    if (actor.pieceSupply.roads <= 0 || positions.legalRoadEdges.length === 0) {
+    if ((actor.pieceSupply.roads <= 0 || positions.legalRoadEdges.length === 0) && !shipSites(state,playerId,topology).length) {
       return {
         ok: false,
         code: "OUT_OF_PIECES",
@@ -398,7 +398,7 @@ export function applyDevCardAction(
       };
     }
 
-    const freeCount = Math.min(2, actor.pieceSupply.roads);
+    const freeCount = Math.min(2, actor.pieceSupply.roads + shipStock(state,playerId));
     const event: GameEvent = {
       id: `evt-${nextRevision}-road-building`,
       revision: nextRevision,

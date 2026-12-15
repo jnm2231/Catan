@@ -29,7 +29,8 @@ export const VertexPieceSchema = z.object({
 });
 
 export const EdgePieceSchema = z.object({
-  kind: z.literal("road"),
+  kind: z.enum(["road","ship"]),
+  builtTurn: z.number().int().nonnegative().optional(),
   playerId: z.string().min(1),
 });
 
@@ -70,6 +71,7 @@ export type PlayerDevCardDto = z.infer<typeof PlayerDevCardSchema>;
 export const GameEventTypeSchema = z.enum([
   "GAME_STARTED",
   "SETTLEMENT_PLACED",
+  "SHIP_MOVED",
   "ROAD_PLACED",
   "CITY_BUILT",
   "INITIAL_RESOURCES_GRANTED",
@@ -212,6 +214,11 @@ export const PlayerViewSchema = z.object({
   winnerPlayerId: z.string().min(1).nullable(),
   legalVertices: z.array(VertexIdSchema),
   legalEdges: z.array(EdgeIdSchema),
+  navigation: z.object({
+    stock: z.number().int().min(0).max(15),
+    sites: z.array(EdgeIdSchema),
+    moves: z.array(z.object({ from: EdgeIdSchema, destinations: z.array(EdgeIdSchema) })),
+  }).optional(),
   legalRoadEdges: z.array(EdgeIdSchema),
   legalSettlementVertices: z.array(VertexIdSchema),
   legalCityVertices: z.array(VertexIdSchema),
@@ -222,6 +229,7 @@ export const PlayerViewSchema = z.object({
 export type PlayerViewDto = z.infer<typeof PlayerViewSchema>;
 
 export const GameActionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("MOVE_SHIP"), from: EdgeIdSchema, edgeId: EdgeIdSchema }),
   z.object({
     type: z.literal("PREVIEW_GRANT_RESOURCE"),
     resource: ResourceTypeSchema,
@@ -238,6 +246,7 @@ export const GameActionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("PLACE_INITIAL_ROAD"),
     edgeId: EdgeIdSchema,
+    ship: z.literal(true).optional(),
   }),
   z.object({
     type: z.literal("ROLL_DICE"),
@@ -248,6 +257,7 @@ export const GameActionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("BUILD_ROAD"),
     edgeId: EdgeIdSchema,
+    ship: z.literal(true).optional(),
   }),
   z.object({
     type: z.literal("BUILD_SETTLEMENT"),
@@ -281,6 +291,7 @@ export const GameActionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("PLACE_FREE_ROAD"),
     edgeId: EdgeIdSchema,
+    ship: z.literal(true).optional(),
   }),
   z.object({
     type: z.literal("PLAY_YEAR_OF_PLENTY"),

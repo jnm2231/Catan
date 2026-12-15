@@ -1,10 +1,10 @@
 import type { ResourceType } from "@catan/engine";
 import { LineIcon } from "./LineIcon.js";
-import { TownMark } from "./PieceMarks.js";
+import { ShipMark, TownMark } from "./PieceMarks.js";
 
 export { ResourceIcon } from "./ResourceArt.js";
 export type ResourceIconKind = ResourceType;
-export type BuildingIconKind = "road" | "settlement" | "city" | "dev_card";
+export type BuildingIconKind = "ship" | "road" | "settlement" | "city" | "dev_card";
 export type SectionIconKind = "dice" | "build" | "dev_card" | "trade";
 
 export function BuildingIcon({ kind, size = 24, color = "#de5434" }: {
@@ -14,7 +14,7 @@ export function BuildingIcon({ kind, size = 24, color = "#de5434" }: {
 }) {
   return (
     <svg width={size} height={size} viewBox="-21 -28 42 42" className="game-icon" aria-hidden="true">
-      {kind === "road" ? (
+      {kind === "ship" ? <ShipMark color={color}/> : kind === "road" ? (
         <g strokeLinecap="round">
           <path d="M-15-1 15-13" stroke="#263034" strokeWidth="12"/>
           <path d="M-15-1 15-13" stroke="#fff6df" strokeWidth="10"/>

@@ -132,7 +132,7 @@ export function getCardPlayStatus(
       reason: "Solo puede jugarse durante la fase principal de tu turno.",
     };
   }
-  if (card.kind === "road_building" &&
+  if (card.kind === "road_building" && !gameView.navigation?.sites.length &&
     gameView.players.find((p) => p.playerId === gameView.viewerPlayerId)?.pieceSupply.roads === 0) {
     return { playable: false, pillLabel: "Sin caminos", reason: "No te quedan caminos para colocar." };
   }
