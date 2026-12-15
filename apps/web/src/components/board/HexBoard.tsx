@@ -273,7 +273,7 @@ export const HexBoard = memo(function HexBoard({
     return map;
   }, [gameView?.players]);
 
-  const pirate = board.pirateHexId && hexCenterById.get(board.pirateHexId);
+  const pirate = board.pirateHexId && island.piratePositions.get(board.pirateHexId);
   const activeRobberHexId = gameView?.board.robberHexId ?? board.robberHexId;
   const activeRobberCenter = activeRobberHexId
     ? hexCenterById.get(activeRobberHexId) ?? null
@@ -396,7 +396,7 @@ export const HexBoard = memo(function HexBoard({
               placedPieces={placedPieces}
             />
             {pirate && <g data-pirate={board.pirateHexId} pointerEvents="none"
-              transform={`translate(${pirate.x} ${pirate.y})`}><PirateMark/></g>}
+              transform={`translate(${pirate.x} ${pirate.y}) scale(${pirate.scale})`}><PirateMark/></g>}
             <BoardTargets consumeTap={camera.consumeTap} island={island} color={viewerColorHex} selection={selection} onSelect={onSelect}
               targets={targets} aimed={aimed} choose={choose}/>
           </svg>

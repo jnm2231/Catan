@@ -1,4 +1,5 @@
-import { SHIP_COST, BUILDING_COSTS, DEV_CARD_COST, type BuildingType } from "@catan/engine";
+import { clientModules } from "./client-modules.js";
+import { BUILDING_COSTS, DEV_CARD_COST, type BuildingType } from "@catan/engine";
 import type { PlayerViewDto } from "@catan/protocol";
 import { RESOURCES } from "./resources.js";
 
@@ -13,12 +14,12 @@ export const PROJECTS = [
 export function projectOptions(view: PlayerViewDto) {
   const seat = view.players.find((p) => p.playerId === view.viewerPlayerId);
   const own = view.viewerPlayerId === view.activePlayerId;
-  const ship = { key: "ship", label: "Barco", cost: SHIP_COST } as const;
-  const projects = view.navigation ? [PROJECTS[0], ship, ...PROJECTS.slice(1)] : PROJECTS;
+  const extra = clientModules(view).map(plugin => plugin.project(view));
+  const projects = [PROJECTS[0], ...extra, ...PROJECTS.slice(1)];
   return projects.map((project) => {
     const { key, cost } = project;
-    const count = key === "ship" ? view.navigation?.stock ?? 0 : key === "dev_card" ? view.devCardDeckCount : seat?.pieceSupply[project.pieces] ?? 0;
-    const legal = key === "ship" ? Boolean(view.navigation?.sites.length) : key === "dev_card" ? view.canBuyDevCard : view[project.sites].length > 0;
+    const count = key === "ship" ? project.count : key === "dev_card" ? view.devCardDeckCount : seat?.pieceSupply[project.pieces] ?? 0;
+    const legal = key === "ship" ? project.legal : key === "dev_card" ? view.canBuyDevCard : view[project.sites].length > 0;
     const free = key !== "dev_card" && view.previewTools?.freeBuild;
     const materials = RESOURCES.filter((r) => cost[r.key]).map((r) => ({
       ...r,

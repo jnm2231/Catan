@@ -1,9 +1,11 @@
 import type { EdgeId, HexId, VertexId } from "@catan/geometry";
 import type { GameActionDto, PlayerViewDto } from "@catan/protocol";
 
+import { clientModules } from "./client-modules.js";
+
 export type BoardSelection = { kind: "vertex"; id: VertexId } | { kind: "edge"; id: EdgeId } | null;
 export type BuildMode = "none" | "pirate" | "ship" | "move" | EdgeId | "road" | "settlement" | "city";
-type MapAction = Extract<GameActionDto, { edgeId: EdgeId } | { vertexId: VertexId } | { hexId: HexId }>;
+export type MapAction = Extract<GameActionDto, { edgeId: EdgeId } | { vertexId: VertexId } | { hexId: HexId }>;
 export type LocationId = EdgeId | VertexId | HexId;
 
 export const PLACEMENT_NAMES = {
@@ -23,14 +25,9 @@ export type TargetMap = ReadonlyMap<LocationId, MapAction>;
 export function placementTargets(view: PlayerViewDto | null, mode: BuildMode): TargetMap {
   const targets = new Map<LocationId, MapAction>();
   if (!view || view.activePlayerId !== view.viewerPlayerId) return targets;
-  if (mode === "ship") {
-    const type = view.phase === "ROAD_BUILDING" ? "PLACE_FREE_ROAD" : view.phase === "MAIN" ? "BUILD_ROAD" : "PLACE_INITIAL_ROAD";
-    for (const edgeId of view.navigation?.sites ?? []) targets.set(edgeId, { type, edgeId, ship: true });
-    return targets;
-  }
-  for (const { from, destinations } of view.navigation?.moves ?? []) {
-    if (mode === "move") targets.set(from,{ type:"MOVE_SHIP", edgeId:from, from });
-    if (mode === from) for (const edgeId of destinations) targets.set(edgeId,{ type:"MOVE_SHIP", from, edgeId });
+  for (const plugin of clientModules(view)) {
+    const result = plugin.targets(view, mode);
+    if (result) return result;
   }
   if (view.phase === "SETUP_FORWARD" || view.phase === "SETUP_REVERSE") {
     if (view.setupSubStep === "PLACE_SETTLEMENT") {
@@ -39,7 +36,7 @@ export function placementTargets(view: PlayerViewDto | null, mode: BuildMode): T
       for (const edgeId of view.legalEdges) targets.set(edgeId, { type: "PLACE_INITIAL_ROAD", edgeId });
     }
   } else if (view.phase === "MOVE_ROBBER") {
-    for (const hexId of (mode === "pirate" ? view.navigation?.pirateSites ?? [] : view.legalRobberHexes)) targets.set(hexId, { type: "MOVE_ROBBER", hexId });
+    for (const hexId of view.legalRobberHexes) targets.set(hexId, { type: "MOVE_ROBBER", hexId });
   } else if (view.phase === "ROAD_BUILDING") {
     for (const edgeId of view.legalRoadEdges) targets.set(edgeId, { type: "PLACE_FREE_ROAD", edgeId });
   } else if (view.phase === "MAIN") {

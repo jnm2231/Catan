@@ -33,8 +33,10 @@ export function Commands({ threat, routeToggle, view, mobile, disabled, building
   const actionable = phase === "PRE_ROLL" || phase === "MAIN";
   const setup = isSetup(phase);
   const title = phase === "GOLD" ? "Mina de oro" : phase === "DISCARD" ? "Descartes" : phase === "STEAL_ROBBER" ? "Robo"
-    : phase === "ROAD_BUILDING" ? "Caminos gratis" : phase === "MOVE_ROBBER" ? "Ladrón"
+    : phase === "ROAD_BUILDING" ? (view.navigation ? "Tramos gratis" : "Caminos gratis") : phase === "MOVE_ROBBER" ? "Ladrón"
     : setup ? (view.setupSubStep === "PLACE_ROAD" ? "Camino inicial" : "Poblado inicial") : "";
+  const freeRouteOnly = Boolean(view.navigation?.sites.length) && (phase === "ROAD_BUILDING"
+    ? !view.legalRoadEdges.length : setup && !view.legalEdges.length);
   const waiting = !mine ? "En espera" : title;
   const hand = view.myDevCards.length;
 
@@ -69,7 +71,7 @@ export function Commands({ threat, routeToggle, view, mobile, disabled, building
         </button>
       ) : (
         <span className="cmd-status cmd-main" data-testid="phase-status" data-mine={mine}>
-          <LineIcon kind={mine ? "fit" : "history"} size={18}/>{threat?.pirate ? "Pirata" : routeToggle?.ship ? "Barco" : waiting}
+          <LineIcon kind={mine ? "fit" : "history"} size={18}/>{threat?.pirate ? "Pirata" : (routeToggle?.ship || (freeRouteOnly && mine)) ? "Barco" : waiting}
         </span>
       )}
     </nav>

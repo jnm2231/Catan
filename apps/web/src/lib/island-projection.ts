@@ -46,6 +46,15 @@ export function projectIsland(hexes: readonly BoardHex[], ports: readonly BoardP
     };
   });
 
+  // Keep the flag and hull clear of port labels, even with mobile-sized text.
+  const piratePositions = new Map<string, Point2D & { scale: number }>(sea.map(({ id }) => {
+    const center = centers.get(id)!;
+    const port = harbours.find(p => p.seaHexId === id);
+    if (!port) return [id, { ...center, scale: 1 }] as const;
+    const above = port.center.y >= center.y;
+    return [id, { x: center.x, y: center.y + (above ? -31 : 34), scale: .64 }] as const;
+  }));
+
   // Fit the painted coast and port labels, not the invisible ring of full sea tiles.
   const positions = [...vertices.values()];
   // The axial origin of an even-width layout is displaced by half a column.
@@ -63,7 +72,7 @@ export function projectIsland(hexes: readonly BoardHex[], ports: readonly BoardP
     width: 2 * Math.max(HEX_SIZE, ...xs),
     height: 2 * Math.max(HEX_SIZE, ...ys),
   };
-  return { coasts, sea, land, topology, centers, vertices, curves, harbours, bounds };
+  return { piratePositions, coasts, sea, land, topology, centers, vertices, curves, harbours, bounds };
 }
 
 export type Island = ReturnType<typeof projectIsland>;

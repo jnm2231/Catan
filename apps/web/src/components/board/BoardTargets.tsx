@@ -170,10 +170,12 @@ export const BoardTargets = memo(function BoardTargets({ consumeTap, island, col
         const robber = "hexId" in action;
         const city = action.type === "BUILD_CITY";
         const point = robber ? island.centers.get(id)! : island.vertices.get(action.vertexId)!;
+        const pirate = robber && island.piratePositions.get(action.hexId);
+        const mark = pirate || point;
         const tile = robber && island.land.find((h) => h.id === id);
         return <g key={id} className={className}>
           {handle(id, point, tile ? TERRAIN_LABELS_ES[tile.terrain] + (tile.numberToken ? " " + tile.numberToken : "") : describe(id))}
-          <g transform={`translate(${point.x} ${point.y})`} pointerEvents="none">
+          <g transform={`translate(${mark.x} ${mark.y}) scale(${pirate ? pirate.scale : 1})`} pointerEvents="none">
             {robber || city ? (
               <circle r={robber ? 28 : 19} fill="none" stroke="#fff6df" strokeWidth="3.5"
                 strokeDasharray="5 3" className="placement-guide"/>

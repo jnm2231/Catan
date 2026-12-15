@@ -11,7 +11,7 @@ export function isSetup(phase: Phase) {
 
 /** Short prompts belong to the turn, independently of the most recent event. */
 export function turnInstruction(view: Pick<PlayerViewDto, "phase" | "setupSubStep" | "freeRoadsRemaining" |
-  "pendingDiscards" | "viewerPlayerId" | "activePlayerId">, build: BuildMode) {
+  "navigation" | "pendingDiscards" | "viewerPlayerId" | "activePlayerId">, build: BuildMode) {
   if (build === "pirate") return "Mueve el pirata";
   if (build === "ship") return "Coloca un barco";
   if (build === "move") return "Elige un barco";
@@ -28,13 +28,17 @@ export function turnInstruction(view: Pick<PlayerViewDto, "phase" | "setupSubSte
       if (build === "settlement") return "Coloca un poblado";
       if (build === "road") return "Coloca un camino";
       return "Fase principal";
-    case "ROAD_BUILDING": return view.freeRoadsRemaining === 1 ? "Un camino gratis" : "Dos caminos gratis";
+    case "ROAD_BUILDING":
+      if (view.navigation) return view.freeRoadsRemaining === 1 ? "Un tramo gratis" : "Dos tramos gratis";
+      return view.freeRoadsRemaining === 1 ? "Un camino gratis" : "Dos caminos gratis";
     case "GOLD": return "Eligiendo recursos de oro";
     case "DISCARD": {
       const remaining = Object.keys(view.pendingDiscards).length;
       return remaining === 1 ? "Falta un descarte" : `Faltan ${remaining} descartes`;
     }
-    case "MOVE_ROBBER": return mine ? "Mueve el ladrón" : "Moviendo el ladrón";
+    case "MOVE_ROBBER":
+      if (view.navigation) return mine ? "Ladrón o pirata" : "Eligiendo ladrón o pirata";
+      return mine ? "Mueve el ladrón" : "Moviendo el ladrón";
     case "STEAL_ROBBER": return mine ? "Elige a quién robar" : "Eligiendo a quién robar";
     case "FINISHED": return "Fin de partida";
   }

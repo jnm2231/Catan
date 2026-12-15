@@ -47,7 +47,7 @@ export function Turn({ view, mode, dice, disabled, roll, history }: {
         <h2 className="hud-eyebrow">{setup ? "Inicio" : "Turno " + view.turnNumber}</h2>
         <strong title={name} key={view.activePlayerId}>{name}</strong>
         <span key={instruction} className="turn-instruction" data-testid={robber ? "robber-panel" : undefined}>
-          {robber && <span className="sr-only">Ladrón activo · </span>}
+          {robber && !view.navigation && <span className="sr-only">Ladrón activo · </span>}
           {instruction}
         </span>
       </div>
