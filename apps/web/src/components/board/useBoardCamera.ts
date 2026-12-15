@@ -10,10 +10,11 @@ import type { Island } from "../../lib/island-projection.js";
 interface Camera extends Point2D {
   scale: number;
 }
+const MAX_ZOOM = 4;
 const HOME: Camera = { x: 0, y: 0, scale: 1 };
 
 function zoomAt(camera: Camera, pivot: Point2D, factor: number) {
-  const scale = Math.min(4, Math.max(.78, camera.scale * factor));
+  const scale = Math.min(MAX_ZOOM, Math.max(.78, camera.scale * factor));
   const ratio = scale / camera.scale;
   return {
     scale,
@@ -28,6 +29,10 @@ function midpoint(a: Point2D, b: Point2D) {
 
 const distance = (a: Point2D, b: Point2D) => Math.hypot(a.x - b.x, a.y - b.y);
 
+function transform({ x, y, scale }: Camera, units: number, detail: number) {
+  return `translate3d(${x / units}px, ${y / units}px, 0) scale(${scale / detail})`;
+}
+
 /** The frame follows the HUD. World coordinates survive resizes and orientation changes. */
 export function useBoardCamera(
   boardKey: string,
@@ -37,9 +42,9 @@ export function useBoardCamera(
 ) {
   const stage = useRef<HTMLDivElement>(null);
   const fit = useRef<HTMLDivElement>(null);
-  const svg = useRef<SVGSVGElement>(null);
-  const clip = useRef<SVGRectElement>(null);
-  const world = useRef<SVGGElement>(null);
+  const surface = useRef<HTMLDivElement>(null);
+  const clip = useRef<HTMLDivElement>(null);
+  const world = useRef<SVGSVGElement>(null);
   const camera = useRef(HOME);
   const appliedCamera = useRef(HOME);
   const tracing = useRef(false);
@@ -54,10 +59,25 @@ export function useBoardCamera(
   const frame = useRef(0);
   const pointers = useRef(new Map<number, Point2D>());
   const moved = useRef(false);
-  const viewport = useRef({ x: 0, y: 0, units: 1, frameWidth: 0, frameHeight: 0 });
+  const viewport = useRef({ x: 0, y: 0, units: 1, frameWidth: 0, frameHeight: 0, top: 0, left: 0 });
+  const detail = useRef(1);
+
+  // Keep the same visual size and origin while changing the SVG's drawing scale.
+  const fitIsland = useCallback((density: number) => {
+    detail.current = density;
+    if (!world.current) return;
+    const { units, frameWidth, frameHeight, top, left } = viewport.current;
+    Object.assign(world.current.style, {
+      left: `${(frameWidth - width * density) / (2 * units) + left}px`,
+      top: `${(frameHeight - height * density) / (2 * units) + top}px`,
+      width: `${width * density / units}px`,
+      height: `${height * density / units}px`,
+      transform: transform(appliedCamera.current, units, density),
+    });
+  }, [width, height]);
 
   useLayoutEffect(() => {
-    const node = svg.current!;
+    const node = surface.current!;
     const windowOnMap = fit.current!;
     const measure = () => {
       const timing = tracing.current ? operationStart() : null;
@@ -88,26 +108,24 @@ export function useBoardCamera(
         bottomBleed,
         fadeHorizontal,
       });
-      // Only clip the island. The sea stays continuous behind the controls,
-      // and the full SVG remains a gesture surface outside the visible coast.
-      const rect = clip.current!;
-      const clipLeftBleed = mask?.leftBleed ?? 0;
-      const clipRightBleed = mask?.rightBleed ?? 0;
-      const clipTopBleed = mask?.topBleed ?? 0;
-      const clipBottomBleed = mask?.bottomBleed ?? 0;
-      rect.setAttribute("x", String(-(bounds.width / 2 + clipLeftBleed) / scale));
-      rect.setAttribute("y", String(-(bounds.height / 2 + clipTopBleed) / scale));
-      rect.setAttribute("width", String((bounds.width + clipLeftBleed + clipRightBleed) / scale));
-      rect.setAttribute("height", String((bounds.height + clipTopBleed + clipBottomBleed) / scale));
+      // Keep the mask and the gesture surface fixed. Only the island moves.
+      const left = mask?.leftBleed ?? 0;
+      const right = mask?.rightBleed ?? 0;
+      const top = mask?.topBleed ?? 0;
+      const bottom = mask?.bottomBleed ?? 0;
+      Object.assign(clip.current!.style, {
+        left: `${bounds.left - area.left - left}px`,
+        top: `${bounds.top - area.top - top}px`,
+        width: `${bounds.width + left + right}px`,
+        height: `${bounds.height + top + bottom}px`,
+      });
       if (mask) {
         node.style.setProperty("--board-soft-mask", mask.maskImage);
       } else {
         node.style.removeProperty("--board-soft-mask");
       }
-      viewport.current = { x, y, units: 1 / scale, frameWidth, frameHeight };
-      node.setAttribute("viewBox", [
-        (area.left - x) / scale, (area.top - y) / scale, area.width / scale, area.height / scale,
-      ].join(" "));
+      viewport.current = { x, y, units: 1 / scale, frameWidth, frameHeight, top, left };
+      fitIsland(detail.current);
       operationEnd("viewport-fit", timing);
     };
     measure();
@@ -119,21 +137,19 @@ export function useBoardCamera(
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [width, height]);
+  }, [width, height, fitIsland]);
 
   const draw = useCallback(() => {
     const timing = tracing.current ? operationStart() : null;
     frame.current = 0;
     const { x, y, scale } = camera.current;
-    const tx = (x - centerX * scale).toFixed(2);
-    const ty = (y - centerY * scale).toFixed(2);
-    world.current?.setAttribute("transform", `translate(${tx}, ${ty}) scale(${scale.toFixed(4)})`);
+    if (world.current) world.current.style.transform = transform(camera.current, viewport.current.units, detail.current);
     stage.current?.setAttribute("data-zoom-percent", String(Math.round(scale * 100)));
     stage.current?.toggleAttribute("data-panned", scale !== 1 || x !== 0 || y !== 0);
     operationEnd("camera-transform", timing);
     appliedCamera.current = camera.current;
     if (tracing.current) traceCamera(appliedCamera.current);
-  }, [centerX, centerY]);
+  }, []);
 
   const setCamera = useCallback((next: Camera) => {
     // Keep at least part of the island within reach, even after a very long pan.
@@ -146,12 +162,14 @@ export function useBoardCamera(
   }, [draw, width, height]);
 
   const resetCamera = useCallback(() => {
+    world.current?.style.removeProperty("will-change");
+    if (detail.current !== 1) fitIsland(1);
     pointers.current.clear();
     moved.current = false;
     camera.current = HOME;
     cancelAnimationFrame(frame.current);
     draw();
-  }, [draw]);
+  }, [draw, fitIsland]);
 
   useLayoutEffect(() => {
     resetCamera();
@@ -191,7 +209,7 @@ export function useBoardCamera(
   }
 
   useEffect(() => {
-    const node = svg.current!;
+    const node = surface.current!;
     function wheel(event: WheelEvent) {
       event.preventDefault();
       if (!event.deltaY) return;
@@ -224,22 +242,29 @@ export function useBoardCamera(
     }
   }
 
-  function pointerDown(event: PointerEvent<SVGSVGElement>) {
+  function pointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
     const active = pointers.current;
     if (active.size >= 2) return;
+    if (active.size && world.current) {
+      // A pinch may reach the zoom limit without another paint. Give the
+      // browser enough vector detail until the last contact ends.
+      world.current.style.willChange = "transform";
+      fitIsland(MAX_ZOOM);
+    }
     moved.current = active.size > 0;
     active.set(event.pointerId, { x: event.clientX, y: event.clientY });
     // Preserve the actual hit target for a click while listening outside its bounds during a drag.
     if (event.target instanceof Element) event.target.setPointerCapture(event.pointerId);
   }
 
-  function pointerMove(event: PointerEvent<SVGSVGElement>) {
+  function pointerMove(event: PointerEvent<HTMLDivElement>) {
     const active = pointers.current;
     const previous = active.get(event.pointerId);
     if (!previous) return;
     const next = { x: event.clientX, y: event.clientY };
     if (!moved.current && distance(next, previous) <= 5) return;
+    if (!moved.current && world.current) world.current.style.willChange = "transform";
     moved.current = true;
     const other = [...active.values()].find((point) => point !== previous);
     const pivot = toWorld(other ? midpoint(previous, other) : previous);
@@ -259,15 +284,30 @@ export function useBoardCamera(
     });
   }
 
-  function pointerEnd(event: PointerEvent<SVGSVGElement>) {
-    if (!pointers.current.delete(event.pointerId) || !traceEnabled) return;
+  // Chromium can omit the compatibility click immediately after a pinch.
+  // Only a tracked, stationary, single touch can open a placement preview.
+  const consumeTap = useCallback((event: PointerEvent<SVGCircleElement>) => {
+    if (event.pointerType !== "touch" || !event.isPrimary || moved.current || pointers.current.size !== 1) return false;
+    const start = pointers.current.get(event.pointerId);
+    if (!start || distance(start, { x: event.clientX, y: event.clientY }) > 5) return false;
+    moved.current = true; // Block any subsequent compatibility click until the next pointer down.
+    return true;
+  }, []);
+
+  function pointerEnd(event: PointerEvent<HTMLDivElement>) {
+    if (!pointers.current.delete(event.pointerId)) return;
+    if (!pointers.current.size) {
+      world.current?.style.removeProperty("will-change");
+      if (detail.current !== 1) fitIsland(1);
+    }
+    if (!traceEnabled) return;
     endMotion("pan", "pinch");
     endMotion("zoom", "pinch");
     if (!pointers.current.size) endMotion("pan", "drag");
   }
 
   return {
-    stage, fit, clip, world, svg, moved, recenter,
+    stage, fit, clip, world, surface, moved, recenter, consumeTap,
     reveal,
     zoom: (factor: number) => {
       const next = zoomAt(camera.current, HOME, factor);

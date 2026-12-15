@@ -22,6 +22,8 @@ pnpm build      # Compila paquetes, cliente Vite y Worker
 pnpm test:e2e   # Ejecuta pruebas multijugador con Playwright
 ```
 
+El [ensayo de movimiento del tablero](HEXIA-MOTION.md) es optativo. Compara arrastre y pinza con cuatro y seis plazas en el Worker local de preview. La cadencia depende del equipo y se analiza en pruebas emparejadas, fuera de los umbrales de CI.
+
 ## 3. Cobertura obligatoria en hitos posteriores
 
 - Identidad única de vértices y aristas y grafos con ciclos/islas.

@@ -69,6 +69,20 @@
   mask-size: 100% 100%;
 }
 .board-svg:active { cursor: grabbing; }
+.board-clip {
+  position: absolute;
+  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
+}
+.board-island {
+  position: absolute;
+  display: block;
+  pointer-events: auto;
+  overflow: visible;
+  transform-origin: center;
+  transform-box: border-box;
+}
 .board-drop-overlay, .reconnect-notice {
   position: absolute;
   top: calc(var(--header) + var(--mobile-top) + 5px);

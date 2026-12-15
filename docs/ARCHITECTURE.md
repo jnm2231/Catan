@@ -62,7 +62,7 @@ El sistema de animaciones es 100 % visual y reactivo a diferencias entre instant
 
 El HUD móvil y el de escritorio comparten la vista autoritativa y los controles de partida de `BoardScreen`. La distribución cambia con el tamaño y la orientación del viewport. El SVG se mantiene montado y conserva la cámara al rotar. Los gestos de puntero actualizan esa cámara local y los paneles temporales reutilizan la mano privada y los flujos de comercio existentes.
 
-En móvil, el espacio entre los controles define el encuadre de la cámara y el `viewBox` se extiende hasta cubrir el lienzo completo. Los gestos y las animaciones usan la transformación de pantalla del SVG. En los paneles de comercio, los recursos se desplazan de forma independiente de la cabecera y la confirmación.
+La superficie de gestos cubre el lienzo y mantiene fija la máscara degradada. El espacio entre los controles determina el encuadre. Un contenedor recorta la isla con los márgenes necesarios para el degradado. El `viewBox` del SVG abarca la isla y sus puertos. La cámara aplica la posición y el zoom a ese SVG mediante una transformación CSS, conservando la correspondencia entre posiciones del tablero, gestos y animaciones. En los paneles de comercio, los recursos se desplazan de forma independiente de la cabecera y la confirmación.
 
 ## 8. Bots experimentales
 

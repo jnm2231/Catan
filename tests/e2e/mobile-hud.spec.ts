@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   PORTRAIT, LANDSCAPE, SHORT_LANDSCAPE, DESKTOP, RESOURCES, tapBoard, startGame, setup, resolveRobber, roll, capture, grant
 } from "./match.js";
@@ -47,10 +47,24 @@ async function checkDiceFrame(page: Page) {
   })).toBe(true);
 }
 
+// Observe the actual SVG-to-screen mapping, independent of how the camera is implemented.
+function projection(world: Locator) {
+  return world.evaluate((node) => {
+    const matrix = (node as SVGGraphicsElement).getScreenCTM()!;
+    return { x: matrix.e, y: matrix.f, scale: matrix.a };
+  });
+}
+
+async function maskImage(surface: Locator) {
+  return surface.evaluate((node) => getComputedStyle(node).maskImage);
+}
+
 async function checkLeftPan(page: Page) {
   const svg = page.locator(".board-svg");
   const world = svg.locator("[data-island]");
-  const before = await world.getAttribute("transform");
+  const before = await projection(world);
+  const mask = await maskImage(svg);
+  expect(mask).toContain("linear-gradient");
   const stage = page.getByTestId("hex-board-stage");
   const zoomBefore = Number(await stage.getAttribute("data-zoom-percent"));
   const client = await page.context().newCDPSession(page);
@@ -64,16 +78,16 @@ async function checkLeftPan(page: Page) {
   await expect.poll(async () => Number(await stage.getAttribute("data-zoom-percent"))).toBeGreaterThan(zoomBefore);
   await expect(page.locator(".board-fit")).toHaveCSS("box-shadow", "none");
   await expect(svg.locator("[data-island]")).toHaveCount(1);
-  const afterPinch = await world.getAttribute("transform");
+  const afterPinch = await projection(world);
+  expect(afterPinch.scale).toBeGreaterThan(before.scale);
   await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 270, y: 128 }] });
   await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 135, y: 128 }] });
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await expect(world).not.toHaveAttribute("transform", afterPinch!);
-  const panX = (value: string | null) => Number(value?.match(/translate\((-?[\d.]+)/)?.[1]);
-  expect(panX(await world.getAttribute("transform"))).toBeLessThan(panX(afterPinch));
+  await expect.poll(async () => (await projection(world)).x - afterPinch.x).toBeCloseTo(-135, 0);
+  expect(await maskImage(svg)).toBe(mask);
   await expect(svg).toHaveCSS("padding-left", "0px");
   await expect(svg).toHaveCSS("padding-right", "0px");
-  // A drag between cards still reaches the SVG, without any zoomed tiles under the controls.
+  // A drag between cards still reaches the gesture surface, without any zoomed tiles under the controls.
   expect(await svg.evaluate((element) => {
     const [first, second] = document.querySelectorAll(".player-strip-card");
     if (!first || !second) return false;
@@ -85,16 +99,17 @@ async function checkLeftPan(page: Page) {
   await capture(page, "01-tablero-paneo-800x260");
   await client.detach();
 
-  const camera = await world.getAttribute("transform");
-  const viewport = await svg.getAttribute("viewBox");
+  const camera = await projection(world);
+  const zoom = await stage.getAttribute("data-zoom-percent");
   await page.setViewportSize(PORTRAIT);
-  await expect(svg).not.toHaveAttribute("viewBox", viewport!);
-  await expect(world).toHaveAttribute("transform", camera!);
+  await expect.poll(() => maskImage(svg)).not.toBe(mask);
+  await expect(stage).toHaveAttribute("data-zoom-percent", zoom!);
+  await expect.poll(async () => (await projection(world)).scale).not.toBe(camera.scale);
   await page.setViewportSize(SHORT_LANDSCAPE);
-  await expect(svg).toHaveAttribute("viewBox", viewport!);
-  await expect(world).toHaveAttribute("transform", camera!);
+  await expect.poll(() => maskImage(svg)).toBe(mask);
+  await expect.poll(() => projection(world)).toEqual(camera);
   await page.getByTestId("recenter-board-btn").tap();
-  await expect(world).toHaveAttribute("transform", before!);
+  await expect.poll(() => projection(world)).toEqual(before);
   await expect(page.locator(".board-fit")).toHaveCSS("box-shadow", "none");
 }
 
@@ -177,7 +192,7 @@ test("keeps the live mobile game usable across touch, rotation and desktop", asy
     await capture(guest.page, "setup-landscape");
     if (browserName === "chromium") {
       const world = host.page.locator(".board-svg [data-island]");
-      const initial = await world.getAttribute("transform");
+      const initial = await projection(world);
       const svg = (await host.page.locator(".board-svg").boundingBox())!;
       const client = await host.page.context().newCDPSession(host.page);
       const x = Math.round(svg.x + svg.width / 2);
@@ -185,7 +200,8 @@ test("keeps the live mobile game usable across touch, rotation and desktop", asy
       await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
       await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + 25, y: y + 15 }] });
       await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await expect(world).not.toHaveAttribute("transform", initial!);
+      await expect.poll(async () => (await projection(world)).x - initial.x).toBeCloseTo(25, 0);
+      expect((await projection(world)).y - initial.y).toBeCloseTo(15, 0);
       const stage = host.page.getByTestId("hex-board-stage");
       const zoom = Number(await stage.getAttribute("data-zoom-percent"));
       await client.send("Input.dispatchTouchEvent", {
@@ -198,8 +214,35 @@ test("keeps the live mobile game usable across touch, rotation and desktop", asy
       await expect.poll(async () => Number(await stage.getAttribute("data-zoom-percent"))).toBeGreaterThan(zoom);
       expect(host.actions).not.toContain("PLACE_INITIAL_SETTLEMENT");
       await expect(host.page.getByTestId("confirm-placement")).toHaveCount(0);
+      // Cancel a stroke at high zoom. The next finger must start a fresh pan
+      // and a tap on a visible legal site must still hit that exact site.
+      const enlarged = await projection(world);
+      expect(enlarged.scale / initial.scale).toBeCloseTo(3, 2);
+      await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      await client.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+      await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - 40, y }] });
+      await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await expect.poll(async () => (await projection(world)).x - enlarged.x).toBeCloseTo(-40, 0);
+      await expect(host.page.getByTestId("confirm-placement")).toHaveCount(0);
+      const site = await world.locator("[data-legal-vertex]").evaluateAll((nodes) => {
+        for (const node of nodes) {
+          const rect = node.getBoundingClientRect();
+          const x = rect.x + rect.width / 2;
+          const y = rect.y + rect.height / 2;
+          const id = node.getAttribute("data-vertex-id");
+          if (id && document.elementFromPoint(x, y) === node) return { x, y, id };
+        }
+        return null;
+      });
+      if (!site) throw new Error("No legal site visible at 3×");
+      await host.page.touchscreen.tap(site.x, site.y);
+      await expect(host.page.getByTestId("confirm-placement")).toHaveText("Colocar poblado");
+      await expect(world.locator(".is-aimed [data-play-target]")).toHaveAttribute("data-play-target", site.id);
+      await host.page.getByRole("button", { name: "Cancelar", exact: true }).tap();
+      expect(host.actions).not.toContain("PLACE_INITIAL_SETTLEMENT");
       await host.page.getByTestId("recenter-board-btn").tap();
-      await expect(world).toHaveAttribute("transform", initial!);
+      await expect.poll(() => projection(world)).toEqual(initial);
       await client.detach();
     }
 

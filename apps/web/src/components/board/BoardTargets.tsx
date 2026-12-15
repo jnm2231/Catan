@@ -1,4 +1,4 @@
-import { memo, useId, useMemo, type KeyboardEvent, type MouseEvent } from "react";
+import { memo, useId, useMemo, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import type { EdgeId, VertexId } from "@catan/geometry";
 import type { Island } from "../../lib/island-projection.js";
 import type { Point2D } from "../../lib/hex-projection.js";
@@ -8,6 +8,7 @@ import { PORT_LABELS_ES, TERRAIN_LABELS_ES } from "./TerrainArt.js";
 
 interface Props {
   island: Island;
+  consumeTap: (event: PointerEvent<SVGCircleElement>) => boolean;
   targets: TargetMap;
   aimed: LocationId | null;
   color: string;
@@ -91,7 +92,7 @@ const InspectionLayer = memo(function InspectionLayer({ island, onSelect, target
   );
 });
 
-export const BoardTargets = memo(function BoardTargets({ island, color, targets, aimed, selection, onSelect, choose }: Props) {
+export const BoardTargets = memo(function BoardTargets({ consumeTap, island, color, targets, aimed, selection, onSelect, choose }: Props) {
   const prefix = useId();
   const describe = useMemo(() => guides(island), [island]);
 
@@ -120,6 +121,7 @@ export const BoardTargets = memo(function BoardTargets({ island, color, targets,
             if (!event.repeat) select(false);
           } else navigate(event);
         }}
+        onPointerUp={(event) => { if (consumeTap(event)) select(true); }}
         onClick={(event) => select(touchClick(event))}
       />
     );

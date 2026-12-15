@@ -1,7 +1,6 @@
 import {
   memo,
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -258,7 +257,7 @@ export const HexBoard = memo(function HexBoard({
 }: HexBoardProps) {
   const boardKey = `${board.layoutId}:${board.seed}:${board.generationMode}`;
   const { land: landHexes, topology: landTopology, centers: hexCenterById, vertices: vertexPositions } = island;
-  const frameId = useId();
+  const { width, height, centerX, centerY } = island.bounds;
   const traceEnabled = Boolean(gameView?.previewTools);
   const camera = useBoardCamera(boardKey, island, onRegisterBridge, traceEnabled);
   useLayoutEffect(() => {
@@ -353,8 +352,8 @@ export const HexBoard = memo(function HexBoard({
     >
       <Sea compass />
       <div ref={camera.fit} className="board-fit" aria-hidden="true"/>
-      <svg
-        ref={camera.svg}
+      <div
+        ref={camera.surface}
         className="board-svg"
         {...camera.gestures}
         onFocusCapture={(event) => camera.reveal(event.target)}
@@ -365,18 +364,18 @@ export const HexBoard = memo(function HexBoard({
         }}
         onClickCapture={(event) => {
           if (camera.moved.current && event.detail > 0) event.stopPropagation();
-          else if (selection && event.target === event.currentTarget) onSelect(null);
+          else if (selection && (event.target === event.currentTarget || event.target === camera.world.current)) onSelect(null);
         }}
         role="group"
         aria-label="Tablero hexagonal de Hexia"
       >
-        <defs>
-          <clipPath id={frameId}>
-            <rect ref={camera.clip}/>
-          </clipPath>
-        </defs>
-        <g clipPath={`url(#${frameId})`}>
-          <g data-island="" ref={camera.world}>
+        <div className="board-clip" ref={camera.clip}>
+          <svg
+            className="board-island"
+            data-island=""
+            ref={camera.world}
+            viewBox={`${centerX - width / 2} ${centerY - height / 2} ${width} ${height}`}
+          >
             <IslandArt island={island} compact={mobileHud} />
             <TokensLayer
               compact={mobileHud}
@@ -395,11 +394,11 @@ export const HexBoard = memo(function HexBoard({
               playerColorById={playerColorById}
               placedPieces={placedPieces}
             />
-            <BoardTargets island={island} color={viewerColorHex} selection={selection} onSelect={onSelect}
+            <BoardTargets consumeTap={camera.consumeTap} island={island} color={viewerColorHex} selection={selection} onSelect={onSelect}
               targets={targets} aimed={aimed} choose={choose}/>
-          </g>
-        </g>
-      </svg>
+          </svg>
+        </div>
+      </div>
       {mobileHud && (
         <button
           type="button"

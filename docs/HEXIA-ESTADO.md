@@ -1,5 +1,13 @@
 # Hexia · Continuidad de Astra
 
+## Movimiento del tablero · Candidato para experimental
+
+Se parte de `627d48c`, con la máscara degradada vertical y lateral ya incorporada. La cámara mueve la isla SVG bajo un recorte fijo. Durante la pinza se aumenta temporalmente el detalle hasta 4×. Un toque tras arrastrar o cancelar vuelve a seleccionar el cruce correcto y exige confirmación independiente.
+
+En Chromium con móvil emulado, los intervalos ≥25 ms durante el arrastre a 3× bajaron de 39/193 a 0/141 con cuatro plazas y de 38/204 a 0/141 con seis. En pinza bajaron de 46/214 a 2/152 y de 51/240 a 0/140. Se observó una pausa aislada de 66,7 ms al soltar en seis plazas. Pasaron 159 pruebas unitarias, 15 de navegador, lint, tipos y build. Véanse [método, resultados y límites](HEXIA-MOTION.md).
+
+**Siguiente paso.** Identificar la revisión terminada de Neon antes de integrar en la última experimental y repetir las comprobaciones combinadas. En teléfono físico queda por validar la memoria y la nitidez durante la pinza y el segundo posterior a soltar con seis plazas.
+
 ## Separación visual del tablero: soft clipping mediante gradient masking
 
 Sobre `experimental` (a partir de `23955d6`), se sustituyó el corte recto del tablero por un **soft clipping mediante máscaras CSS de degradado** (`mask-image` / `-webkit-mask-image` sobre `.board-svg`): degradado vertical en todos los formatos y composición bidimensional (`mask-composite: intersect` / `-webkit-mask-composite: source-in`) con degradado horizontal en escritorio y móvil horizontal junto a las columnas laterales del HUD.

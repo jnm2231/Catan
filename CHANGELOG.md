@@ -4,6 +4,9 @@ Todos los cambios relevantes del proyecto se documentan en este archivo siguiend
 
 ## [Unreleased]
 
+### Changed
+- El arrastre y la pinza mueven la isla en una superficie SVG independiente. Se conserva el degradado vertical y lateral y se reconoce el toque de previsualización después del gesto.
+
 ### Fixed
 - Al retomar una partida, Hexia espera la descarga del tablero y sus estilos. Si falla, permite recargar la sala para recuperar la plaza.
 - El tablero móvil se renderiza por debajo de las fichas al acercar o arrastrar. Banco y comercio mantienen sus acciones a la vista en pantallas bajas. El marco de los dados admite totales de dos dígitos y el botón principal alterna entre tirar y terminar el turno.
