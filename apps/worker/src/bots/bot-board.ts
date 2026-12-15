@@ -11,7 +11,7 @@ import {
 import { buildBoardTopology, type EdgeId, type VertexId } from "@catan/geometry";
 
 export type BotObservation = Omit<PlayerView, "board" | "events"> & {
-  readonly board: Pick<PlayerView["board"], "hexes" | "ports" | "robberHexId">;
+  readonly board: Pick<PlayerView["board"], "hexes" | "ports" | "robberHexId" | "pirateHexId">;
   readonly actionsSinceRoll: number;
   readonly madeOffer: boolean;
 };
@@ -29,6 +29,7 @@ export function observeBot(view: PlayerView): BotObservation {
       hexes: board.hexes.filter((hex) => hex.visibility === "public"),
       ports: board.ports,
       robberHexId: board.robberHexId,
+      ...(board.pirateHexId !== undefined ? { pirateHexId:board.pirateHexId } : {}),
     },
     actionsSinceRoll: ownEvents.length,
     madeOffer: ownEvents.some((event) => event.type === "TRADE_PROPOSED"),

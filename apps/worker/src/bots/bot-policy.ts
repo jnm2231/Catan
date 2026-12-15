@@ -1,5 +1,7 @@
+import { planVoyage } from "./bot-navigation.js";
 import {
   BUILDING_COSTS,
+  SHIP_COST,
   DEV_CARD_COST,
   RESOURCE_TYPES,
   TERRAIN_TO_RESOURCE,
@@ -69,6 +71,7 @@ function threat(player: PlayerPublicSummary, board: BotBoard, target: number): n
 }
 
 function opening(view: BotObservation, board: BotBoard, random: () => number): GameAction[] {
+  const voyage = planVoyage(view);
   const myId = view.viewerPlayerId;
   const supply = board.production(myId);
   const numbers = board.productiveNumbers(myId);
@@ -88,6 +91,9 @@ function opening(view: BotObservation, board: BotBoard, random: () => number): G
   if (view.setupSubStep === "PLACE_SETTLEMENT") {
     const vertex = best(view.legalVertices, (candidate) => {
       let value = scoreSite(candidate);
+      if (voyage && view.phase==="SETUP_REVERSE") {
+        value += Math.max(0, 17-2*(voyage.distance.get(candidate) ?? Infinity));
+      }
       if (view.phase === "SETUP_REVERSE") {
         for (const hex of board.adjacentHexes(candidate)) {
           const resource = TERRAIN_TO_RESOURCE[hex.terrain];
@@ -115,6 +121,8 @@ function opening(view: BotObservation, board: BotBoard, random: () => number): G
     return vertex ? [{ type: "PLACE_INITIAL_SETTLEMENT", vertexId: vertex }] : [];
   }
 
+  if (voyage?.ship && voyage.steps(voyage.ship)<6)
+    return [{type:"PLACE_INITIAL_ROAD", edgeId:voyage.ship, ship:true}];
   const edge = best(view.legalEdges, (candidate) => {
     const endpoint = board.topology.edgeToVertices[candidate]?.find((vertex) => !view.vertexPieces[vertex]);
     if (!endpoint) return 0;
@@ -154,6 +162,22 @@ function roadAwardCandidates(view: BotObservation, board: BotBoard, me: PlayerPu
 
 function projectsFor(view: BotObservation, board: BotBoard, me: PlayerPublicSummary, production: ResourceHand): Project[] {
   const projects: Project[] = [];
+  const voyage = planVoyage(view);
+  if (voyage && me.pieceSupply.settlements) {
+    for (const vertexId of voyage.ports) {
+      if (!board.topology.vertexIds.includes(vertexId)) continue;
+      if (view.legalSettlementVertices.includes(vertexId) || (board.topology.vertexToEdges[vertexId] ?? [])
+          .some(e=>view.edgePieces[e]?.playerId===me.playerId)) {
+        projects.push({ action:{type:"BUILD_SETTLEMENT",vertexId}, value:45, roads:0, cost:BUILDING_COSTS.settlement,
+          canAct:view.legalSettlementVertices.includes(vertexId) });
+      }
+    }
+    if (voyage.ship && !voyage.canSettle && voyage.steps(voyage.ship)<6) {
+      const free = view.phase==="ROAD_BUILDING";
+      projects.push({ action:{type:free?"PLACE_FREE_ROAD":"BUILD_ROAD",edgeId:voyage.ship,ship:true},
+        cost:SHIP_COST, value:23-2*voyage.steps(voyage.ship), roads:0, canAct:free || hasResources(view.myResources,SHIP_COST) });
+    }
+  }
   const numbers = board.productiveNumbers(me.playerId);
   const atMatchPoint = view.myTotalVictoryPoints + 1 >= view.victoryPointsToWin;
   const freeRoad = view.phase === "ROAD_BUILDING";
@@ -398,6 +422,8 @@ export function chooseBotActions(view: BotObservation, random: () => number): Ga
   if (recipient) return respondToOffer(view, board, offer, reserve, supply);
 
   if (view.phase === "MOVE_ROBBER") {
+    const pirate = planVoyage(view)?.pirate;
+    if (pirate && random()<.45) return [{ type:"MOVE_ROBBER", hexId:pirate }];
     const threats = new Map(view.players.map((player) => [player.playerId, threat(player, board, view.victoryPointsToWin)]));
     const hex = best(view.legalRobberHexes, (id) => {
       const token = board.hexes.get(id);
@@ -427,6 +453,7 @@ export function chooseBotActions(view: BotObservation, random: () => number): Ga
       return [{ type: "PLACE_FREE_ROAD", edgeId: award.action.edgeId }];
     }
     if (plan?.canAct && plan.action.type === "PLACE_FREE_ROAD") return [plan.action];
+    if (!view.legalRoadEdges.length && view.navigation?.sites[0]) return [{type:"PLACE_FREE_ROAD",ship:true,edgeId:view.navigation.sites[0]}];
     return view.legalRoadEdges.slice(0, 1).map((edgeId) => ({ type: "PLACE_FREE_ROAD", edgeId }));
   }
 
@@ -450,10 +477,12 @@ export function chooseBotActions(view: BotObservation, random: () => number): Ga
   const winningRoadCard = development?.type === "PLAY_ROAD_BUILDING" && projects.some(
     (project) => project.action.type === "BUILD_ROAD" && project.value >= 100,
   );
+  const voyage = planVoyage(view);
   const winningDevelopment = winningKnight || winningRoadCard;
   return [
     ...(winningDevelopment ? [development] : []),
     ...(instantWin ? [instantWin.action] : []),
+    ...(voyage?.shift && !voyage.canSettle ? [{type:"MOVE_SHIP" as const,...voyage.shift}] : []),
     ...(worthwhile && progress !== instantWin ? [progress.action] : []),
     ...(development && !winningDevelopment ? [development] : []),
     ...tradeActions(view, board, reserve, supply, random),

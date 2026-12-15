@@ -16,9 +16,13 @@ const players = IDS.map((playerId, seatIndex) => ({
 }));
 
 function create(seed: string) {
+  const sailing=seed.startsWith("sea");
   return createInitialGameState({
-    board: generateBoard({ layoutId: "standard_3_4", mode: "balanced_random", seed }),
-    players, randomTurnOrder: false, seed, devCardRng: createSeededRng(`independent:${seed}:dev-deck`), nowIso: NOW,
+    board: generateBoard({ layoutId: seed==="sea6" ? "extended_5_6" : "standard_3_4", mode: "balanced_random", seed, horizons:sailing ? { islands:3, extent:"normal" } : undefined }),
+    victoryPointsToWin:sailing?14:10,
+    players:seed==="sea6" ? [...players,
+      { playerId:"eve",seatIndex:4,name:"Eve",color:"plum" },
+      { playerId:"finn",seatIndex:5,name:"Finn",color:"teal" }] : players, randomTurnOrder: false, seed, devCardRng: createSeededRng(`independent:${seed}:dev-deck`), nowIso: NOW,
   });
 }
 
@@ -144,7 +148,7 @@ describe("bot policy against the authoritative engine", () => {
     expect(intents({ ...offered, victoryPointsToWin: 3 }, buyer)[0]?.type).toBe("DECLINE_TRADE");
   });
 
-  it.each(["mesa-norte", "mesa-sur", "mesa-este"])(
+  it.each(["mesa-norte", "mesa-sur", "mesa-este", "sea4", "sea6"])(
     "finishes a complete match with independent seeded dice (%s)",
     (seed) => {
       let state = create(seed);
@@ -152,7 +156,7 @@ describe("bot policy against the authoritative engine", () => {
       const counts = new Map<string, number>();
       let now = START;
       for (let step = 0; step < 2000 && state.turnNumber < 350 && !state.winnerPlayerId; step += 1) {
-        const work = nextBotWork(state, IDS, now);
+        const work = nextBotWork(state, state.turnOrder, now);
         expect(work).toBeDefined();
         now = work!.earliestAt;
         const actions = intents(state, work!.playerId);
@@ -174,6 +178,7 @@ describe("bot policy against the authoritative engine", () => {
         turn: state.turnNumber, winner: state.winnerPlayerId,
         actions: Object.fromEntries(counts),
       });
+      if (seed.startsWith("sea")) expect(Object.values(state.edgePieces).some(p=>p.kind==="ship")).toBe(true);
       expect(state.winnerPlayerId).not.toBeNull();
       expect(state.phase).toBe("FINISHED");
       expect(counts.get("BUILD_SETTLEMENT")).toBeGreaterThan(0);
