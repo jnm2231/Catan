@@ -70,6 +70,7 @@ async function handleCreateRoom(request: Request, env: Env): Promise<Response> {
       body: JSON.stringify({
         playerName: parsed.data.playerName,
         maxPlayers: parsed.data.maxPlayers,
+        horizons: parsed.data.horizons,
         roomCode,
       }),
     });

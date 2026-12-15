@@ -49,7 +49,7 @@ interface RoomStoreState {
   configDraft: LobbyConfig | null;
 
   checkServerHealth: () => Promise<void>;
-  createNewRoom: (playerName: string, maxPlayers: number) => Promise<string | null>;
+  createNewRoom: (playerName: string, maxPlayers: number, horizons?: boolean) => Promise<string | null>;
   joinExistingRoom: (roomCode: string, playerName: string) => Promise<string | null>;
   enterRoomRoute: (rawCode: string) => Promise<void>;
   selectColor: (color: PlayerColor) => void;
@@ -235,7 +235,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
       }
     },
 
-    createNewRoom: async (rawName, maxPlayers) => {
+    createNewRoom: async (rawName, maxPlayers, horizons) => {
       const epoch = ++routeEpoch;
       const parsedName = PlayerNameSchema.safeParse(rawName);
       if (!parsedName.success) {
@@ -249,7 +249,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => {
 
       set({ loading: true, error: null });
       try {
-        const result = await createRoom(parsedName.data, maxPlayers);
+        const result = await createRoom(parsedName.data, maxPlayers, horizons);
         const session: StoredRoomSession = {
           roomCode: result.room.roomCode,
           playerId: result.session.playerId,

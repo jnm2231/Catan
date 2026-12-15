@@ -102,6 +102,7 @@ export const RoomInfoSchema = z.object({
 export type RoomInfo = z.infer<typeof RoomInfoSchema>;
 
 export const CreateRoomRequestSchema = z.object({
+  horizons: z.boolean().optional(),
   playerName: PlayerNameSchema,
   maxPlayers: z.number().int().min(3).max(6).default(4),
 });

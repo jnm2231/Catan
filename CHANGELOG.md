@@ -13,6 +13,7 @@ Todos los cambios relevantes del proyecto se documentan en este archivo siguiend
 - El tablero móvil se renderiza por debajo de las fichas al acercar o arrastrar. Banco y comercio mantienen sus acciones a la vista en pantallas bajas. El marco de los dados admite totales de dos dígitos y el botón principal alterna entre tirar y terminar el turno.
 
 ### Added
+- Horizontes incorpora Continente procedural para 3–6 jugadores, barcos, rutas mixtas, pirata, minas de oro y 2 PV por la primera colonización de cada isla menor. El objetivo admite hasta 16 PV.
 - Soft clipping del tablero mediante máscaras CSS de degradado (`linear-gradient`) fijas a pantalla en los cuatro bordes en escritorio y móvil horizontal (y eje vertical en móvil vertical), revelando el fondo oceánico original sin impacto medible en FPS ni frame pacing.
 - Grabador de trazas de rendimiento en las herramientas experimentales, con captura temporal o manual, cronología de cámara y partida, y descarga privada en JSON.
 - Hasta cuatro bots autónomos en los lobbies experimentales. El anfitrión ajusta la cantidad antes de empezar y el servidor ejecuta sus acciones por el motor con el mismo estado y eventos de una partida humana.

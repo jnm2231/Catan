@@ -107,11 +107,10 @@ Este comando arranca automáticamente:
 
 ## Cómo probar lo nuevo
 
-1. Ejecuta `pnpm build` y `pnpm --filter @catan/worker dev --var APP_ENV:preview`. Abre [Hexia local](http://127.0.0.1:8787), crea una sala e inicia una partida como anfitrión. Puedes añadir tres bots para probar sin invitados.
-2. Abre **Herramientas de prueba → Traza de rendimiento**. Elige 30, 60 o 120 segundos, o **Manual**, y pulsa **Iniciar grabación**.
-3. Cierra el diálogo y juega, arrastra o acerca el tablero. Reabre **Herramientas de prueba**, detén la grabación si sigue activa y pulsa **Descargar JSON**.
-
-Consulta el [formato de la traza, sus límites y la prueba de navegador](docs/PERFORMANCE-TRACE.md).
+1. Activa **Horizontes** al crear la partida. Elige de 3 a 6 plazas. En la sala puedes dejar las islas y la extensión marítima al azar o fijarlas junto con la semilla. El objetivo inicial es de 14 PV.
+2. Funda un poblado en la costa continental. Pulsa **Usar barco** antes de seleccionar una arista marítima. En móvil confirma la posición.
+3. Tras tirar los dados, abre **Construir** para colocar barcos o desplazar uno de un extremo abierto. Llega a una isla menor y construye allí un poblado. Verás los 2 PV extra en la ficha del jugador.
+4. Al salir un 7 o jugar un caballero, elige entre **Ladrón** y **Pirata**. Si produce tu mina de oro, elige una carta por poblado o dos por ciudad.
 
 ### 3.3. Acceder desde otros dispositivos de la misma red Wi-Fi
 Si quieres probar desde un móvil u otro ordenador conectado a la misma red local:

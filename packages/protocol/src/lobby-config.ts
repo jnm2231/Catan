@@ -57,12 +57,20 @@ export const TurnTimerOptionSchema = z.union([
 ]);
 export type TurnTimerOption = z.infer<typeof TurnTimerOptionSchema>;
 
+const Modules = z.array(z.enum(["base","horizons"])).min(1).max(2)
+  .refine(ids => ids[0] === "base" && (ids.length === 1 || ids[1] === "horizons"));
+const IslandCount = z.number().int().min(0).max(5).refine(n=>n!==1);
+const Extent = z.enum(["random","small","normal","large"]);
+const Target = z.number().int().min(8).max(16);
+
 export const LobbyConfigSchema = z.object({
   maxPlayers: z.number().int().min(3).max(6).default(4),
-  enabledModules: z.array(z.literal("base")).min(1).default(["base"]),
+  enabledModules: Modules.default(["base"]),
+  islands: IslandCount.default(0),
+  extent: Extent.default("random"),
   boardGenerationMode: BoardGenerationModeSchema.default("classic_random"),
   seed: z.string().trim().max(32).default(""),
-  victoryPointsToWin: z.number().int().min(8).max(15).default(10),
+  victoryPointsToWin: Target.default(10),
   randomTurnOrder: z.boolean().default(true),
   turnTimerSeconds: TurnTimerOptionSchema.default(null),
   fiveSixRuleSet: FiveSixRuleSetSchema.default("paired_players"),
@@ -77,10 +85,12 @@ export const DEFAULT_LOBBY_CONFIG: LobbyConfig = LobbyConfigSchema.parse({});
 export const LobbyConfigPatchSchema = z
   .object({
     maxPlayers: z.number().int().min(3).max(6),
-    enabledModules: z.array(z.literal("base")).min(1),
+    enabledModules: Modules,
+    islands: IslandCount,
+    extent: Extent,
     boardGenerationMode: BoardGenerationModeSchema,
     seed: z.string().trim().max(32),
-    victoryPointsToWin: z.number().int().min(8).max(15),
+    victoryPointsToWin: Target,
     randomTurnOrder: z.boolean(),
     turnTimerSeconds: TurnTimerOptionSchema,
     fiveSixRuleSet: FiveSixRuleSetSchema,

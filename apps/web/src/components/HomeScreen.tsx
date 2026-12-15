@@ -7,6 +7,7 @@ import { LineIcon } from "./icons/LineIcon.js";
 
 export function HomeScreen({ onNavigateToRoom }: { onNavigateToRoom: (roomCode: string) => void }) {
   const [playerName, setPlayerName] = useState(loadLastPlayerName);
+  const [horizons, setHorizons] = useState(false);
   const [maxPlayers, setMaxPlayers] = useState(4);
   const [roomCode, setRoomCode] = useState("");
   const [joining, setJoining] = useState(false);
@@ -30,7 +31,7 @@ export function HomeScreen({ onNavigateToRoom }: { onNavigateToRoom: (roomCode: 
       onNavigateToRoom(roomCode);
       return;
     }
-    const code = joining ? await join(roomCode, playerName) : await create(playerName, maxPlayers);
+    const code = joining ? await join(roomCode, playerName) : await create(playerName, maxPlayers, horizons);
     if (code) onNavigateToRoom(code);
     else if (playerName.trim().length < 2) form.current?.querySelector("input")?.focus();
   }
@@ -55,6 +56,10 @@ export function HomeScreen({ onNavigateToRoom }: { onNavigateToRoom: (roomCode: 
           </select>
         </label>
       )}
+      {!joining && <div className="menu-expansion">
+        <label><input type="checkbox" checked={horizons} disabled={loading}
+          onChange={e=>setHorizons(e.target.checked)}/> Horizontes</label>
+      </div>}
       <div className="menu-actions">
         <button type="submit" className="btn btn-primary" disabled={loading}
           aria-label={joining ? "Entrar en la sala" : "Crear nueva partida"}>

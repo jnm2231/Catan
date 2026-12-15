@@ -1131,6 +1131,7 @@ export class GameRoom extends DurableObject<Env> {
     const board = generateBoard({
       layoutId,
       mode: config.boardGenerationMode,
+      horizons: config.enabledModules.includes("horizons") ? { islands: config.islands, extent: config.extent } : undefined,
       seed,
     });
 
@@ -1476,6 +1477,7 @@ export class GameRoom extends DurableObject<Env> {
     const roomCode = parsed.data.roomCode;
     const initialConfig = {
       ...DEFAULT_LOBBY_CONFIG,
+      ...(parsed.data.horizons ? { enabledModules:["base","horizons"], victoryPointsToWin:14 } : {}),
       maxPlayers: parsed.data.maxPlayers,
     };
     const initialColor = PLAYER_COLORS[0];

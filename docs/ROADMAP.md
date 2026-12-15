@@ -35,12 +35,12 @@ Seguimiento oficial de fases e hitos. Un hito solo se marca como completado (`[x
 
 La primera iteración se limita a **Continente** con todo el mapa visible. La capacidad de la sala y la expansión se eligen por separado. Se mantienen los turnos del juego base también con 5–6 jugadores. Conservamos los identificadores de los hitos para mantener las referencias históricas. El orden de trabajo lo indican las fases.
 
-- [ ] **Hito 16 — Geometría marítima y mapa de Continente**
+- [x] **Hito 16 — Geometría marítima y mapa de Continente**
   - Generación procedural para 3–4 y 5–6 jugadores. Islas menores (2–5) y extensión marítima (reducida, normal o amplia) aleatorias por defecto. Las propuestas visuales son ejemplos de resultados.
   - Generar mapas propios reproducibles por semilla. Comprobar conectividad, acceso a recursos, puertos y espacio de salida al mar. Reservar la colocación inicial al continente.
   - Mar de Bajíos y seis ondas originales alrededor de todo el perímetro navegable. Encuadrar el mapa completo en escritorio y móvil.
-- [ ] **Hito 17 — Barcos y rutas mixtas**. Construcción, desplazamiento y continuidad entre caminos y barcos. Mercante de vela curva. Panel de construcción en dos filas (Camino, Barco, Poblado / Ciudad, Desarrollo) y lista compacta en móvil vertical.
-- [ ] **Hito 18 — Pirata, oro y colonización**. Elección entre ladrón y pirata, selección de recursos y fichas de victoria. Cada jugador recibe 2 PV adicionales por su primer poblado en cada isla menor, aunque otros ya estén allí. Comprobar que la mejora a ciudad conserva la bonificación sin duplicarla.
+- [x] **Hito 17 — Barcos y rutas mixtas**. Construcción, desplazamiento y continuidad entre caminos y barcos. Mercante de vela curva. Panel de construcción en dos filas (Camino, Barco, Poblado / Ciudad, Desarrollo) y lista compacta en móvil vertical.
+- [x] **Hito 18 — Pirata, oro y colonización**. Elección entre ladrón y pirata, selección de recursos y fichas de victoria. Cada jugador recibe 2 PV adicionales por su primer poblado en cada isla menor, aunque otros ya estén allí. Comprobar que la mejora a ciudad conserva la bonificación sin duplicarla.
 - [ ] **Hito 19 — Integración de Horizontes**. Adaptar cartas, bots, configuración, reconexión y pruebas multijugador. Ampliar el selector a 8–16 PV con 10 por defecto en el juego base y 14 en Horizontes. Incorporar en la creación de partida un botón de manual junto a cada ampliación disponible, con diagramas SVG propios, ejemplos y navegación accesible. Verificar que el juego base conserva su funcionamiento.
 
 ## Fase VI — Dominios

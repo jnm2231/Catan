@@ -88,13 +88,14 @@ export function checkHealth(): Promise<HealthResponse> {
 export function createRoom(
   playerName: string,
   maxPlayers: number,
+  horizons = false,
 ): Promise<CreateRoomResponse> {
   return requestJson(
     "/api/rooms",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ playerName, maxPlayers }),
+      body: JSON.stringify({ playerName, maxPlayers, ...(horizons ? { horizons } : {}) }),
     },
     CreateRoomResponseSchema,
   );

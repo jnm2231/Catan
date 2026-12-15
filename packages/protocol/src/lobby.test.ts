@@ -29,6 +29,14 @@ describe("@catan/protocol lobby schemas", () => {
     ).toBe(false);
   });
 
+  it("validates the module combination, map options and 16 point limit",()=>{
+    const config = { enabledModules:["base","horizons"], islands:5, extent:"large", victoryPointsToWin:16 };
+    expect(LobbyConfigSchema.parse(config)).toMatchObject(config);
+    for (const patch of [{ islands:1 },{ islands:6 },{ extent:"huge" },{ victoryPointsToWin:17 },{ enabledModules:["horizons"] }]) {
+      expect(ClientWsMessageSchema.safeParse({ type:"LOBBY_UPDATE_CONFIG",config:patch }).success).toBe(false);
+    }
+  });
+
   it("allows a human host to fill a six-seat room without displacing other players", () => {
     expect(lobbyBotLimit(6, 1)).toBe(5);
     expect(lobbyBotLimit(6, 2)).toBe(4);

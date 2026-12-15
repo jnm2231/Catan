@@ -15,6 +15,7 @@ export function LobbyConfigPanel({ room, isHost }: { room: RoomInfo; isHost: boo
   const update = useRoomStore((s) => s.updateConfig);
   const setBots = useRoomStore((s) => s.setBotCount);
   const config = useRoomStore((s) => s.configDraft) ?? room.config;
+  const horizons = config.enabledModules.includes("horizons");
   const connected = useRoomStore((s) => s.wsState === "connected");
   const [seed, setSeed] = useState(config.seed);
   const bots = room.players.filter((p) => p.isBot).length;
@@ -34,7 +35,7 @@ export function LobbyConfigPanel({ room, isHost }: { room: RoomInfo; isHost: boo
     <section className="room-config" data-flow="" aria-labelledby="rules-heading" data-testid="lobby-config-panel">
       <div className="room-heading">
         <h2 id="rules-heading">Partida</h2>
-        <span>{isHost ? "Juego base" : "Configura el anfitrión"}</span>
+        <span>{isHost ? horizons ? "Horizontes" : "Juego base" : "Configura el anfitrión"}</span>
       </div>
       <fieldset className="rules" disabled={!isHost || !connected}>
         {room.botsEnabled && <>
@@ -66,9 +67,29 @@ export function LobbyConfigPanel({ room, isHost }: { room: RoomInfo; isHost: boo
         <label>
           Puntos para la victoria
           <select value={config.victoryPointsToWin} onChange={(e) => update({ victoryPointsToWin: Number(e.target.value) })}>
-            {[8, 9, 10, 11, 12, 13, 14, 15].map((vp) => <option key={vp} value={vp}>{vp} PV</option>)}
+            {[8, 9, 10, 11, 12, 13, 14, 15, 16].map((vp) => <option key={vp} value={vp}>{vp} PV</option>)}
           </select>
         </label>
+        <label className="option-toggle" style={{gridColumn:"1 / -1"}}>
+          Horizontes
+          <input type="checkbox" checked={horizons} onChange={e=>update({
+            enabledModules:e.target.checked ? ["base","horizons"] : ["base"],
+            victoryPointsToWin:e.target.checked ? 14 : 10,
+          })}/>
+        </label>
+        {horizons && <>
+          <label>Islas menores
+            <select value={config.islands} onChange={e=>update({islands:Number(e.target.value)})}>
+              {[0,2,3,4,5].map(n=><option key={n} value={n}>{n || "Aleatorio"}</option>)}
+            </select>
+          </label>
+          <label>Extensión marítima
+            <select value={config.extent} onChange={e=>update({extent:e.target.value as typeof config.extent})}>
+              <option value="random">Aleatoria</option><option value="small">Reducida</option>
+              <option value="normal">Normal</option><option value="large">Amplia</option>
+            </select>
+          </label>
+        </>}
         <label className="map-mode">
           Generación del tablero
           <select value={config.boardGenerationMode} onChange={(e) =>
@@ -99,7 +120,7 @@ export function LobbyConfigPanel({ room, isHost }: { room: RoomInfo; isHost: boo
       </fieldset>
       <div className="rule-hints" aria-live="polite">
         <p className="rule-hint" aria-hidden={config.maxPlayers < 5}>
-          <span className={config.maxPlayers >= 5 ? "text-in" : undefined}>Tablero ampliado a 30 losetas. Turnos del juego base.</span>
+          <span className={config.maxPlayers >= 5 ? "text-in" : undefined}>{horizons ? "Continente de 30 terrenos." : "Tablero ampliado a 30 losetas."} Turnos del juego base.</span>
         </p>
         <p className="rule-hint" aria-hidden={!config.friendlyRobber}>
           <span className={config.friendlyRobber ? "text-in" : undefined}>El ladrón evita a quien tenga 2 PV visibles o menos si puede.</span>
