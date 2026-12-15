@@ -17,7 +17,7 @@ export function BoardDetails({ board, island, selection, roomCode, target, close
   const { topology } = island;
   const ids = selection?.kind === "vertex" ? topology.vertexToHexes[selection.id]
     : selection?.kind === "edge" ? topology.edgeToHexes[selection.id] : [];
-  const selected = island.land.filter((hex) => ids?.includes(hex.id));
+  const selected = [...island.land,...island.sea].filter((hex) => ids?.includes(hex.id));
   const port = selection?.kind === "vertex" ? board.ports.find((p) => p.vertices.includes(selection.id))
     : board.ports.find((p) => p.edgeId === selection?.id);
 
@@ -37,6 +37,7 @@ export function BoardDetails({ board, island, selection, roomCode, target, close
         <dt>Tablero</dt><dd data-testid="board-layout-label">
           {board.layoutId === "extended_5_6" ? "Ampliado 5–6 jugadores" : "Estándar 3–4 jugadores"}
         </dd>
+        {island.sea.length>0 && <><dt>Horizontes</dt><dd>{island.coasts.length-1} islas · {island.sea.length} de mar</dd></>}
         <dt>Generación</dt><dd>{MODES[board.generationMode]}</dd>
         <dt>Semilla</dt><dd><code data-testid="board-seed">{board.seed}</code></dd>
       </dl>

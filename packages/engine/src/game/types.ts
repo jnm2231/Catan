@@ -214,7 +214,7 @@ export type GameAction =
   | { readonly type: "CANCEL_TRADE"; readonly tradeId: string };
 
 export interface PlayerPublicSummary {
-  readonly islandPoints?: number;
+  readonly islandPoints?: number | undefined;
   readonly playerId: string;
   readonly name: string;
   readonly color: string;
@@ -233,7 +233,7 @@ export interface PlayerPublicSummary {
 }
 
 export interface PlayerView {
-  readonly navigation?: {
+  readonly navigation?: undefined | {
     readonly goldPlayer: string | null;
     readonly goldRemaining: number;
     readonly pirateSites: readonly HexId[];

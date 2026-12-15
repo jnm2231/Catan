@@ -108,7 +108,7 @@ async function offerToBot(page: Page, seen: ObservedRoom) {
     if (!vertex) return [];
     const resources = new Set((topology.vertexToHexes[vertex] ?? []).flatMap((id) => {
       const hex = hexes.get(id);
-      if (!hex || hex.terrain === "sea" || hex.terrain === "desert") return [];
+      if (!hex || hex.terrain === "sea" || hex.terrain === "desert" || hex.terrain === "gold") return [];
       return [LAND_TO_RESOURCE[hex.terrain]];
     }));
     return [...resources].map((resource) => ({ player, resource }));

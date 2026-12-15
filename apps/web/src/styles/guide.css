@@ -1,0 +1,23 @@
+.dialog.expedition { width:min(94vw,880px); }
+.expedition .dialog-content { padding-top:0; }
+.expedition nav { display:flex; flex-wrap:wrap; gap:0 14px; padding-block:8px; }
+.expedition nav button {
+  background:none; padding:8px 0; border:0; border-bottom:2px solid transparent;
+  font-size:.92rem; color:var(--mist);
+}
+.expedition nav button[aria-current],.expedition nav button:hover { color:var(--honey); border-color:currentColor; }
+.guide-page { display:grid; grid-template-columns:42% 1fr; gap:24px; align-items:center; min-height:365px; }
+.guide-page figure { margin:0; }
+.guide-page figure svg { display:block; width:100%; max-height:350px; }
+.guide-page small { color:var(--honey); letter-spacing:.13em; text-transform:uppercase; font-weight:700; }
+.guide-page h3 { font:700 clamp(1.4rem,3vw,2rem)/1.15 var(--font-display); margin:10px 0 16px; }
+.guide-page p:last-child { color:var(--mist); margin-top:14px; }
+.ship-price { display:flex; align-items:center; gap:8px; margin-top:12px; }
+.expedition .dialog-footer { justify-content:space-between; padding-block:4px; color:var(--honey); }
+.expedition .dialog-footer span { font:600 1rem var(--font-display); color:var(--mist); }
+@media (max-width:660px) {
+  .guide-page { grid-template-columns:1fr; gap:12px; }
+  .guide-page figure svg { max-height:23dvh; }
+  .expedition nav { gap:0 10px; }
+  .expedition nav button { font-size:.84rem; }
+}

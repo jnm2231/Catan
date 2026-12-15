@@ -269,3 +269,16 @@
 .menu-expansion { justify-content:space-between; }
 .menu-expansion label { cursor:pointer; font-weight:600; }
 .menu-expansion input { accent-color:var(--honey); width:18px; height:18px; margin:0; }
+
+.guide-link { color:var(--mist); }
+.capacity-field { gap:3px; }
+.capacity-field select { margin-left:auto; }
+.menu-expansion { justify-content:flex-start; min-height:44px; }
+@media (max-width:320px),(max-height:330px) {
+  .capacity-field .field-long { display:none; }
+  .capacity-field select { min-width:0; }
+}
+@media (max-height:330px) and (orientation:landscape) {
+  .menu-expansion { min-height:34px; }
+  .menu-expansion label,.menu-expansion .guide-link { min-height:34px; }
+}
