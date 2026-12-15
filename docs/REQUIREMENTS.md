@@ -7,10 +7,11 @@ Aplicación web multijugador por turnos inspirada en el juego de mesa Catán, or
 ## 2. Alcance progresivo
 
 1. Juego base de 3–4 jugadores.
-2. Ampliación de 5–6 jugadores (reglas modernas de jugadores emparejados y variante clásica de fase especial de construcción).
-3. Expansión Navegantes para 3–6 jugadores.
-4. Expansión Ciudades y Caballeros para 3–6 jugadores.
+2. Mesa ampliada de 5–6 jugadores con turnos del juego base.
+3. Horizontes para 3–6 jugadores, inicialmente con Continente visible.
+4. Dominios para 3–6 jugadores.
 5. Combinación de expansiones compatibles.
+6. Archipiélago, generación libre, niebla de exploración y elección entre turnos base y emparejados para 5–6 jugadores.
 
 ## 3. Requisitos funcionales
 
@@ -18,7 +19,7 @@ Aplicación web multijugador por turnos inspirada en el juego de mesa Catán, or
 - **Flujo de sala**: crear partida o entrar por código/enlace directo, introducir nombre, elegir color y disponibilidad, iniciar partida.
 - **Persistencia de sesión**: token de sesión por jugador para recuperar su posición tras recargas o caídas temporales.
 - **Independencia del anfitrión**: el anfitrión no aloja la partida; su desconexión no destruye la sala.
-- **Configuración versionada**: número de jugadores (3–6), expansiones activadas (ocultando o deshabilitando las no implementadas), escenario, generación fija/clásica/equilibrada, semilla opcional, puntos de victoria, orden inicial, temporizador opcional y variantes de reglas.
+- **Configuración versionada**: número de jugadores (3–6), expansiones activadas (ocultando las no implementadas), escenario, generación fija/clásica/equilibrada, semilla opcional, puntos de victoria, orden inicial, temporizador opcional y variantes de reglas.
 - **Autoridad del servidor**: tiradas, barajados, validación de legalidad, persistencia y filtrado de información privada ejecutados exclusivamente en el servidor.
 
 ## 4. Requisitos no funcionales

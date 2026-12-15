@@ -12,7 +12,7 @@ Aplicación web multijugador por turnos inspirada en el juego de mesa Catán, di
 ### Funcionalidades disponibles actualmente
 - **Hito 0 (Base técnica)**: monorepo en TypeScript estricto, paquetes base de geometría hexagonal, protocolo validado con Zod, motor determinista inicial, cliente React + Vite y servidor en Cloudflare Workers con Durable Objects (SQLite).
 - **Hito 1 (Pantalla principal y salas)**: creación de salas privadas con código único de 6 caracteres, entrada mediante código o enlace directo de invitación, validación de nombres y sesiones persistentes por sala.
-- **Hito 2 (Lobby multijugador completo)**: sincronización en tiempo real por WebSocket (Hibernation API) para hasta 6 jugadores, selector de 6 colores únicos con formas geométricas accesibles, estado «Listo», presencia en línea/desconectado, configuración de partida en el anfitrión (jugadores, generación de tablero, semilla, puntos de victoria, temporizador, ladrón amigable y reglas modernas/clásicas de 5–6 jugadores), expulsión, transferencia de anfitrión, salida voluntaria y reconexión automática.
+- **Hito 2 (Lobby multijugador completo)**: sincronización en tiempo real por WebSocket (Hibernation API) para hasta 6 jugadores, selector de 6 colores únicos con formas geométricas accesibles, estado «Listo», presencia en línea/desconectado, configuración de partida en el anfitrión (jugadores, generación de tablero, semilla, puntos de victoria, temporizador, ladrón amigable y capacidad de la sala), expulsión, transferencia de anfitrión, salida voluntaria y reconexión automática.
 - **Hito 3 (Primer despliegue público gratuito)**: publicado en Cloudflare Workers Free (`https://hexia-catan.juannicolasmiro.workers.dev`) con HTTPS/WSS, Static Assets, SQLite Durable Objects, WebSocket Hibernation, observabilidad, TTL configurable y guía de despliegue paso a paso.
 - **Hito 4 (Motor geométrico y tablero interactivo)**: grafo topológico axial canónico (losetas, vértices y aristas únicas sin duplicados), generación determinista de tableros base 3–4 jugadores (19 losetas, 54 vértices, 72 aristas, 9 puertos) y ampliados 5–6 jugadores (30 losetas, 80 vértices, 109 aristas, 11 puertos) en modos fijo, clásico y equilibrado, renderizado SVG por 6 capas con ilustraciones vectoriales originales, zoom, desplazamiento e inspector de vértices y aristas.
 - **Hito 5 (Estado de partida y colocación inicial)**: máquina de estados autoritativa en servidor (`SETUP_FORWARD` → `SETUP_REVERSE` → `PRE_ROLL`), colocación reglamentaria en ida y vuelta de poblados y caminos iniciales, regla de distancia, conectividad, entrega automática de recursos iniciales en el 2.º poblado, piezas 2.5D, nuevos puertos ilustrados conectados a ambos vértices costeros, resaltado y previsualización de posiciones legales, historial de acciones y privacidad de mano por jugador (`PlayerView`).
@@ -23,12 +23,9 @@ Aplicación web multijugador por turnos inspirada en el juego de mesa Catán, di
 - **Hito 10 (Cartas de desarrollo)**: mazo oficial de 25 cartas barajado y oculto en servidor (`14` Caballeros, `5` PV ocultos, `2` Construcción de Carreteras, `2` Año de la Abundancia, `2` Monopolio), compra (`1 Lan · 1 Tri · 1 Min`), restricción de 1 carta por turno y de no jugar cartas no-PV recién compradas.
 - **Hito 11 (Bonificaciones y finalización reglamentaria)**: cálculo exacto de **Gran Ruta Comercial** (+2 PV, incluyendo ciclos, ramificaciones y cortes por poblados rivales), **Gran Ejército** (+2 PV desde 3 caballeros con relevo estricto), victoria reglamentaria exclusiva del jugador activo contando PV ocultos y tabla final detallada de puntuación.
 
-### Expansiones implementadas
-- Ninguna por el momento (el proyecto se construye de forma incremental; las futuras expansiones aparecen marcadas como «Próximamente» y deshabilitadas).
-
-### Funcionalidades todavía no disponibles
-- Reglas jugables específicas de 5–6 jugadores (Jugadores Emparejados 6.ª ed. / Fase Especial 5.ª ed., Hito 12).
-- Pulido final y robustez avanzada v1.0 (Hitos 13–15) y expansiones Navegantes y Ciudades y Caballeros (Hitos 16–27).
+### Mesa ampliada y expansiones
+- **Mesa ampliada** permite jugar con 5–6 jugadores en un tablero de 30 terrenos y 11 puertos con los turnos del juego base.
+- El [roadmap](docs/ROADMAP.md) recoge las próximas expansiones **Horizontes** y **Dominios**, los futuros mapas y la elección de turnos para 5–6 jugadores. La estabilización y la publicación quedan para la última fase.
 
 ---
 

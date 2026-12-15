@@ -27,11 +27,42 @@ Seguimiento oficial de fases e hitos. Un hito solo se marca como completado (`[x
 - [x] **Hito 10 — Cartas de desarrollo** *(completado el 2026-12-07)* (mazo oficial de 25 cartas oculto en servidor, Caballero, Monopolio, Año de la Abundancia, Construcción de Carreteras, PV ocultos y restricción 1/turno).
 - [x] **Hito 11 — Bonificaciones y finalización reglamentaria** *(completado el 2026-12-07)* (Gran Ruta Comercial con ciclos/cortes, Gran Ejército ≥3, victoria reglamentaria en turno activo con revelación de PV y desglose final).
 
-## Fase IV — Ampliación de 5–6 jugadores
+## Fase IV — Mesa ampliada
 
-- [ ] **Hito 12 — Ampliación completa** (tablero y suministros 5–6p, jugadores emparejados 6.ª ed. y fase especial clásica 5.ª ed., adaptación UI para 6 jugadores).
+- [x] **Hito 12 — Partidas de 5–6 jugadores con turnos del juego base**. Tablero de 30 terrenos, 11 puertos y sala para seis plazas. La elección del sistema de turnos se reserva para la fase VIII.
 
-## Fase V — Primera versión estable
+## Fase V — Horizontes
+
+La primera iteración se limita a **Continente** con todo el mapa visible. La capacidad de la sala y la expansión se eligen por separado. Se mantienen los turnos del juego base también con 5–6 jugadores. Conservamos los identificadores de los hitos para mantener las referencias históricas. El orden de trabajo lo indican las fases.
+
+- [ ] **Hito 16 — Geometría marítima y mapa de Continente**
+  - Validar primero la distribución visual para 3–4 y 5–6 jugadores. Quedan por elegir el contorno, las distancias y el reparto de islas menores.
+  - Generar mapas propios reproducibles por semilla. Comprobar conectividad, acceso a recursos, puertos y espacio de salida al mar. Reservar la colocación inicial al continente.
+  - Mar de Bajíos y seis ondas originales alrededor de todo el perímetro navegable. Encuadrar el mapa completo en escritorio y móvil.
+- [ ] **Hito 17 — Barcos y rutas mixtas**. Construcción, desplazamiento y continuidad entre caminos y barcos. Mercante de vela curva. Panel de construcción en dos filas (Camino, Barco, Poblado / Ciudad, Desarrollo) y lista compacta en móvil vertical.
+- [ ] **Hito 18 — Pirata, oro y colonización**. Elección entre ladrón y pirata, selección de recursos y fichas de victoria. Cada jugador recibe 2 PV adicionales por su primer poblado en cada isla menor, aunque otros ya estén allí. Comprobar que la mejora a ciudad conserva la bonificación sin duplicarla.
+- [ ] **Hito 19 — Integración de Horizontes**. Adaptar cartas, bots, configuración, reconexión y pruebas multijugador. Ampliar el selector a 8–16 PV con 10 por defecto en el juego base y 14 en Horizontes. Incorporar en la creación de partida un botón de manual junto a cada ampliación disponible, con diagramas SVG propios, ejemplos y navegación accesible. Verificar que el juego base conserva su funcionamiento.
+
+## Fase VI — Dominios
+
+- [ ] **Hito 20 — Mercancías y nueva economía**
+- [ ] **Hito 21 — Caballeros**
+- [ ] **Hito 22 — Bárbaros y defensa**
+- [ ] **Hito 23 — Mejoras de ciudad y metrópolis**
+- [ ] **Hito 24 — Cartas de progreso**
+- [ ] **Hito 25 — Integración completa de Dominios**. Incluir manual ilustrado y pruebas para ambos tamaños de mesa.
+
+## Fase VII — Combinación de expansiones
+
+- [ ] **Hito 26 — Horizontes y Dominios**. Verificar reglas compartidas, compatibilidad de módulos, bots y manuales.
+
+## Fase VIII — Nuevos mapas y variantes
+
+- [ ] **Hito 28 — Mapas de Horizontes**. Añadir Archipiélago (islas de importancia similar) y generación libre con restricciones de equilibrio y acceso.
+- [ ] **Hito 29 — Niebla de exploración**. Descubrir casillas al explorarlas. El servidor mantendrá ocultos los datos sin revelar, incluso tras una reconexión.
+- [ ] **Hito 30 — Selector de turnos para 5–6 jugadores**. Permitir al anfitrión elegir entre turnos del juego base y jugadores emparejados. Conservar los turnos base en las partidas existentes. Cubrir ambas opciones con y sin expansiones y actualizar los manuales.
+
+## Fase IX — Estabilización, pulido y publicación
 
 - [ ] **Hito 13 — Robustez multijugador** (reconexiones en cualquier fase, idempotencia, revisiones, rate limiting, caducidad, migraciones de estado).
   - Piloto de bots en preview. Admite partidas mixtas y usa las revisiones, proyecciones privadas y alarmas del servidor. La fuerza de juego queda por medir con partidas humanas.
@@ -39,25 +70,5 @@ Seguimiento oficial de fases e hitos. Un hito solo se marca como completado (`[x
   - HUD táctil de partida en vertical y horizontal, con controles contextuales, mano privada bajo demanda y adaptación a las áreas seguras del navegador.
   - Encuadre móvil sin recorte lateral, paneles de comercio con desplazamiento interno y botón de turno adaptado a la fase.
   - [Grabador de trazas de rendimiento](PERFORMANCE-TRACE.md) en preview, con exportación local para diagnosticar cadencia y tirones.
-- [ ] **Hito 15 — Publicación de la versión 1.0** (batería completa 3–6p, auditoría básica, despliegue y etiqueta `v1.0.0`).
-
-## Fase VI — Expansión Navegantes
-
-- [ ] **Hito 16 — Geometría marítima y escenarios**
-- [ ] **Hito 17 — Barcos y conectividad marítima**
-- [ ] **Hito 18 — Pirata, oro y descubrimiento**
-- [ ] **Hito 19 — Escenarios y reglas completas (v2.0)**
-
-## Fase VII — Expansión Ciudades y Caballeros
-
-- [ ] **Hito 20 — Mercancías y nueva economía**
-- [ ] **Hito 21 — Caballeros**
-- [ ] **Hito 22 — Bárbaros y defensa**
-- [ ] **Hito 23 — Mejoras de ciudad y metrópolis**
-- [ ] **Hito 24 — Cartas de progreso**
-- [ ] **Hito 25 — Integración completa de Ciudades y Caballeros (v3.0)**
-
-## Fase VIII — Combinación de expansiones
-
-- [ ] **Hito 26 — Navegantes + Ciudades y Caballeros**
-- [ ] **Hito 27 — Validación final y publicación (v4.0)**
+- [ ] **Hito 27 — Validación final**. Batería completa para 3–6 jugadores, expansiones separadas y combinadas, auditoría de seguridad y pruebas de regresión.
+- [ ] **Hito 15 — Publicación de la primera versión estable**. Despliegue y etiqueta de versión tras la validación final.

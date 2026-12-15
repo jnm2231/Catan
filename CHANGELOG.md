@@ -5,6 +5,7 @@ Todos los cambios relevantes del proyecto se documentan en este archivo siguiend
 ## [Unreleased]
 
 ### Changed
+- El roadmap recoge Horizontes y Dominios, aplaza la estabilización hasta después de las expansiones y separa los turnos base actuales de la futura opción de turnos emparejados.
 - El arrastre y la pinza mueven la isla en una superficie SVG independiente. Se conserva el degradado vertical y lateral y se reconoce el toque de previsualización después del gesto.
 
 ### Fixed
